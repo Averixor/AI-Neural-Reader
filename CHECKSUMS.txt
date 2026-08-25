@@ -1,7 +1,7 @@
-87fffa35c33d114028b483893bcaa8b8a01a55dcc38887addd21b50ed133bb4b  AI-Neural-Reader-1.0.9-Chrome-Web-Store.zip
+2d3aa33f20fa2c5f89cdf9908d22f5b7d2e511337a777a31c45b59bc8974c43c  AI-Neural-Reader-1.0.9-Chrome-Web-Store.zip
 8b21eb2a1bed55596df05a761404c723bfc736ccbe506beb09c1a35727bfdd88  video/ai-neural-reader-promo-storyboard-ru-60s-1920x1080.mp4
 8e48426568160f9178d64abe2482f0d896cc79b84752cfb1b95b86990867f026  video/ai-neural-reader-promo-storyboard-ru-60s.vtt
 6ab265bab2908f8d8b14e9cfa8ad05b468acc11925b0bf0be012fc7c74a956dd  video/narration-en.vtt
 05cf177b45dd174aa003d7c82880f93fade559b4d87334e4e19b29ce39fced38  video/narration-uk.vtt
-a794eee01311a0bcba7cef4fd84737e1793e1cf0625a5bf801231f876242c84b  helper-service-1.0.9/server.py
-8c26ef4664286653f61ac5fca82c5d5527a1106a12ba009fa9309686a793bd6f  helper-service-1.0.9/config.example.json
+9d5f03b376519d60ccc2ab998bf1914dacc6bb069978f856fc06cd4d65c3eff9  helper-service-1.0.9/server.py
+f170db4fa23629cdb758a79e1ce9702448e55e220988538a4cea25a142129ba4  helper-service-1.0.9/config.example.json

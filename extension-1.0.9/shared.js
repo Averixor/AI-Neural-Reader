@@ -83,6 +83,9 @@
     if (!['uk', 'ru'].includes(settings.defaultLanguage)) settings.defaultLanguage = 'uk';
     settings.autoRead = Boolean(settings.autoRead);
     settings.onlineConsent = Boolean(settings.onlineConsent);
+    settings.readCode = Boolean(settings.readCode);
+    settings.readLinks = Boolean(settings.readLinks);
+    settings.stripMarkdown = Boolean(settings.stripMarkdown ?? DEFAULT_SETTINGS.stripMarkdown);
     settings.speed = Math.min(2, Math.max(0.75, finiteNumber(settings.speed, DEFAULT_SETTINGS.speed)));
     settings.pitch = Math.min(50, Math.max(-50, finiteNumber(settings.pitch, DEFAULT_SETTINGS.pitch)));
     settings.volume = Math.min(1, Math.max(0, finiteNumber(settings.volume, DEFAULT_SETTINGS.volume)));

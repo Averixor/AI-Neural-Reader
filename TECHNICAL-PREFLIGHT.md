@@ -13,7 +13,7 @@
 - The installed private helper token does not occur in the public package.
 - ZIP integrity test passes.
 - Store ZIP was extracted and compared byte-for-byte with `extension-1.0.9`.
-- Store ZIP SHA-256: `87fffa35c33d114028b483893bcaa8b8a01a55dcc38887addd21b50ed133bb4b`.
+- Store ZIP SHA-256: `2d3aa33f20fa2c5f89cdf9908d22f5b7d2e511337a777a31c45b59bc8974c43c`.
 
 ## Code and permissions — PASS
 
@@ -57,7 +57,7 @@
 
 - `ai-tts-helper.service` is active and `/health` reports version `1.0.9`.
 - `/stats` is loopback-only and token-protected; an unauthenticated request returns HTTP 401.
-- The extension aborts a helper fetch after 25 seconds. The helper enforces a configurable request deadline clamped to 5–24 seconds and is configured to 22 seconds on this laptop; a slow-synthesis regression returned HTTP 504 after 5.01 seconds in the minimum-bound test.
+- The extension aborts a helper fetch after 25 seconds. The helper enforces a configurable request deadline clamped to 5–24 seconds and is configured to 22 seconds on this laptop. Edge synthesis timeout is clamped to 5–18 seconds (default 12) instead of a hard 7-second cap that aborted working Neural requests. A wrong-length pairing token returns HTTP 401 rather than 500. A slow-synthesis regression returned HTTP 504 after 5.01 seconds in the minimum-bound test.
 - Piper subprocess cancellation kills and awaits the child before propagating `CancelledError`.
 - An `auto` request no longer reuses or stores a Piper fallback in a way that masks a recovered Edge backend.
 - Real synthesis produced readable audio for Ukrainian and Russian through both Edge and Piper:

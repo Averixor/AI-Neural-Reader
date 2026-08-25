@@ -55,13 +55,20 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onStartup.addListener(() => scheduleInitialize().catch(console.error));
 scheduleInitialize().catch(console.error);
 
+function setActionErrorBadge(enabled) {
+  chrome.action.setBadgeText({ text: enabled ? "!" : "" });
+  if (enabled) chrome.action.setBadgeBackgroundColor({ color: "#8d2525" });
+}
+
 chrome.action.onClicked.addListener(() => {
+  setActionErrorBadge(false);
   chrome.runtime.openOptionsPage();
 });
 
 chrome.contextMenus.onClicked.addListener((info) => {
   if (info.menuItemId !== MENU_ID || !info.selectionText) return;
   playSelection(info.selectionText).catch((error) => {
+    setActionErrorBadge(true);
     console.error("Selection playback failed", error);
   });
 });
@@ -173,6 +180,7 @@ async function playSelection(text) {
   const clean = AI_NTTS_SHARED.cleanPlainText(text, settings).replace(/\s+/g, " ").trim();
   const chunks = AI_NTTS_SHARED.splitIntoChunks(clean);
   if (!chunks.length) return;
+  setActionErrorBadge(false);
   for (const chunk of chunks) {
     const language = settings.languageMode === "auto"
       ? AI_NTTS_SHARED.detectLanguage(chunk, settings.defaultLanguage)

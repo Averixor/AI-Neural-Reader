@@ -438,7 +438,7 @@
       if (boundary > 0) {
         const complete = remainder.slice(0, boundary).trim();
         state.consumed += boundary;
-        if (complete) playback.appendLive(complete, controls);
+        if (complete) playback.appendLive(complete, message.querySelector(".ai-ntts-controls") || controls);
       }
       clearTimeout(state.idleTimer);
       state.idleTimer = setTimeout(() => {
@@ -449,11 +449,12 @@
         const stableText = cleanElementText(message);
         if (stableText.length < state.consumed) state.consumed = stableText.length;
         const tail = stableText.slice(state.consumed).trim();
+        const liveControls = message.querySelector(".ai-ntts-controls") || controls;
         if (tail) {
-          playback.appendLive(tail, controls);
+          playback.appendLive(tail, liveControls);
           state.consumed = stableText.length;
         }
-        playback.finishLive(controls);
+        playback.finishLive(liveControls);
       }, 1700);
       clearTimeout(state.cleanupTimer);
       state.cleanupTimer = setTimeout(disconnect, 10 * 60 * 1000);
@@ -468,11 +469,13 @@
   }
 
   function decorate(message, allowAutoRead) {
-    if (message.dataset.aiNttsBound === "true") return;
-    if (message.closest('[data-ai-ntts-bound="true"]')) return;
-    message.dataset.aiNttsBound = "true";
-    const controls = buildControls(message);
-    message.appendChild(controls);
+    if (message.closest('[data-ai-ntts-bound="true"]') && message.dataset.aiNttsBound !== "true") return;
+    let controls = message.querySelector(".ai-ntts-controls");
+    if (!controls) {
+      message.dataset.aiNttsBound = "true";
+      controls = buildControls(message);
+      message.appendChild(controls);
+    }
     if (allowAutoRead) watchForAutoRead(message, controls);
   }
 

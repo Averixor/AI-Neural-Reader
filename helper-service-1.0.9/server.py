@@ -137,14 +137,24 @@ def load_config(path: Path) -> dict[str, Any]:
     return config
 
 
+def bounded_int(value: Any, default: int, minimum: int, maximum: int) -> int:
+    if isinstance(value, bool):
+        value = default
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        number = default
+    return max(minimum, min(number, maximum))
+
+
 def json_error(message: str, status: int) -> web.Response:
     return web.json_response({"ok": False, "error": message}, status=status)
 
 
 def require_token(request: web.Request) -> web.Response | None:
-    supplied = request.headers.get("X-AI-TTS-Token", "")
-    expected = request.app["config"]["token"]
-    if not supplied or not hmac.compare_digest(supplied, expected):
+    supplied = str(request.headers.get("X-AI-TTS-Token", "")).encode("utf-8")
+    expected = str(request.app["config"]["token"]).encode("utf-8")
+    if len(supplied) != len(expected) or not hmac.compare_digest(supplied, expected):
         return json_error("unauthorized", 401)
     return None
 
@@ -198,6 +208,10 @@ def normalize_request(payload: dict[str, Any], config: dict[str, Any]) -> dict[s
 async def synthesize_edge(options: dict[str, Any], config: dict[str, Any]) -> bytes:
     rate = round((options["speed"] - 1.0) * 100)
     volume = round((options["volume"] - 1.0) * 100)
+    connect_timeout = bounded_int(config.get("edge_connect_timeout_seconds", 5), 5, 1, 10)
+    receive_timeout = bounded_int(config.get("edge_receive_timeout_seconds", 15), 15, 5, 18)
+    attempts = bounded_int(config.get("edge_attempts", 1), 1, 1, 3)
+    timeout = float(bounded_int(config.get("edge_total_timeout_seconds", 12), 12, 5, 18))
 
     async def collect_audio() -> bytes:
         audio = bytearray()
@@ -207,8 +221,8 @@ async def synthesize_edge(options: dict[str, Any], config: dict[str, Any]) -> by
             rate=signed_percent(rate),
             volume=signed_percent(volume),
             pitch=signed_hz(options["pitch"]),
-            connect_timeout=max(1, min(int(config.get("edge_connect_timeout_seconds", 5)), 5)),
-            receive_timeout=max(1, min(int(config.get("edge_receive_timeout_seconds", 7)), 7)),
+            connect_timeout=connect_timeout,
+            receive_timeout=receive_timeout,
         )
         async for chunk in communicate.stream():
             if chunk.get("type") == "audio":
@@ -217,8 +231,6 @@ async def synthesize_edge(options: dict[str, Any], config: dict[str, Any]) -> by
             raise RuntimeError("Microsoft Neural TTS returned no audio")
         return bytes(audio)
 
-    attempts = 1
-    timeout = min(float(config.get("edge_total_timeout_seconds", 7)), 7)
     last_error: Exception | None = None
     for attempt in range(attempts):
         try:
@@ -227,7 +239,8 @@ async def synthesize_edge(options: dict[str, Any], config: dict[str, Any]) -> by
             raise
         except Exception as error:  # network/service errors are expected fallback inputs
             last_error = error
-            logging.warning("Edge TTS attempt %d failed: %s", attempt + 1, error)
+            detail = str(error).strip() or type(error).__name__
+            logging.warning("Edge TTS attempt %d failed: %s", attempt + 1, detail)
             if attempt + 1 < attempts:
                 await asyncio.sleep(0.5 * (attempt + 1))
     raise RuntimeError("Microsoft Neural TTS is unavailable") from last_error
@@ -275,7 +288,9 @@ async def synthesize_piper(options: dict[str, Any], config: dict[str, Any]) -> b
             raise
         if process.returncode != 0:
             message = stderr.decode("utf-8", errors="replace").strip()
-            raise RuntimeError(f"Piper failed: {message[-300:]}")
+            raise RuntimeError(
+                f"Piper failed (exit {process.returncode}): {message[-300:] or 'no stderr'}"
+            )
         audio = Path(output.name).read_bytes()
     if len(audio) < 256:
         raise RuntimeError("Piper returned no audio")
