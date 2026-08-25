@@ -1,4 +1,4 @@
-# Technical preflight — AI Neural Reader 1.0.9
+# Technical preflight — AI Neural Reader 1.1.0
 
 **Checked:** 25 August 2026
 
@@ -6,14 +6,14 @@
 
 ## Package integrity — PASS
 
-- Manifest V3 parses as JSON; version `1.0.9`; minimum Chrome version `116`; default locale `en`.
-- `manifest.json` is at the root of `AI-Neural-Reader-1.0.9-Chrome-Web-Store.zip`.
+- Manifest V3 parses as JSON; version `1.1.0`; minimum Chrome version `116`; default locale `en`.
+- `manifest.json` is at the root of `AI-Neural-Reader-1.1.0-Chrome-Web-Store.zip`.
 - The Store ZIP contains only extension runtime files, four icons and seven `_locales` folders.
 - No Python, `__pycache__`, systemd unit, installer shell script, README, helper service or `config.template.js` is present.
 - The installed private helper token does not occur in the public package.
 - ZIP integrity test passes.
 - Store ZIP was extracted and compared byte-for-byte with `extension-1.0.9`.
-- Store ZIP SHA-256: `5b20695ce8364d91027afc8d83d3aae32a43f68d8fb66bf299dd00188e843724`.
+- Store ZIP SHA-256: `27fb8c97025507c90199d75cb72d3bf2439e0b7e131bc49de08ba3de2fba59f0`.
 
 ## Code and permissions — PASS
 
@@ -55,9 +55,9 @@
 - The configured public policy URL `https://gist.github.com/Averixor/d717a1c12697f0506eed31c7f14edc66` returns HTTPS 200 and its raw SHA-256 matches `PRIVACY-POLICY.md` exactly.
 - The developer contact is `averixor@outlook.com`.
 
-## Helper 1.0.9 — PASS on this laptop
+## Helper 1.1.0 — PASS on this laptop
 
-- `ai-tts-helper.service` is active and `/health` reports version `1.0.9`.
+- `ai-tts-helper.service` is active and `/health` reports version `1.1.0`.
 - `/stats` is loopback-only and token-protected; an unauthenticated request returns HTTP 401.
 - The extension aborts a helper fetch after 25 seconds. The helper enforces a configurable request deadline clamped to 5–24 seconds and is configured to 22 seconds on this laptop. Edge synthesis timeout is clamped to 5–18 seconds (default 12) instead of a hard 7-second cap that aborted working Neural requests. A wrong-length pairing token returns HTTP 401 rather than 500. A slow-synthesis regression returned HTTP 504 after 5.01 seconds in the minimum-bound test.
 - Piper subprocess cancellation kills and awaits the child before propagating `CancelledError`.
@@ -72,8 +72,8 @@
 
 ## Public helper package — PASS
 
-- `AI-Neural-Reader-Helper-1.0.9.tar.gz` contains only the helper source, pinned requirements, config example, installer, reversible uninstaller and third-party notices.
-- Helper archive SHA-256: `dbc0b442323f9e76ca9a254a58fed622a61aba68f897a094242174637ed22252`.
+- `AI-Neural-Reader-Helper-1.1.0.tar.gz` contains only the helper source, pinned requirements, config example, installer, reversible uninstaller and third-party notices.
+- Helper archive SHA-256: `4ac673637c2d63617223eeee13478f480ba48f8994d5f5e7ce14ab91788896c2`.
 - The installer uses user-owned XDG paths, generates a 64-hex pairing token, creates a hardened user systemd unit and never requests root access.
 - Ukrainian `tetiana-high` and Russian `irina-medium` Piper models are downloaded from `rhasspy/piper-voices` and accepted only after their pinned SHA-256 values match.
 - The public HTTPS bootstrap downloaded every companion file, verified `MANIFEST.sha256`, installed into isolated XDG paths, exposed 14 authenticated voices and preserved an installed uninstaller.

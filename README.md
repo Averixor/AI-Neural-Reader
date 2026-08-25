@@ -1,4 +1,4 @@
-# AI Neural Reader 1.0.9 — Chrome Web Store launch kit
+# AI Neural Reader 1.1.0 — Chrome Web Store launch kit
 
 Цей каталог містить готові матеріали для сторінки AI Neural Reader у Chrome Web Store.
 
@@ -19,8 +19,8 @@
 
 ## Основні файли
 
-- `AI-Neural-Reader-1.0.9-Chrome-Web-Store.zip` — пакет для завантаження у Chrome Web Store.
-- `AI-Neural-Reader-Helper-1.0.9.tar.gz` — публічний companion-пакет для Linux; не завантажується у Chrome Web Store.
+- `AI-Neural-Reader-1.1.0-Chrome-Web-Store.zip` — пакет для завантаження у Chrome Web Store.
+- `AI-Neural-Reader-Helper-1.1.0.tar.gz` — публічний companion-пакет для Linux; не завантажується у Chrome Web Store.
 - Public helper installer and support page: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`.
 - `extension-1.0.9/` — розпакована копія того самого публічного пакета.
 - `listings/` — назва, короткий і повний опис для кожної локалі.
@@ -38,6 +38,6 @@ Chrome-розширення не може саме запустити Linux TTS.
 
 Microsoft Neural Voices підтримують усі 7 мов. Офлайн Piper працює лише для мов, моделі яких встановлено локально; комплектна конфігурація містить українську та російську моделі.
 
-Версія 1.0.9 не містить paywall або логіки платної підписки й не робить у Store обіцянок щодо майбутньої ціни. Premium потребуватиме окремого платіжного провайдера, серверної перевірки entitlement, умов продажу та оновлених privacy disclosures; це не імітується локальним прапорцем.
+Версія 1.1.0 додає Premium-ліцензію: українська й російська без ключа, EN/ES/DE/FR/PL лише з ключем, який перевіряє локальний helper (SHA-256 allowlist або `premium-token`). Оплата карток у розширенні немає; ключ видає розробник. Stripe/сайт оплати можна підключити пізніше без зміни моделі гейту.
 
 Фінальний ZIP, сім локалізованих описів, два різні набори скриншотів, support URL і privacy practices збережено в чернетці Chrome Web Store. Публікація, завантаження відео на YouTube і надсилання розширення на перевірку не виконувалися.

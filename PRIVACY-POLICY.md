@@ -2,7 +2,7 @@
 
 **Effective date:** 25 August 2026
 
-**Extension version:** 1.0.9
+**Extension version:** 1.1.0
 
 ## English
 
@@ -24,7 +24,7 @@ If online consent is disabled, the extension uses the local Piper backend when a
 
 ### Storage and retention
 
-Chrome local storage contains speech preferences, the local helper pairing token and four numeric reliability totals: synthesis requests, successes, failures and cache hits. The extension does not create a per-event log and does not record event timestamps, visited AI services, URLs, page titles, chat names, selected voices, backend, message text or user identifiers. These local counters are not transmitted.
+Chrome local storage contains speech preferences, the local helper pairing token, an optional Premium license key and four numeric reliability totals: synthesis requests, successes, failures and cache hits. The Premium key is sent only to the loopback helper to authorize extra languages. It is not sent to Microsoft. The extension does not create a per-event log and does not record event timestamps, visited AI services, URLs, page titles, chat names, selected voices, backend, message text or user identifiers. These local counters are not transmitted.
 
 While audio is active or paused, `chrome.storage.session` temporarily holds the generated audio payload, playback identifier and current position so playback can resume if Chrome recreates its offscreen audio document. When playback ends or is stopped, the active audio payload is removed. Up to 12 small terminal status records (playback identifier, status and an optional playback error, without audio or message text) may remain until the browser session ends or older records are replaced. All session storage is cleared when the browser session ends.
 
@@ -40,7 +40,7 @@ The use of information received from Google APIs will adhere to the Chrome Web S
 
 ### Permissions
 
-- `storage` stores settings, the pairing token and local-only counters.
+- `storage` stores settings, the pairing token, an optional Premium license and local-only counters.
 - `contextMenus` provides the Read selected text command.
 - `offscreen` plays generated audio in Manifest V3.
 - access to `http://127.0.0.1:8765/*` connects only to the locally installed helper.
@@ -76,7 +76,7 @@ AI Neural Reader додає кнопки озвучування на підтр�
 
 ### Зберігання та строки
 
-Локальне сховище Chrome містить налаштування мовлення, токен локальної служби та чотири числові підсумки надійності: кількість запитів синтезу, успіхів, помилок і cache hits. Розширення не створює журнал окремих подій і не записує час використання, відвідані AI-сервіси, URL, заголовки сторінок, назви чатів, вибрані голоси, backend, тексти повідомлень чи ідентифікатори. Ці локальні лічильники не передаються.
+Локальне сховище Chrome містить налаштування мовлення, токен локальної служби, необов’язковий Premium-ключ і чотири числові підсумки надійності: кількість запитів синтезу, успіхів, помилок і cache hits. Premium-ключ надсилається лише loopback-службі, щоб дозволити додаткові мови. Його не передають Microsoft. Розширення не створює журнал окремих подій і не записує час використання, відвідані AI-сервіси, URL, заголовки сторінок, назви чатів, вибрані голоси, backend, тексти повідомлень чи ідентифікатори. Ці локальні лічильники не передаються.
 
 Поки аудіо відтворюється або стоїть на паузі, `chrome.storage.session` тимчасово зберігає створене аудіо, ідентифікатор відтворення та поточну позицію. Це дає змогу відновити звук, якщо Chrome повторно створить offscreen-документ. Після завершення або зупинки активний аудіопакет видаляється. До 12 невеликих terminal-записів (ідентифікатор, статус і необов’язкова помилка відтворення, без аудіо чи тексту повідомлення) можуть залишатися до завершення браузерної сесії або витіснення старіших записів. Усе session-сховище очищується наприкінці браузерної сесії.
 
@@ -92,7 +92,7 @@ AI Neural Reader не містить реклами й не продає дан�
 
 ### Дозволи
 
-- `storage` зберігає налаштування, токен підключення й локальні лічильники.
+- `storage` зберігає налаштування, токен підключення, необов’язковий Premium-ключ і локальні лічильники.
 - `contextMenus` додає команду читання виділеного тексту.
 - `offscreen` відтворює створене аудіо у Manifest V3.
 - доступ до `http://127.0.0.1:8765/*` потрібний лише для локальної служби.

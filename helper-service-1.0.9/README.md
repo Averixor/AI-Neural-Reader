@@ -1,4 +1,4 @@
-# AI Neural Reader helper 1.0.9
+# AI Neural Reader helper 1.1.0
 
 Цей каталог є окремим companion source і **не входить** до Chrome Web Store extension ZIP.
 
@@ -15,7 +15,7 @@ sh install-helper.sh
 
 Скрипт bootstrap завантажує всі файли в тимчасовий каталог, перевіряє їх за `MANIFEST.sha256` і лише потім запускає основний installer.
 
-Альтернативно розпакуйте `AI-Neural-Reader-Helper-1.0.9.tar.gz` і виконайте installer безпосередньо:
+Альтернативно розпакуйте `AI-Neural-Reader-Helper-1.1.0.tar.gz` і виконайте installer безпосередньо:
 
 ```bash
 ./install.sh
@@ -67,9 +67,11 @@ X-AI-TTS-Token: <pairing token>
 - статистика існує лише в RAM і очищується після перезапуску служби.
 - повний запит синтезу обмежений 22 секундами, щоб відповідь гарантовано надійшла до завершення fetch у Manifest V3 service worker.
 
+Premium: EN/ES/DE/FR/PL потребують ліцензії. Згенеруйте ключ `python3 tools/issue-premium-key.py` і додайте SHA-256 у `~/.config/ai-tts-helper/premium-allowlist.txt`, потім перезапустіть helper. У Settings вставте сам ключ.
+
 Файли:
 
-- `server.py` — helper 1.0.9;
+- `server.py` — helper 1.1.0;
 - `config.example.json` — приклад без токена й без локальних персональних шляхів.
 - `install.sh` / `uninstall.sh` — user-level installer і reversible uninstaller;
 - `requirements-edge.txt` / `requirements-piper.txt` — зафіксовані Python-залежності;

@@ -22,6 +22,7 @@ AI Neural Reader adds one-click speech playback directly to AI chats. Listen to 
 - ⚡ Auto-read completed sentences while the AI is still responding
 - 🌐 Automatic detection of Ukrainian, Russian, English, Spanish, German, French and Polish
 - 🎙 Two natural Microsoft Neural Voices for every supported language
+- 🔓 Ukrainian and Russian included; English, Spanish, German, French and Polish need a Premium license
 - 🖱 Read selected text from the browser context menu
 - 🧹 Optional cleanup of Markdown, links and code blocks
 - 🛟 Offline Piper fallback for languages with an installed local model (Ukrainian and Russian in the supplied setup)
@@ -47,9 +48,9 @@ The current release supports Ukrainian, Russian, English, Spanish, German, Frenc
 
 Dedicated detection is included for ChatGPT, Gemini, Claude, DeepSeek, Grok, Groq, Qwen, Perplexity, Poe and Mistral.
 
-**Does it require an account?**
+**How does Premium work?**
 
-No AI Neural Reader account is required. Online voices require an internet connection.
+Ukrainian and Russian are included. English, Spanish, German, French and Polish require a Premium license from the developer (`averixor@outlook.com`). Paste the key in Settings. The extension does not take card payments.
 
 **Why is a local helper required?**
 

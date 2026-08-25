@@ -9,12 +9,16 @@
   ];
   const elements = Object.fromEntries(fieldIds.map((id) => [id, document.getElementById(id)]));
   const tokenStorageKey = AI_NTTS_CONFIG.tokenStorageKey || "helperToken";
+  const premiumStorageKey = AI_NTTS_CONFIG.premiumStorageKey || "premiumLicense";
   let saveTimer = null;
 
   function friendlyServiceError(error) {
     const message = String(error?.message || error);
     if (/Failed to fetch|NetworkError|ERR_CONNECTION_REFUSED/i.test(message)) {
       return "Локальна служба недоступна. Запустіть ai-tts-helper.service і повторіть перевірку.";
+    }
+    if (/premium required/i.test(message)) {
+      return "Ця мова входить у Premium. Вставте ліцензійний ключ нижче.";
     }
     return message;
   }
@@ -94,7 +98,9 @@
       }
       dot.className = "dot ok";
       title.textContent = "Сервіс готовий · pairing підтверджено";
-      detail.textContent = `Edge Neural: 7 мов · Piper: встановлені локальні моделі · версія ${response.version || "1.0"}`;
+        detail.textContent = pairing.premium
+          ? `Premium активний · 7 мов · версія ${response.version || "1.1"}`
+          : `Безкоштовно UK/RU · Premium для EN/ES/DE/FR/PL · версія ${response.version || "1.1"}`;
     } catch (error) {
       dot.className = "dot error";
       title.textContent = "Сервіс недоступний";
@@ -122,6 +128,41 @@
     await chrome.storage.local.set({ [tokenStorageKey]: token, helperDisabled: false });
     result.className = "hint ok";
     result.textContent = "Локальну службу під’єднано. Токен зберігається лише у цьому профілі Chrome.";
+    await checkService();
+  }
+
+  async function savePremium() {
+    const input = document.getElementById("premiumLicense");
+    const result = document.getElementById("premium-result");
+    const license = input.value.trim();
+    if (license.length < 32) {
+      result.className = "hint error";
+      result.textContent = "Premium-ключ має містити щонайменше 32 символи.";
+      return;
+    }
+    await chrome.storage.local.set({ [premiumStorageKey]: license });
+    const pairing = await chrome.runtime.sendMessage({ type: "AI_NTTS_PAIR_STATUS" });
+    if (!pairing?.ok) {
+      result.className = "hint error";
+      result.textContent = "Спочатку під’єднайте локальну службу.";
+      return;
+    }
+    if (!pairing.premium) {
+      result.className = "hint error";
+      result.textContent = "Ключ не в allowlist helper. Додайте SHA-256 ключа в premium-allowlist.txt або premium-token.";
+      return;
+    }
+    result.className = "hint ok";
+    result.textContent = "Premium активовано: EN, ES, DE, FR і PL.";
+    await checkService();
+  }
+
+  async function clearPremium() {
+    await chrome.storage.local.remove(premiumStorageKey);
+    document.getElementById("premiumLicense").value = "";
+    const result = document.getElementById("premium-result");
+    result.className = "hint";
+    result.textContent = "Premium вимкнено. Залишаються українська та російська.";
     await checkService();
   }
 
@@ -221,11 +262,16 @@
     populateVoices();
     const stored = await chrome.storage.local.get(shared.DEFAULT_SETTINGS);
     render(shared.normalizeSettings(stored));
-    const privateSettings = await chrome.storage.local.get({ [tokenStorageKey]: "" });
+    const privateSettings = await chrome.storage.local.get({ [tokenStorageKey]: "", [premiumStorageKey]: "" });
     document.getElementById("helperToken").value = String(privateSettings[tokenStorageKey] || "");
+    document.getElementById("premiumLicense").value = String(privateSettings[premiumStorageKey] || "");
+    const premiumLink = document.getElementById("premium-contact");
+    if (premiumLink && AI_NTTS_CONFIG.premiumContactUrl) premiumLink.href = AI_NTTS_CONFIG.premiumContactUrl;
     for (const input of Object.values(elements)) input.addEventListener("input", scheduleSave);
     document.getElementById("save-token").addEventListener("click", saveToken);
     document.getElementById("clear-token").addEventListener("click", clearToken);
+    document.getElementById("save-premium").addEventListener("click", savePremium);
+    document.getElementById("clear-premium").addEventListener("click", clearPremium);
     document.getElementById("check-service").addEventListener("click", checkService);
     for (const language of shared.LANGUAGES) {
       document.getElementById(`test-${language}`).addEventListener("click", (event) => {

@@ -83,6 +83,7 @@
   const CYR_TOKEN = /[а-яёіїєґ]+/giu;
   const LAT_TOKEN = /[a-zà-ÿąćęłńóśźżäöüßñœç']+/giu;
   const OFFLINE_LANGUAGES = Object.freeze(["uk", "ru"]);
+  const FREE_LANGUAGES = Object.freeze(["uk", "ru"]);
   const UK_WORDS = new Set([
     "авжеж", "адже", "але", "будь", "від", "відповідь", "вже", "гарна", "дякую",
     "допомогти", "є", "зараз", "згоден", "згодна", "запитання", "із", "коли",
@@ -140,6 +141,15 @@
 
   function hasOfflineVoice(language) {
     return OFFLINE_LANGUAGES.includes(language);
+  }
+
+  function isFreeLanguage(language) {
+    return FREE_LANGUAGES.includes(language);
+  }
+
+  function premiumRequiredMessage(language) {
+    const languageName = LANGUAGE_NAMES[language] || language;
+    return `Premium license required for ${languageName}. Open Settings and activate Premium.`;
   }
 
   function voiceForLanguage(settings, language) {
@@ -292,10 +302,13 @@
     LANGUAGES,
     LANGUAGE_NAMES,
     OFFLINE_LANGUAGES,
+    FREE_LANGUAGES,
     VOICE_SETTING_KEYS,
     VOICES,
     DEFAULT_SETTINGS,
     hasOfflineVoice,
+    isFreeLanguage,
+    premiumRequiredMessage,
     voiceForLanguage,
     detectLanguage,
     normalizeSettings,

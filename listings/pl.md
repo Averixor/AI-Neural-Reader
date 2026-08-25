@@ -22,6 +22,7 @@ AI Neural Reader dodaje odczytywanie głosowe bezpośrednio do czatów AI. Słuc
 - ⚡ Automatycznie czytaj gotowe zdania podczas generowania odpowiedzi
 - 🌐 Automatycznie rozpoznawaj ukraiński, rosyjski, angielski, hiszpański, niemiecki, francuski i polski
 - 🎙 Dwa naturalne głosy Microsoft Neural Voice dla każdego obsługiwanego języka
+- 🔓 Ukraiński i rosyjski w planie darmowym; EN/ES/DE/FR/PL wymagają Premium
 - 🖱 Czytaj zaznaczony tekst z menu kontekstowego
 - 🧹 Opcjonalnie usuwaj Markdown, linki i bloki kodu
 - 🛟 Tryb offline Piper dla języków z zainstalowanym modelem lokalnym (ukraiński i rosyjski w dołączonej konfiguracji)
@@ -47,9 +48,9 @@ Bieżąca wersja obsługuje mowę ukraińską, rosyjską, angielską, hiszpańsk
 
 Specjalne wykrywanie obejmuje ChatGPT, Gemini, Claude, DeepSeek, Grok, Groq, Qwen, Perplexity, Poe i Mistral.
 
-**Czy potrzebne jest konto?**
+**Jak działa Premium?**
 
-Konto AI Neural Reader nie jest wymagane. Głosy online wymagają internetu.
+Ukraiński i rosyjski są w planie darmowym. Angielski, hiszpański, niemiecki, francuski i polski wymagają licencji Premium od dewelopera (`averixor@outlook.com`). Wklej klucz w ustawieniach. Rozszerzenie nie przyjmuje kart.
 
 **Dlaczego potrzebna jest lokalna usługa?**
 

@@ -13,7 +13,8 @@
     "fr": "fr-FR-DeniseNeural",
     "pl": "pl-PL-ZofiaNeural"
   },
-  "request_timeout_seconds": 22,
+  "premium_token_file": "/home/USER/.config/ai-tts-helper/premium-token",
+  "premium_allowlist_file": "/home/USER/.config/ai-tts-helper/premium-allowlist.txt",
   "edge_attempts": 1,
   "edge_connect_timeout_seconds": 5,
   "edge_receive_timeout_seconds": 15,

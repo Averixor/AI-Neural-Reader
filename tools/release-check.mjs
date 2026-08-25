@@ -10,8 +10,8 @@ import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const extensionDir = join(root, "extension-1.0.9");
-const storeZip = join(root, "AI-Neural-Reader-1.0.9-Chrome-Web-Store.zip");
-const helperArchive = join(root, "AI-Neural-Reader-Helper-1.0.9.tar.gz");
+const storeZip = join(root, "AI-Neural-Reader-1.1.0-Chrome-Web-Store.zip");
+const helperArchive = join(root, "AI-Neural-Reader-Helper-1.1.0.tar.gz");
 const languages = ["uk", "ru", "en", "es", "de", "fr", "pl"];
 
 function assert(condition, message) {
@@ -66,7 +66,7 @@ function checkCommand(command, args, cwd = root) {
 
 const manifest = json(join(extensionDir, "manifest.json"));
 assert(manifest.manifest_version === 3, "manifest_version must be 3");
-assert(manifest.version === "1.0.9", "extension version must be 1.0.9");
+assert(manifest.version === "1.1.0", "extension version must be 1.1.0");
 assert(manifest.minimum_chrome_version === "116", "minimum Chrome version must be 116");
 assert(manifest.default_locale === "en", "default locale must be en");
 assert(JSON.stringify([...manifest.permissions].sort()) === JSON.stringify(["contextMenus", "offscreen", "storage"]), "permission set changed");
@@ -111,6 +111,7 @@ vm.runInContext(readFileSync(join(extensionDir, "shared.js"), "utf8"), sharedCon
 const shared = sharedContext.AI_NTTS_SHARED;
 assert(shared, "shared.js did not expose AI_NTTS_SHARED");
 assert(JSON.stringify([...shared.LANGUAGES]) === JSON.stringify(languages), "shared language catalog differs");
+assert(JSON.stringify([...shared.FREE_LANGUAGES]) === JSON.stringify(["uk", "ru"]), "free language catalog differs");
 assert(Object.values(shared.VOICES).flat().length === 14, "expected 14 neural voices");
 
 const languageVectors = {
@@ -160,11 +161,12 @@ try {
   rmSync(extractDir, { recursive: true, force: true });
 }
 
-const pricingClaims = /100% free|no subscription|paid subscription|безкоштовні природні|платн(?:ая|ой|ої|у) підпис|платн(?:ая|ой) подпис|suscripci[oó]n de pago|abonnement payant|kostenpflichtiges abo|płatnej subskrypcji/i;
+const pricingClaims = /100% free|no subscription|no subscriptions|без обов.язкової платної|suscripci[oó]n de pago|aucun abonnement payant obligatoire|kostenpflichtiges abo|płatnej subskrypcji/i;
 for (const language of languages) {
   const listing = readFileSync(join(root, "listings", `${language}.md`), "utf8");
   assert(listing.includes("## Package name") && listing.includes("## Package summary") && listing.includes("## Detailed description"), `${language} listing structure is incomplete`);
-  assert(!pricingClaims.test(listing), `${language} listing makes a premature pricing claim`);
+  assert(!pricingClaims.test(listing), `${language} listing contradicts the Premium gate`);
+  assert(/Premium/i.test(listing), `${language} listing must disclose Premium`);
   const localizedScreens = readdirSync(join(root, "screenshots", language)).filter((file) => file.endsWith("-1280x800.png"));
   assert(localizedScreens.length === 5, `${language} must have five screenshots`);
   for (const file of localizedScreens) {

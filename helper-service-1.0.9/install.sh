@@ -107,6 +107,11 @@ if [ ! -s "$token_file" ]; then
   python3 -c 'import secrets; print(secrets.token_hex(32))' >"$token_file"
 fi
 chmod 600 "$token_file"
+allowlist_file="$config_dir/premium-allowlist.txt"
+if [ ! -f "$allowlist_file" ]; then
+  printf '%s\n' "# SHA-256 of Premium licenses, one per line" >"$allowlist_file"
+  chmod 600 "$allowlist_file"
+fi
 
 python3 - "$config_file" "$token_file" "$piper_venv/bin/python" "$models_dir" "$with_piper" <<'PY'
 import json
@@ -128,6 +133,7 @@ config.update({
     "host": "127.0.0.1",
     "port": int(config.get("port", 8765)),
     "token_file": str(token_path),
+    "premium_allowlist_file": str(token_path.parent / "premium-allowlist.txt"),
     "enable_stats_endpoint": bool(config.get("enable_stats_endpoint", True)),
     "default_language": config.get("default_language", "uk"),
     "request_timeout_seconds": 22,
@@ -232,7 +238,7 @@ if [ "$start_service" -eq 1 ]; then
 fi
 
 printf '%s\n' \
-  "AI Neural Reader helper 1.0.9 is installed." \
+  "AI Neural Reader helper 1.1.0 is installed." \
   "Uninstall command: $app_dir/uninstall.sh" \
   "Pairing token (keep it private and paste it into extension Settings):"
 tr -d '\n' <"$token_file"

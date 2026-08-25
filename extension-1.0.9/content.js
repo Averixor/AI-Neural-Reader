@@ -101,6 +101,9 @@
     if (/Failed to fetch|NetworkError|ERR_CONNECTION_REFUSED|helper is not paired|pair the local helper/i.test(message)) {
       return "Локальная служба озвучивания недоступна. Откройте настройки AI Neural Reader и проверьте подключение helper.";
     }
+    if (/premium required/i.test(message)) {
+      return "Эта речь входит в Premium. Откройте Settings и активируйте лицензию.";
+    }
     return message;
   }
 

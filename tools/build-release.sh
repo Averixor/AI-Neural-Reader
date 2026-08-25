@@ -4,8 +4,8 @@ set -eu
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 store_source="$repo_root/extension-1.0.9"
 helper_source="$repo_root/helper-service-1.0.9"
-store_zip="$repo_root/AI-Neural-Reader-1.0.9-Chrome-Web-Store.zip"
-helper_archive="$repo_root/AI-Neural-Reader-Helper-1.0.9.tar.gz"
+store_zip="$repo_root/AI-Neural-Reader-1.1.0-Chrome-Web-Store.zip"
+helper_archive="$repo_root/AI-Neural-Reader-Helper-1.1.0.tar.gz"
 build_root=$(mktemp -d /tmp/ai-neural-reader-build-XXXXXX)
 
 cleanup() {
@@ -14,7 +14,7 @@ cleanup() {
 trap cleanup EXIT HUP INT TERM
 
 store_stage="$build_root/store"
-helper_stage="$build_root/AI-Neural-Reader-Helper-1.0.9"
+helper_stage="$build_root/AI-Neural-Reader-Helper-1.1.0"
 install -d "$store_stage" "$helper_stage"
 cp -a "$store_source/." "$store_stage/"
 
@@ -47,7 +47,7 @@ helper_tar_tmp="$build_root/helper.tar.gz"
 (
   cd "$build_root"
   LC_ALL=C tar --sort=name --mtime='1980-01-01 00:00:00 UTC' --owner=0 --group=0 --numeric-owner \
-    -cf - AI-Neural-Reader-Helper-1.0.9 | gzip -n >"$helper_tar_tmp"
+    -cf - AI-Neural-Reader-Helper-1.1.0 | gzip -n >"$helper_tar_tmp"
 )
 mv -f -- "$helper_tar_tmp" "$helper_archive"
 
@@ -55,8 +55,8 @@ checksums_tmp="$build_root/CHECKSUMS.txt"
 (
   cd "$repo_root"
   sha256sum \
-    AI-Neural-Reader-1.0.9-Chrome-Web-Store.zip \
-    AI-Neural-Reader-Helper-1.0.9.tar.gz \
+    AI-Neural-Reader-1.1.0-Chrome-Web-Store.zip \
+    AI-Neural-Reader-Helper-1.1.0.tar.gz \
     video/ai-neural-reader-promo-storyboard-ru-60s-1920x1080.mp4 \
     video/ai-neural-reader-promo-storyboard-ru-60s.vtt \
     video/narration-en.vtt \

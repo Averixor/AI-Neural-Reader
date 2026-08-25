@@ -18,7 +18,8 @@ from typing import Any
 import edge_tts
 from aiohttp import web
 
-VERSION = "1.0.9"
+VERSION = "1.1.0"
+FREE_LANGUAGES = ("uk", "ru")
 VOICE_CATALOG = {
     "uk": ["uk-UA-PolinaNeural", "uk-UA-OstapNeural"],
     "ru": ["ru-RU-SvetlanaNeural", "ru-RU-DmitryNeural"],
@@ -180,6 +181,15 @@ def load_config(path: Path) -> dict[str, Any]:
     if len(token) < 32:
         raise ValueError("TTS helper token is missing or too short")
     config["token"] = token
+    if not str(config.get("premium_allowlist_file") or "").strip():
+        config["premium_allowlist_file"] = str(Path.home() / ".config/ai-tts-helper/premium-allowlist.txt")
+    premium_raw = str(config.get("premium_token_file") or "").strip()
+    premium = ""
+    if premium_raw:
+        premium_path = Path(premium_raw)
+        if premium_path.is_file():
+            premium = premium_path.read_text(encoding="utf-8").strip()
+    config["premium_token"] = premium if len(premium) >= 32 else ""
     return config
 
 
@@ -203,6 +213,39 @@ def require_token(request: web.Request) -> web.Response | None:
     if len(supplied) != len(expected) or not hmac.compare_digest(supplied, expected):
         return json_error("unauthorized", 401)
     return None
+
+
+def _sha256_hex(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _allowlist_hashes(config: dict[str, Any]) -> set[str]:
+    hashes: set[str] = set()
+    allowlist_path = str(config.get("premium_allowlist_file") or "").strip()
+    if allowlist_path:
+        path = Path(allowlist_path)
+        if path.is_file():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                digest = line.split("#", 1)[0].strip().lower()
+                if len(digest) == 64 and all(character in "0123456789abcdef" for character in digest):
+                    hashes.add(digest)
+    expected = str(config.get("premium_token") or "")
+    if len(expected) >= 32:
+        hashes.add(_sha256_hex(expected))
+    return hashes
+
+
+def has_premium(request: web.Request) -> bool:
+    supplied = str(request.headers.get("X-AI-TTS-Premium", "")).strip()
+    if len(supplied) < 32:
+        return False
+    expected = str(request.app["config"].get("premium_token") or "")
+    if len(expected) >= 32:
+        if len(supplied.encode("utf-8")) == len(expected.encode("utf-8")) and hmac.compare_digest(
+            supplied.encode("utf-8"), expected.encode("utf-8")
+        ):
+            return True
+    return _sha256_hex(supplied) in _allowlist_hashes(request.app["config"])
 
 
 def normalize_request(payload: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
@@ -380,7 +423,7 @@ async def cors_middleware(request: web.Request, handler: Any) -> web.StreamRespo
         response = await handler(request)
     if allowed_origin:
         response.headers["Access-Control-Allow-Origin"] = allowed_origin
-        response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-AI-TTS-Token"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-AI-TTS-Token, X-AI-TTS-Premium"
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
         response.headers["Vary"] = "Origin"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -397,6 +440,9 @@ async def health(request: web.Request) -> web.Response:
             "version": VERSION,
             "listen": f"{config['host']}:{config['port']}",
             "edge_voices": VOICE_CATALOG,
+            "free_languages": list(FREE_LANGUAGES),
+            "premium_languages": [language for language in VOICE_CATALOG if language not in FREE_LANGUAGES],
+            "premium_configured": bool(_allowlist_hashes(config) or config.get("premium_token")),
             "piper_fallback": {
                 language: Path(path).is_file()
                 for language, path in (config.get("piper") or {}).get("models", {}).items()
@@ -411,7 +457,12 @@ async def voices(request: web.Request) -> web.Response:
     auth_error = require_token(request)
     if auth_error:
         return auth_error
-    return web.json_response({"ok": True, "voices": VOICE_CATALOG})
+    return web.json_response({
+        "ok": True,
+        "voices": VOICE_CATALOG,
+        "free_languages": list(FREE_LANGUAGES),
+        "premium": has_premium(request),
+    })
 
 
 async def stats(request: web.Request) -> web.Response:
@@ -440,6 +491,9 @@ async def synthesize(request: web.Request) -> web.Response:
         options = normalize_request(payload, request.app["config"])
     except (json.JSONDecodeError, TypeError, ValueError) as error:
         return json_error(str(error), 400)
+
+    if options["language"] not in FREE_LANGUAGES and not has_premium(request):
+        return json_error("premium required for this language", 402)
 
     request.app["stats"].record_request()
 

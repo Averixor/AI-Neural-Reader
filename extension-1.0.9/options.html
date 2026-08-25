@@ -34,6 +34,21 @@
         <p id="pairing-result" class="hint" aria-live="polite"></p>
       </section>
 
+      <section class="pairing-card">
+        <h2>Premium</h2>
+        <p class="disclosure">Безкоштовно: українська та російська. Premium відкриває англійську, іспанську, німецьку, французьку й польську. Оплата — поза розширенням; у Settings вставляється лише ліцензійний ключ.</p>
+        <p class="hint"><a id="premium-contact" href="mailto:averixor@outlook.com?subject=AI%20Neural%20Reader%20Premium">Написати для Premium-ліцензії</a></p>
+        <div class="token-row">
+          <label>
+            Premium license
+            <input id="premiumLicense" type="password" autocomplete="off" spellcheck="false" placeholder="Вставте Premium-ключ">
+          </label>
+          <button id="save-premium" type="button">Активувати</button>
+          <button id="clear-premium" type="button" class="secondary">Вимкнути</button>
+        </div>
+        <p id="premium-result" class="hint" aria-live="polite"></p>
+      </section>
+
       <section class="status-card" aria-live="polite">
         <span id="status-dot" class="dot checking"></span>
         <div>
@@ -100,35 +115,35 @@
         </div>
         <div class="voice-row">
           <label>
-            English
+            English <small>Premium</small>
             <select id="voiceEn"></select>
           </label>
           <button id="test-en" type="button">▶ Listen</button>
         </div>
         <div class="voice-row">
           <label>
-            Español
+            Español <small>Premium</small>
             <select id="voiceEs"></select>
           </label>
           <button id="test-es" type="button">▶ Escuchar</button>
         </div>
         <div class="voice-row">
           <label>
-            Deutsch
+            Deutsch <small>Premium</small>
             <select id="voiceDe"></select>
           </label>
           <button id="test-de" type="button">▶ Anhören</button>
         </div>
         <div class="voice-row">
           <label>
-            Français
+            Français <small>Premium</small>
             <select id="voiceFr"></select>
           </label>
           <button id="test-fr" type="button">▶ Écouter</button>
         </div>
         <div class="voice-row">
           <label>
-            Polski
+            Polski <small>Premium</small>
             <select id="voicePl"></select>
           </label>
           <button id="test-pl" type="button">▶ Posłuchaj</button>

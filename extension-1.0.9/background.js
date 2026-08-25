@@ -94,12 +94,30 @@ function recordReliability(outcome, cache = "miss") {
 
 async function readPrivateSettings() {
   const tokenKey = AI_NTTS_CONFIG.tokenStorageKey || "helperToken";
-  const stored = await chrome.storage.local.get({ [tokenKey]: "", helperDisabled: false, onlineConsent: false });
+  const premiumKey = AI_NTTS_CONFIG.premiumStorageKey || "premiumLicense";
+  const stored = await chrome.storage.local.get({
+    [tokenKey]: "",
+    [premiumKey]: "",
+    helperDisabled: false,
+    onlineConsent: false
+  });
   const embeddedToken = String(AI_NTTS_CONFIG.token || "").trim();
   return {
     token: stored.helperDisabled ? "" : String(stored[tokenKey] || embeddedToken).trim(),
+    premiumLicense: String(stored[premiumKey] || "").trim(),
     onlineConsent: Boolean(stored.onlineConsent)
   };
+}
+
+function helperHeaders(privateSettings, extra = {}) {
+  const headers = {
+    "X-AI-TTS-Token": privateSettings.token,
+    ...extra
+  };
+  if (privateSettings.premiumLicense.length >= 32) {
+    headers["X-AI-TTS-Premium"] = privateSettings.premiumLicense;
+  }
+  return headers;
 }
 
 function arrayBufferToBase64(buffer) {
@@ -128,6 +146,10 @@ async function synthesize(message) {
       throw new Error("Open AI Neural Reader settings and pair the local helper first");
     }
     const payload = { ...(message.payload || {}) };
+    const language = String(payload.language || "");
+    if (language && !AI_NTTS_SHARED.isFreeLanguage(language) && privateSettings.premiumLicense.length < 32) {
+      throw new Error(AI_NTTS_SHARED.premiumRequiredMessage(language));
+    }
     if (!privateSettings.onlineConsent && payload.backend !== "piper") {
       if (!AI_NTTS_SHARED.hasOfflineVoice(payload.language)) {
         const languageName = AI_NTTS_SHARED.LANGUAGE_NAMES[payload.language] || payload.language;
@@ -139,7 +161,7 @@ async function synthesize(message) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-AI-TTS-Token": privateSettings.token
+        ...helperHeaders(privateSettings)
       },
       body: JSON.stringify(payload),
       signal: controller.signal,
@@ -240,7 +262,17 @@ async function pairingStatus() {
   if (privateSettings.token.length < 32) {
     return { ok: false, error: "helper is not paired" };
   }
-  return validateToken(privateSettings.token);
+  try {
+    const response = await fetch(`${AI_NTTS_CONFIG.serviceBaseUrl}/voices`, {
+      headers: helperHeaders(privateSettings),
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const body = await response.json();
+    return { ok: Boolean(body?.ok), premium: Boolean(body?.premium) };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) };
+  }
 }
 
 async function helperStats() {
@@ -248,7 +280,7 @@ async function helperStats() {
   if (privateSettings.token.length < 32) return { ok: false, error: "helper is not paired" };
   try {
     const response = await fetch(`${AI_NTTS_CONFIG.serviceBaseUrl}/stats`, {
-      headers: { "X-AI-TTS-Token": privateSettings.token },
+      headers: helperHeaders(privateSettings),
       cache: "no-store"
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);

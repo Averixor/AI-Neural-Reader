@@ -2,14 +2,14 @@
 
 ## Package
 
-- ZIP: `AI-Neural-Reader-1.0.9-Chrome-Web-Store.zip`
+- ZIP: `AI-Neural-Reader-1.1.0-Chrome-Web-Store.zip`
 - Manifest name: localized through `_locales/*/messages.json`
-- Version: `1.0.9`
+- Version: `1.1.0`
 - Default locale: `en`
 
 ## Linux helper
 
-- Archive: `AI-Neural-Reader-Helper-1.0.9.tar.gz`
+- Archive: `AI-Neural-Reader-Helper-1.1.0.tar.gz`
 - Public installer/support: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`
 - Install after extraction: `./install.sh`
 - Lightweight online-only install: `./install.sh --without-piper`

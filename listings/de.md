@@ -22,6 +22,7 @@ AI Neural Reader ergänzt KI-Chats um eine direkte Sprachausgabe. Hören Sie Ant
 - ⚡ Fertige Sätze schon während der KI-Antwort automatisch vorlesen
 - 🌐 Ukrainisch, Russisch, Englisch, Spanisch, Deutsch, Französisch und Polnisch automatisch erkennen
 - 🎙 Zwei natürliche Microsoft Neural Voices für jede unterstützte Sprache
+- 🔓 Ukrainisch und Russisch inklusive; EN/ES/DE/FR/PL brauchen Premium
 - 🖱 Markierten Text über das Kontextmenü vorlesen
 - 🧹 Markdown, Links und Codeblöcke optional bereinigen
 - 🛟 Offline-Piper für Sprachen mit installiertem lokalem Modell (Ukrainisch und Russisch in der mitgelieferten Einrichtung)
@@ -47,9 +48,9 @@ Die aktuelle Version unterstützt Ukrainisch, Russisch, Englisch, Spanisch, Deut
 
 Spezielle Erkennung gibt es für ChatGPT, Gemini, Claude, DeepSeek, Grok, Groq, Qwen, Perplexity, Poe und Mistral.
 
-**Ist ein Konto erforderlich?**
+**Wie funktioniert Premium?**
 
-Ein AI-Neural-Reader-Konto ist nicht erforderlich. Online-Stimmen benötigen Internet.
+Ukrainisch und Russisch sind enthalten. Englisch, Spanisch, Deutsch, Französisch und Polnisch brauchen eine Premium-Lizenz vom Entwickler (`averixor@outlook.com`). Den Schlüssel in den Einstellungen einfügen. Die Erweiterung nimmt keine Kartenzahlungen entgegen.
 
 **Warum ist ein lokaler Dienst nötig?**
 
