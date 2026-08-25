@@ -2,11 +2,11 @@
 
 ## Package name
 
-AI Neural Reader: Ukrainian & Russian TTS
+AI Neural Reader: Neural TTS for AI chats
 
 ## Package summary
 
-Hear AI chat answers with natural Ukrainian and Russian neural voices, auto-read and selection playback.
+Hear AI chats with natural neural voices in Ukrainian, Russian, English, Spanish, German, French and Polish.
 
 ## Detailed description
 
@@ -14,21 +14,21 @@ Hear AI chat answers with natural Ukrainian and Russian neural voices, auto-read
 
 Hear every AI answer with a natural voice
 
-AI Neural Reader adds one-click speech playback directly to AI chats. Listen to Ukrainian and Russian answers with modern neural voices instead of robotic system speech.
+AI Neural Reader adds one-click speech playback directly to AI chats. Listen to Ukrainian, Russian, English, Spanish, German, French and Polish answers with modern neural voices instead of robotic system speech.
 
 ## Key features
 
 - 🔊 Play, pause, resume, stop and replay any AI answer
 - ⚡ Auto-read completed sentences while the AI is still responding
-- 🌐 Automatic Ukrainian and Russian language detection
-- 🎙 Polina, Ostap, Svetlana and Dmitry neural voices
+- 🌐 Automatic detection of Ukrainian, Russian, English, Spanish, German, French and Polish
+- 🎙 Two natural Microsoft Neural Voices for every supported language
 - 🖱 Read selected text from the browser context menu
 - 🧹 Optional cleanup of Markdown, links and code blocks
-- 🛟 Offline Piper fallback when the local helper is installed
+- 🛟 Offline Piper fallback for languages with an installed local model (Ukrainian and Russian in the supplied setup)
 
 ## How to use
 
-1. Install and pair the local AI Neural Reader helper.
+1. Install and pair the local AI Neural Reader helper: https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d
 2. Open a supported AI chat and refresh the page.
 3. Press the speaker button beside an answer, or enable Auto Read.
 4. Use Settings to choose voices, speed, pitch and text cleanup.
@@ -41,15 +41,15 @@ The extension sends the text you choose to read and its speech-generation settin
 
 **Which languages are supported?**
 
-The current release is optimized for Ukrainian and Russian speech.
+The current release supports Ukrainian, Russian, English, Spanish, German, French and Polish speech.
 
 **Which AI chats work?**
 
 Dedicated detection is included for ChatGPT, Gemini, Claude, DeepSeek, Grok, Groq, Qwen, Perplexity, Poe and Mistral.
 
-**Is it free?**
+**Does it require an account?**
 
-The extension has no required paid subscription. Online voices require an internet connection.
+No AI Neural Reader account is required. Online voices require an internet connection.
 
 **Why is a local helper required?**
 

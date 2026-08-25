@@ -22,17 +22,26 @@ VERSION = "1.0.9"
 VOICE_CATALOG = {
     "uk": ["uk-UA-PolinaNeural", "uk-UA-OstapNeural"],
     "ru": ["ru-RU-SvetlanaNeural", "ru-RU-DmitryNeural"],
+    "en": ["en-US-AvaNeural", "en-US-AndrewNeural"],
+    "es": ["es-ES-ElviraNeural", "es-ES-AlvaroNeural"],
+    "de": ["de-DE-KatjaNeural", "de-DE-ConradNeural"],
+    "fr": ["fr-FR-DeniseNeural", "fr-FR-HenriNeural"],
+    "pl": ["pl-PL-ZofiaNeural", "pl-PL-MarekNeural"],
 }
 LANGUAGE_RE = {
     "uk": re.compile(r"[іїєґ]", re.IGNORECASE),
     "ru": re.compile(r"[ыэёъ]", re.IGNORECASE),
+    "pl": re.compile(r"[ąćęłńśźż]", re.IGNORECASE),
+    "de": re.compile(r"[äöüß]", re.IGNORECASE),
+    "es": re.compile(r"[ñ¿¡]"),
+    "fr": re.compile(r"[àâæçéèêëîïôœùûüÿ]", re.IGNORECASE),
 }
 WORD_RE = {
     "uk": re.compile(
         r"\b(?:авжеж|адже|але|будь|від|відповідь|вже|гарна|дякую|допомогти|є|зараз|"
         r"згоден|згодна|запитання|із|коли|лише|мене|мені|можеш|можна|навіть|ось|"
         r"перевірити|перевірка|перевірку|після|почнімо|потрібно|привіт|продовжуй|"
-        r"ранку|роботу|розкажи|сьогодні|спочатку|так|також|тільки|точної|треба|"
+        r"ранку|роботу|розкажи|сьогодні|спочатку|так|також|тільки|вітаю|точної|треба|"
         r"україн\w*|успішно|хоча|це|цей|ця|ці|чому|що|щоб|як|який|яка|які)\b",
         re.IGNORECASE,
     ),
@@ -43,6 +52,31 @@ WORD_RE = {
         r"после|почему|подробнее|проверить|проверка|проверку|привет|продолжай|работу|"
         r"расскажи|русск\w*|сначала|согласен|согласна|сегодня|сейчас|спасибо|также|"
         r"точного|только|успешно|утро|хорошая|хотя|это|этот|эта|эти|что|чтобы|как)\b",
+        re.IGNORECASE,
+    ),
+    "en": re.compile(
+        r"\b(?:the|and|you|that|this|with|from|have|your|what|will|would|they|are|not|"
+        r"for|please|thanks|hello|hi|yes|no|okay|sure|good|morning|sorry|ready|done|help)\b",
+        re.IGNORECASE,
+    ),
+    "es": re.compile(
+        r"\b(?:que|los|las|una|para|como|este|esta|pero|porque|también|hola|gracias|"
+        r"usted|está|buenos|días|buenas|vale|sí|claro|puedo|ayudar|hecho|listo)\b",
+        re.IGNORECASE,
+    ),
+    "de": re.compile(
+        r"\b(?:und|nicht|ich|das|die|der|eine|einen|bitte|danke|hallo|auch|oder|werden|"
+        r"guten|morgen|ja|nein|klar|gerne|fertig|bereit|helfen|kann)\b",
+        re.IGNORECASE,
+    ),
+    "fr": re.compile(
+        r"\b(?:les|une|des|est|que|pour|dans|avec|cette|vous|nous|bonjour|merci|pas|sur|"
+        r"salut|oui|non|bien|sûr|prêt|prête|aider|peux|voici)\b",
+        re.IGNORECASE,
+    ),
+    "pl": re.compile(
+        r"\b(?:że|się|nie|jest|oraz|także|można|bardzo|które|który|proszę|dziękuję|"
+        r"cześć|jestem|może|dzień|dobry|tak|nie|jasne|gotowe|pomóc|mogę|witam)\b",
         re.IGNORECASE,
     ),
 }
@@ -109,14 +143,26 @@ class UsageStats:
 
 
 def detect_language(text: str, default: str = "uk") -> str:
-    scores: dict[str, int] = {}
-    for language in ("uk", "ru"):
-        unique_letters = len(LANGUAGE_RE[language].findall(text))
-        known_words = len(WORD_RE[language].findall(text))
-        scores[language] = unique_letters * 5 + known_words * 2
-    if scores["uk"] == scores["ru"]:
-        return default if default in VOICE_CATALOG else "uk"
-    return max(scores, key=scores.get)
+    safe_default = default if default in VOICE_CATALOG else "uk"
+    scores = {}
+    for language in VOICE_CATALOG:
+        letter_hits = len(LANGUAGE_RE[language].findall(text)) if language in LANGUAGE_RE else 0
+        word_hits = len(WORD_RE[language].findall(text))
+        multiplier = 6 if language in {"pl", "de", "es"} else 5
+        scores[language] = letter_hits * multiplier + word_hits * 2
+    cyrillic = len(re.findall(r"[а-яёіїєґ]", text, flags=re.IGNORECASE))
+    latin = len(re.findall(r"[a-zà-ÿąćęłńóśźżäöüßñœç]", text, flags=re.IGNORECASE))
+    if cyrillic >= 3 and cyrillic >= latin:
+        if scores["uk"] == scores["ru"]:
+            return "ru" if safe_default == "ru" else "uk"
+        return "uk" if scores["uk"] > scores["ru"] else "ru"
+    best = safe_default
+    best_score = -1
+    for language in ("pl", "de", "es", "fr", "en"):
+        if scores[language] > best_score:
+            best_score = scores[language]
+            best = language
+    return best if best_score > 0 else safe_default
 
 
 def signed_percent(value: int) -> str:
@@ -172,11 +218,12 @@ def normalize_request(payload: dict[str, Any], config: dict[str, Any]) -> dict[s
     elif requested_language in VOICE_CATALOG:
         language = requested_language
     else:
-        raise ValueError("language must be auto, uk, or ru")
+        raise ValueError("language must be auto, uk, ru, en, es, de, fr, or pl")
 
     voice = str(payload.get("voice", "")).strip()
+    defaults = config.get("default_voices") or {}
     if not voice:
-        voice = config["default_voices"][language]
+        voice = str(defaults.get(language) or VOICE_CATALOG[language][0])
     if voice not in VOICE_CATALOG[language]:
         raise ValueError(f"voice is not allowed for language {language}")
 
@@ -248,7 +295,10 @@ async def synthesize_edge(options: dict[str, Any], config: dict[str, Any]) -> by
 
 async def synthesize_piper(options: dict[str, Any], config: dict[str, Any]) -> bytes:
     piper = config["piper"]
-    model = Path(piper["models"][options["language"]])
+    model_path = (piper.get("models") or {}).get(options["language"])
+    if not model_path:
+        raise RuntimeError("Piper fallback is not installed for this language")
+    model = Path(model_path)
     python = Path(piper["python"])
     if not python.is_file() or not model.is_file() or not model.with_suffix(".onnx.json").is_file():
         raise RuntimeError("Piper fallback is not installed for this language")
@@ -349,7 +399,7 @@ async def health(request: web.Request) -> web.Response:
             "edge_voices": VOICE_CATALOG,
             "piper_fallback": {
                 language: Path(path).is_file()
-                for language, path in config["piper"]["models"].items()
+                for language, path in (config.get("piper") or {}).get("models", {}).items()
             },
             "cache_entries": request.app["cache"].entries,
             "stats_enabled": bool(config.get("enable_stats_endpoint", False)),

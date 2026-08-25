@@ -3,7 +3,8 @@
 
   const shared = AI_NTTS_SHARED;
   const fieldIds = [
-    "autoRead", "onlineConsent", "languageMode", "defaultLanguage", "voiceUk", "voiceRu",
+    "autoRead", "onlineConsent", "languageMode", "defaultLanguage",
+    "voiceUk", "voiceRu", "voiceEn", "voiceEs", "voiceDe", "voiceFr", "voicePl",
     "speed", "pitch", "volume", "readCode", "readLinks", "stripMarkdown"
   ];
   const elements = Object.fromEntries(fieldIds.map((id) => [id, document.getElementById(id)]));
@@ -19,8 +20,8 @@
   }
 
   function populateVoices() {
-    for (const language of ["uk", "ru"]) {
-      const select = elements[language === "uk" ? "voiceUk" : "voiceRu"];
+    for (const language of shared.LANGUAGES) {
+      const select = elements[shared.VOICE_SETTING_KEYS[language]];
       for (const voice of shared.VOICES[language]) {
         select.add(new Option(voice.label, voice.value));
       }
@@ -35,6 +36,11 @@
       defaultLanguage: elements.defaultLanguage.value,
       voiceUk: elements.voiceUk.value,
       voiceRu: elements.voiceRu.value,
+      voiceEn: elements.voiceEn.value,
+      voiceEs: elements.voiceEs.value,
+      voiceDe: elements.voiceDe.value,
+      voiceFr: elements.voiceFr.value,
+      voicePl: elements.voicePl.value,
       speed: Number(elements.speed.value),
       pitch: Number(elements.pitch.value),
       volume: Number(elements.volume.value),
@@ -88,7 +94,7 @@
       }
       dot.className = "dot ok";
       title.textContent = "Сервіс готовий · pairing підтверджено";
-      detail.textContent = `Edge Neural + Piper fallback · версія ${response.version || "1.0"}`;
+      detail.textContent = `Edge Neural: 7 мов · Piper: встановлені локальні моделі · версія ${response.version || "1.0"}`;
     } catch (error) {
       dot.className = "dot error";
       title.textContent = "Сервіс недоступний";
@@ -164,9 +170,16 @@
     const result = document.getElementById("test-result");
     const settings = readForm();
     const requestId = `options-${Date.now()}-${crypto.randomUUID()}`;
-    const text = language === "uk"
-      ? "Вітаю! Це природний український голос для ваших AI-чатів."
-      : "Здравствуйте! Это естественный русский голос для ваших AI-чатов.";
+    const samples = {
+      uk: "Вітаю! Це природний український голос для ваших AI-чатів.",
+      ru: "Здравствуйте! Это естественный русский голос для ваших AI-чатов.",
+      en: "Hello. This is a natural English voice for your AI chats.",
+      es: "Hola. Esta es una voz natural en español para tus chats de IA.",
+      de: "Hallo. Das ist eine natürliche deutsche Stimme für Ihre KI-Chats.",
+      fr: "Bonjour. Voici une voix française naturelle pour vos chats IA.",
+      pl: "Cześć. To naturalny polski głos do twoich czatów AI."
+    };
+    const text = samples[language] || samples.en;
     button.disabled = true;
     result.className = "hint";
     result.textContent = "Створюю аудіо…";
@@ -177,7 +190,7 @@
         payload: {
           text,
           language,
-          voice: language === "uk" ? settings.voiceUk : settings.voiceRu,
+          voice: shared.voiceForLanguage(settings, language),
           speed: settings.speed,
           pitch: settings.pitch,
           volume: settings.volume,
@@ -214,8 +227,11 @@
     document.getElementById("save-token").addEventListener("click", saveToken);
     document.getElementById("clear-token").addEventListener("click", clearToken);
     document.getElementById("check-service").addEventListener("click", checkService);
-    document.getElementById("test-uk").addEventListener("click", (event) => testVoice("uk", event.currentTarget));
-    document.getElementById("test-ru").addEventListener("click", (event) => testVoice("ru", event.currentTarget));
+    for (const language of shared.LANGUAGES) {
+      document.getElementById(`test-${language}`).addEventListener("click", (event) => {
+        testVoice(language, event.currentTarget);
+      });
+    }
     document.getElementById("reset").addEventListener("click", async () => {
       const defaults = shared.normalizeSettings(shared.DEFAULT_SETTINGS);
       render(defaults);

@@ -6,7 +6,7 @@ AI Neural Reader: Sprachausgabe für KI-Chats
 
 ## Package summary
 
-KI-Antworten mit natürlichen ukrainischen und russischen Neural Voices hören – automatisch oder per Textauswahl.
+KI-Chats mit natürlichen Neural Voices auf Ukrainisch, Russisch, Englisch, Spanisch, Deutsch, Französisch und Polnisch hören.
 
 ## Detailed description
 
@@ -14,21 +14,21 @@ KI-Antworten mit natürlichen ukrainischen und russischen Neural Voices hören �
 
 Jede KI-Antwort mit natürlicher Stimme hören
 
-AI Neural Reader ergänzt KI-Chats um eine direkte Sprachausgabe. Hören Sie ukrainische und russische Antworten mit modernen neuronalen Stimmen statt mit roboterhafter Systemstimme.
+AI Neural Reader ergänzt KI-Chats um eine direkte Sprachausgabe. Hören Sie Antworten auf Ukrainisch, Russisch, Englisch, Spanisch, Deutsch, Französisch und Polnisch mit modernen neuronalen Stimmen.
 
 ## Wichtige Funktionen
 
 - 🔊 Antworten abspielen, pausieren, fortsetzen, stoppen und wiederholen
 - ⚡ Fertige Sätze schon während der KI-Antwort automatisch vorlesen
-- 🌐 Ukrainisch und Russisch automatisch erkennen
-- 🎙 Neural Voices Polina, Ostap, Svetlana und Dmitry
+- 🌐 Ukrainisch, Russisch, Englisch, Spanisch, Deutsch, Französisch und Polnisch automatisch erkennen
+- 🎙 Zwei natürliche Microsoft Neural Voices für jede unterstützte Sprache
 - 🖱 Markierten Text über das Kontextmenü vorlesen
 - 🧹 Markdown, Links und Codeblöcke optional bereinigen
-- 🛟 Lokaler Piper-Fallback mit installiertem Hilfsdienst
+- 🛟 Offline-Piper für Sprachen mit installiertem lokalem Modell (Ukrainisch und Russisch in der mitgelieferten Einrichtung)
 
 ## So funktioniert es
 
-1. Lokalen AI-Neural-Reader-Hilfsdienst installieren und koppeln.
+1. Lokalen AI-Neural-Reader-Hilfsdienst installieren und koppeln: https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d
 2. Einen unterstützten KI-Chat öffnen und die Seite aktualisieren.
 3. Neben einer Antwort auf den Lautsprecher klicken oder Auto Read aktivieren.
 4. Stimme, Tempo, Tonhöhe und Textbereinigung in den Einstellungen wählen.
@@ -41,15 +41,15 @@ Die Erweiterung sendet den ausgewählten Vorlesetext und die Spracheinstellungen
 
 **Welche Sprachen werden unterstützt?**
 
-Die aktuelle Version ist für ukrainische und russische Sprache optimiert.
+Die aktuelle Version unterstützt Ukrainisch, Russisch, Englisch, Spanisch, Deutsch, Französisch und Polnisch.
 
 **Welche KI-Chats funktionieren?**
 
 Spezielle Erkennung gibt es für ChatGPT, Gemini, Claude, DeepSeek, Grok, Groq, Qwen, Perplexity, Poe und Mistral.
 
-**Ist die Erweiterung kostenlos?**
+**Ist ein Konto erforderlich?**
 
-Es ist kein kostenpflichtiges Abo erforderlich. Online-Stimmen benötigen Internet.
+Ein AI-Neural-Reader-Konto ist nicht erforderlich. Online-Stimmen benötigen Internet.
 
 **Warum ist ein lokaler Dienst nötig?**
 

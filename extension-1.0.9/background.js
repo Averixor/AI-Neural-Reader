@@ -129,6 +129,10 @@ async function synthesize(message) {
     }
     const payload = { ...(message.payload || {}) };
     if (!privateSettings.onlineConsent && payload.backend !== "piper") {
+      if (!AI_NTTS_SHARED.hasOfflineVoice(payload.language)) {
+        const languageName = AI_NTTS_SHARED.LANGUAGE_NAMES[payload.language] || payload.language;
+        throw new Error(`Enable online Neural Voices to read ${languageName}`);
+      }
       payload.backend = "piper";
     }
     const response = await fetch(`${AI_NTTS_CONFIG.serviceBaseUrl}/synthesize`, {
@@ -190,7 +194,7 @@ async function playSelection(text) {
       payload: {
         text: chunk,
         language,
-        voice: language === "uk" ? settings.voiceUk : settings.voiceRu,
+        voice: AI_NTTS_SHARED.voiceForLanguage(settings, language),
         speed: settings.speed,
         pitch: settings.pitch,
         volume: settings.volume,

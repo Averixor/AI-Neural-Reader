@@ -6,7 +6,12 @@
   "default_language": "uk",
   "default_voices": {
     "uk": "uk-UA-PolinaNeural",
-    "ru": "ru-RU-SvetlanaNeural"
+    "ru": "ru-RU-SvetlanaNeural",
+    "en": "en-US-AvaNeural",
+    "es": "es-ES-ElviraNeural",
+    "de": "de-DE-KatjaNeural",
+    "fr": "fr-FR-DeniseNeural",
+    "pl": "pl-PL-ZofiaNeural"
   },
   "request_timeout_seconds": 22,
   "edge_attempts": 1,
@@ -14,10 +19,10 @@
   "edge_receive_timeout_seconds": 15,
   "edge_total_timeout_seconds": 12,
   "piper": {
-    "python": "/home/USER/.venvs/piper/bin/python",
+    "python": "/home/USER/.local/share/ai-neural-reader/venv-piper/bin/python",
     "models": {
-      "uk": "/home/USER/.local/share/piper/uk_UA-tetiana-high.onnx",
-      "ru": "/home/USER/.local/share/piper/ru_RU-irina-medium.onnx"
+      "uk": "/home/USER/.local/share/ai-neural-reader/models/uk_UA-tetiana-high.onnx",
+      "ru": "/home/USER/.local/share/ai-neural-reader/models/ru_RU-irina-medium.onnx"
     }
   }
 }

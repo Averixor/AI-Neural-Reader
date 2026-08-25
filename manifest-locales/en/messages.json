@@ -1,9 +1,9 @@
 {
   "extName": {
-    "message": "AI Neural Reader: Ukrainian & Russian TTS"
+    "message": "AI Neural Reader: Neural TTS for AI chats"
   },
   "extDescription": {
-    "message": "Hear AI chat answers with natural Ukrainian and Russian neural voices, auto-read and selection playback."
+    "message": "Hear AI chats with natural neural voices in Ukrainian, Russian, English, Spanish, German, French and Polish."
   },
   "menuSpeakSelection": {
     "message": "Read selected text — Neural TTS"

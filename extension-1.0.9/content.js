@@ -251,7 +251,7 @@
       const payload = {
         text,
         language,
-        voice: language === "uk" ? settings.voiceUk : settings.voiceRu,
+        voice: shared.voiceForLanguage(settings, language),
         speed: settings.speed,
         pitch: settings.pitch,
         volume: settings.volume,

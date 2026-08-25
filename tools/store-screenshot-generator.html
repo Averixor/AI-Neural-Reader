@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1280, initial-scale=1">
+  <title>AI Neural Reader Store screenshot</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 1280px; height: 800px; margin: 0; overflow: hidden; }
+    body {
+      color: #f8f9ff;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: linear-gradient(145deg, #08143e 0%, #171750 57%, #36206f 100%);
+    }
+    .hero { height: 210px; padding: 50px 64px 26px; display: flex; gap: 18px; align-items: flex-start; }
+    .logo { width: 58px; height: 58px; border-radius: 14px; box-shadow: 0 12px 30px rgba(0,0,0,.24); }
+    .eyebrow { color: #a9b8ff; font-weight: 800; font-size: 17px; letter-spacing: .035em; margin: 4px 0 8px; }
+    h1 { font-size: 40px; line-height: 1.08; letter-spacing: -.02em; margin: 0; max-width: 1035px; }
+    .subtitle { color: #cbd2f0; font-size: 19px; margin: 3px 0 0; }
+    .surface {
+      position: absolute; left: 64px; right: 64px; top: 219px; height: 522px;
+      color: #263657; background: #f7f9ff; border: 1px solid #dce3f5;
+      border-radius: 24px; overflow: hidden; box-shadow: 0 22px 70px rgba(3, 8, 33, .32);
+    }
+    .browser { height: 54px; display: flex; gap: 9px; align-items: center; padding: 0 22px; background: #e8edfb; }
+    .dot { width: 13px; height: 13px; border-radius: 50%; }
+    .dot.red { background: #ff6467; } .dot.yellow { background: #ffcf52; } .dot.green { background: #30cd82; }
+    .address { margin-left: 17px; width: 56%; height: 30px; border-radius: 16px; background: white; color: #7888aa; padding: 6px 22px; font-size: 14px; }
+    .chat { margin: 40px 46px; height: 376px; border: 1px solid #d8e0f3; border-radius: 18px; padding: 28px 26px; background: white; }
+    .label { color: #7181a5; font-weight: 800; font-size: 14px; letter-spacing: .02em; }
+    .question { margin: 7px 0 27px auto; width: 58%; border-radius: 17px; color: white; background: linear-gradient(100deg,#6557ea,#6a63f1); padding: 18px 22px; font-size: 17px; }
+    .answer-row { display: grid; grid-template-columns: 1fr 150px; gap: 22px; align-items: stretch; }
+    .answer { margin-top: 7px; min-height: 142px; background: #f0f3fb; border: 1px solid #d8e0f3; border-radius: 17px; padding: 24px 24px 18px; font-size: 18px; line-height: 1.45; }
+    .controls { display: flex; gap: 8px; margin-top: 24px; color: #36466e; font-weight: 900; }
+    .control { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: white; border: 1px solid #cad5ee; }
+    .read-card { margin-top: 7px; border-radius: 17px; background: #eef0ff; display: grid; place-items: center; color: #5a55df; text-align: center; }
+    .speaker { font-size: 54px; line-height: 1; }
+    .auto { font-size: 12px; font-weight: 900; margin-top: -22px; }
+    .voice-page { padding: 27px 62px 35px; }
+    .section-title { color: #344466; font-size: 18px; font-weight: 900; margin-bottom: 22px; }
+    .voice-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+    .voice-card { height: 164px; border: 1px solid #d7e0f3; background: white; border-radius: 18px; padding: 19px; display: grid; grid-template-columns: 54px 1fr; gap: 14px; box-shadow: 0 3px 10px rgba(31,46,92,.05); }
+    .lang-badge { width: 54px; height: 54px; border-radius: 15px; color: white; display: grid; place-items: center; font-size: 17px; font-weight: 900; }
+    .language { color: #7383a4; font-size: 13px; font-weight: 800; margin-top: 1px; }
+    .primary { color: #263657; font-size: 17px; font-weight: 900; margin-top: 7px; white-space: nowrap; }
+    .secondary { color: #8491ae; font-size: 14px; margin-top: 3px; white-space: nowrap; }
+    .listen { color: #6259e8; font-size: 12px; font-weight: 900; margin-top: 13px; }
+    .voice-note { color: #6e7d9e; font-size: 14px; margin: 20px 0 0; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <img class="logo" src="../icons/icon-128.png" alt="">
+    <div><div class="eyebrow">AI NEURAL READER</div><h1 id="title"></h1><p id="subtitle" class="subtitle"></p></div>
+  </header>
+  <main id="surface" class="surface"></main>
+  <script>
+    const copy = {
+      en: { controlsTitle: "Hear answers directly in AI chats", controlsSub: "Natural speech is ready in all 7 supported languages.", you: "YOU", answerLabel: "AI ANSWER", question: "Explain neural text-to-speech in one sentence.", answer: "AI Neural Reader reads this response with a natural voice in the detected language. Press play to listen.", auto: "AUTO READ ON", voicesTitle: "Choose natural voices in 7 languages", voicesSub: "Two Microsoft Neural Voices are available for every supported language.", settings: "VOICE SETTINGS", listen: "LISTEN", note: "Automatic language detection follows the conversation as new sentences appear." },
+      uk: { controlsTitle: "Слухайте відповіді безпосередньо в AI-чатах", controlsSub: "Природне мовлення готове для всіх 7 підтримуваних мов.", you: "ВИ", answerLabel: "ВІДПОВІДЬ AI", question: "Поясни нейромережеве озвучування одним реченням.", answer: "AI Neural Reader читає цю відповідь природним голосом визначеної мови. Натисніть відтворення, щоб прослухати.", auto: "АВТОЧИТАННЯ", voicesTitle: "Оберіть природні голоси для 7 мов", voicesSub: "Для кожної підтримуваної мови доступні два Microsoft Neural Voice.", settings: "НАЛАШТУВАННЯ ГОЛОСІВ", listen: "СЛУХАТИ", note: "Автовизначення мови стежить за розмовою в міру появи нових речень." },
+      ru: { controlsTitle: "Слушайте ответы прямо в AI-чатах", controlsSub: "Естественная речь готова для всех 7 поддерживаемых языков.", you: "ВЫ", answerLabel: "ОТВЕТ AI", question: "Объясни нейросетевую озвучку одним предложением.", answer: "AI Neural Reader читает этот ответ естественным голосом определённого языка. Нажмите воспроизведение, чтобы послушать.", auto: "АВТОЧТЕНИЕ", voicesTitle: "Выберите естественные голоса для 7 языков", voicesSub: "Для каждого поддерживаемого языка доступны два Microsoft Neural Voice.", settings: "НАСТРОЙКИ ГОЛОСОВ", listen: "СЛУШАТЬ", note: "Автоопределение языка следует за разговором по мере появления новых предложений." },
+      es: { controlsTitle: "Escucha respuestas directamente en chats de IA", controlsSub: "Voz natural disponible en los 7 idiomas compatibles.", you: "TÚ", answerLabel: "RESPUESTA DE IA", question: "Explica la voz neuronal en una frase.", answer: "AI Neural Reader lee esta respuesta con una voz natural en el idioma detectado. Pulsa reproducir para escuchar.", auto: "LECTURA AUTO", voicesTitle: "Elige voces naturales en 7 idiomas", voicesSub: "Hay dos Microsoft Neural Voices para cada idioma compatible.", settings: "AJUSTES DE VOZ", listen: "ESCUCHAR", note: "La detección automática sigue la conversación cuando aparecen nuevas frases." },
+      de: { controlsTitle: "KI-Antworten direkt im Chat anhören", controlsSub: "Natürliche Sprachausgabe für alle 7 unterstützten Sprachen.", you: "SIE", answerLabel: "KI-ANTWORT", question: "Erkläre neuronale Sprachausgabe in einem Satz.", answer: "AI Neural Reader liest diese Antwort mit einer natürlichen Stimme in der erkannten Sprache. Zum Anhören Wiedergabe drücken.", auto: "AUTO-LESEN", voicesTitle: "Natürliche Stimmen für 7 Sprachen wählen", voicesSub: "Für jede unterstützte Sprache stehen zwei Microsoft Neural Voices bereit.", settings: "STIMMEINSTELLUNGEN", listen: "ANHÖREN", note: "Die automatische Erkennung folgt dem Gespräch, sobald neue Sätze erscheinen." },
+      fr: { controlsTitle: "Écoutez les réponses directement dans les chats IA", controlsSub: "Une voix naturelle pour les 7 langues prises en charge.", you: "VOUS", answerLabel: "RÉPONSE IA", question: "Explique la voix neuronale en une phrase.", answer: "AI Neural Reader lit cette réponse avec une voix naturelle dans la langue détectée. Appuyez sur lecture pour écouter.", auto: "LECTURE AUTO", voicesTitle: "Choisissez des voix naturelles dans 7 langues", voicesSub: "Deux Microsoft Neural Voices sont disponibles pour chaque langue.", settings: "RÉGLAGES DES VOIX", listen: "ÉCOUTER", note: "La détection automatique suit la conversation à mesure que les phrases apparaissent." },
+      pl: { controlsTitle: "Słuchaj odpowiedzi bezpośrednio w czatach AI", controlsSub: "Naturalna mowa jest dostępna we wszystkich 7 językach.", you: "TY", answerLabel: "ODPOWIEDŹ AI", question: "Wyjaśnij mowę neuronową w jednym zdaniu.", answer: "AI Neural Reader czyta tę odpowiedź naturalnym głosem w wykrytym języku. Naciśnij odtwarzanie, aby posłuchać.", auto: "AUTO CZYTANIE", voicesTitle: "Wybierz naturalne głosy w 7 językach", voicesSub: "Dwa Microsoft Neural Voices są dostępne dla każdego języka.", settings: "USTAWIENIA GŁOSÓW", listen: "POSŁUCHAJ", note: "Automatyczne wykrywanie języka podąża za rozmową wraz z nowymi zdaniami." }
+    };
+    const voices = [
+      ["UK", "Українська", "Polina Neural", "Ostap Neural", "#6759e9"],
+      ["RU", "Русский", "Svetlana Neural", "Dmitry Neural", "#248dd0"],
+      ["EN", "English", "Ava Neural", "Andrew Neural", "#2d72df"],
+      ["ES", "Español", "Elvira Neural", "Álvaro Neural", "#dd765b"],
+      ["DE", "Deutsch", "Katja Neural", "Conrad Neural", "#5b67cf"],
+      ["FR", "Français", "Denise Neural", "Henri Neural", "#b54fb0"],
+      ["PL", "Polski", "Zofia Neural", "Marek Neural", "#1b9b83"]
+    ];
+    const params = new URLSearchParams(location.search);
+    const locale = copy[params.get("locale")] ? params.get("locale") : "en";
+    const type = params.get("type") === "voices" ? "voices" : "controls";
+    const text = copy[locale];
+    document.documentElement.lang = locale;
+    const title = document.getElementById("title");
+    const subtitle = document.getElementById("subtitle");
+    const surface = document.getElementById("surface");
+    if (type === "controls") {
+      title.textContent = text.controlsTitle; subtitle.textContent = text.controlsSub;
+      surface.innerHTML = `<div class="browser"><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i><div class="address">AI Neural Reader · secure local helper</div></div><div class="chat"><div class="label">${text.you}</div><div class="question">${text.question}</div><div class="answer-row"><div><div class="label">${text.answerLabel}</div><div class="answer">${text.answer}<div class="controls"><span class="control">🔊</span><span class="control">Ⅱ</span><span class="control">■</span><span class="control">⚙</span></div></div></div><div class="read-card"><div class="speaker">🔊</div><div class="auto">${text.auto}</div></div></div></div>`;
+    } else {
+      title.textContent = text.voicesTitle; subtitle.textContent = text.voicesSub;
+      surface.classList.add("voice-page");
+      surface.innerHTML = `<div class="section-title">${text.settings}</div><div class="voice-grid">${voices.map(([code,language,first,second,color]) => `<div class="voice-card"><div class="lang-badge" style="background:${color}">${code}</div><div><div class="language">${language}</div><div class="primary">${first}</div><div class="secondary">${second}</div><div class="listen">▶ ${text.listen}</div></div></div>`).join("")}</div><p class="voice-note">${text.note}</p>`;
+    }
+  </script>
+</body>
+</html>

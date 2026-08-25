@@ -2,6 +2,54 @@
 
 Цей каталог є окремим companion source і **не входить** до Chrome Web Store extension ZIP.
 
+Helper надає Microsoft Neural TTS для 7 мов: української, російської, англійської, іспанської, німецької, французької та польської. У `config.example.json` задано по одному типовому Edge-голосу для кожної мови. Piper є локальним резервом лише для мов, моделі яких додано в `piper.models`; приклад містить українську та російську.
+
+## Встановлення на Linux
+
+Завантаження з публічної HTTPS-сторінки релізу:
+
+```bash
+curl -fL -o install-helper.sh https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper.sh
+sh install-helper.sh
+```
+
+Скрипт bootstrap завантажує всі файли в тимчасовий каталог, перевіряє їх за `MANIFEST.sha256` і лише потім запускає основний installer.
+
+Альтернативно розпакуйте `AI-Neural-Reader-Helper-1.0.9.tar.gz` і виконайте installer безпосередньо:
+
+```bash
+./install.sh
+```
+
+Інсталятор:
+
+- створює окремі Python venv усередині `~/.local/share/ai-neural-reader/`;
+- встановлює зафіксовані версії `aiohttp`, `edge-tts` і `piper-tts`;
+- за замовчуванням завантажує й перевіряє SHA-256 української та російської Piper-моделей;
+- генерує приватний pairing token;
+- створює й запускає захищену user-службу `ai-tts-helper.service`;
+- показує token, який треба вставити в Settings розширення.
+
+Для полегшеної інсталяції лише з online Neural Voices:
+
+```bash
+./install.sh --without-piper
+```
+
+Для підготовки файлів без запуску systemd-служби використайте `--no-start`.
+
+## Видалення
+
+```bash
+./uninstall.sh
+```
+
+Інсталятор копіює uninstaller до `~/.local/share/ai-neural-reader/uninstall.sh`. Звичайне видалення зберігає pairing token і конфігурацію для повторного встановлення. Повне видалення, включно з token і конфігурацією:
+
+```bash
+./uninstall.sh --purge
+```
+
 Новий необов'язковий endpoint:
 
 ```text
@@ -23,3 +71,6 @@ X-AI-TTS-Token: <pairing token>
 
 - `server.py` — helper 1.0.9;
 - `config.example.json` — приклад без токена й без локальних персональних шляхів.
+- `install.sh` / `uninstall.sh` — user-level installer і reversible uninstaller;
+- `requirements-edge.txt` / `requirements-piper.txt` — зафіксовані Python-залежності;
+- `THIRD-PARTY-NOTICES.md` — джерела та ліцензійні примітки сторонніх компонентів.

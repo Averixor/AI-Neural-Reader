@@ -6,7 +6,7 @@ AI Neural Reader: głos dla czatów AI
 
 ## Package summary
 
-Słuchaj odpowiedzi AI naturalnymi głosami ukraińskimi i rosyjskimi — automatycznie lub po zaznaczeniu tekstu.
+Słuchaj czatów AI naturalnymi głosami po ukraińsku, rosyjsku, angielsku, hiszpańsku, niemiecku, francusku i polsku.
 
 ## Detailed description
 
@@ -14,21 +14,21 @@ Słuchaj odpowiedzi AI naturalnymi głosami ukraińskimi i rosyjskimi — automa
 
 Słuchaj każdej odpowiedzi AI naturalnym głosem
 
-AI Neural Reader dodaje odczytywanie głosowe bezpośrednio do czatów AI. Słuchaj odpowiedzi ukraińskich i rosyjskich z nowoczesnymi głosami neuronowymi zamiast robotycznej mowy systemowej.
+AI Neural Reader dodaje odczytywanie głosowe bezpośrednio do czatów AI. Słuchaj odpowiedzi po ukraińsku, rosyjsku, angielsku, hiszpańsku, niemiecku, francusku i polsku nowoczesnymi głosami neuronowymi.
 
 ## Najważniejsze funkcje
 
 - 🔊 Odtwarzaj, wstrzymuj, wznawiaj, zatrzymuj i powtarzaj odpowiedzi
 - ⚡ Automatycznie czytaj gotowe zdania podczas generowania odpowiedzi
-- 🌐 Automatycznie rozpoznawaj ukraiński i rosyjski
-- 🎙 Głosy neuronowe Polina, Ostap, Svetlana i Dmitry
+- 🌐 Automatycznie rozpoznawaj ukraiński, rosyjski, angielski, hiszpański, niemiecki, francuski i polski
+- 🎙 Dwa naturalne głosy Microsoft Neural Voice dla każdego obsługiwanego języka
 - 🖱 Czytaj zaznaczony tekst z menu kontekstowego
 - 🧹 Opcjonalnie usuwaj Markdown, linki i bloki kodu
-- 🛟 Lokalny tryb awaryjny Piper z zainstalowaną usługą
+- 🛟 Tryb offline Piper dla języków z zainstalowanym modelem lokalnym (ukraiński i rosyjski w dołączonej konfiguracji)
 
 ## Jak korzystać
 
-1. Zainstaluj i sparuj lokalną usługę AI Neural Reader.
+1. Zainstaluj i sparuj lokalną usługę AI Neural Reader: https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d
 2. Otwórz obsługiwany czat AI i odśwież stronę.
 3. Kliknij głośnik przy odpowiedzi lub włącz Auto Read.
 4. Wybierz głos, szybkość, wysokość i czyszczenie tekstu w ustawieniach.
@@ -41,15 +41,15 @@ Rozszerzenie wysyła wybrany tekst i ustawienia syntezy do lokalnej usługi pod 
 
 **Jakie języki są obsługiwane?**
 
-Bieżąca wersja jest zoptymalizowana dla mowy ukraińskiej i rosyjskiej.
+Bieżąca wersja obsługuje mowę ukraińską, rosyjską, angielską, hiszpańską, niemiecką, francuską i polską.
 
 **Które czaty AI działają?**
 
 Specjalne wykrywanie obejmuje ChatGPT, Gemini, Claude, DeepSeek, Grok, Groq, Qwen, Perplexity, Poe i Mistral.
 
-**Czy to jest bezpłatne?**
+**Czy potrzebne jest konto?**
 
-Nie ma obowiązkowej płatnej subskrypcji. Głosy online wymagają internetu.
+Konto AI Neural Reader nie jest wymagane. Głosy online wymagają internetu.
 
 **Dlaczego potrzebna jest lokalna usługa?**
 

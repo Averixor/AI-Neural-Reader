@@ -1,6 +1,26 @@
 (() => {
   "use strict";
 
+  const LANGUAGES = Object.freeze(["uk", "ru", "en", "es", "de", "fr", "pl"]);
+  const LANGUAGE_NAMES = Object.freeze({
+    uk: "Українська",
+    ru: "Русский",
+    en: "English",
+    es: "Español",
+    de: "Deutsch",
+    fr: "Français",
+    pl: "Polski"
+  });
+  const VOICE_SETTING_KEYS = Object.freeze({
+    uk: "voiceUk",
+    ru: "voiceRu",
+    en: "voiceEn",
+    es: "voiceEs",
+    de: "voiceDe",
+    fr: "voiceFr",
+    pl: "voicePl"
+  });
+
   const VOICES = Object.freeze({
     uk: Object.freeze([
       Object.freeze({ value: "uk-UA-PolinaNeural", label: "Polina Neural — жіночий" }),
@@ -9,6 +29,26 @@
     ru: Object.freeze([
       Object.freeze({ value: "ru-RU-SvetlanaNeural", label: "Svetlana Neural — женский" }),
       Object.freeze({ value: "ru-RU-DmitryNeural", label: "Dmitry Neural — мужской" })
+    ]),
+    en: Object.freeze([
+      Object.freeze({ value: "en-US-AvaNeural", label: "Ava Neural — female" }),
+      Object.freeze({ value: "en-US-AndrewNeural", label: "Andrew Neural — male" })
+    ]),
+    es: Object.freeze([
+      Object.freeze({ value: "es-ES-ElviraNeural", label: "Elvira Neural — femenino" }),
+      Object.freeze({ value: "es-ES-AlvaroNeural", label: "Álvaro Neural — masculino" })
+    ]),
+    de: Object.freeze([
+      Object.freeze({ value: "de-DE-KatjaNeural", label: "Katja Neural — weiblich" }),
+      Object.freeze({ value: "de-DE-ConradNeural", label: "Conrad Neural — männlich" })
+    ]),
+    fr: Object.freeze([
+      Object.freeze({ value: "fr-FR-DeniseNeural", label: "Denise Neural — féminin" }),
+      Object.freeze({ value: "fr-FR-HenriNeural", label: "Henri Neural — masculin" })
+    ]),
+    pl: Object.freeze([
+      Object.freeze({ value: "pl-PL-ZofiaNeural", label: "Zofia Neural — żeński" }),
+      Object.freeze({ value: "pl-PL-MarekNeural", label: "Marek Neural — męski" })
     ])
   });
 
@@ -19,6 +59,11 @@
     defaultLanguage: "uk",
     voiceUk: "uk-UA-PolinaNeural",
     voiceRu: "ru-RU-SvetlanaNeural",
+    voiceEn: "en-US-AvaNeural",
+    voiceEs: "es-ES-ElviraNeural",
+    voiceDe: "de-DE-KatjaNeural",
+    voiceFr: "fr-FR-DeniseNeural",
+    voicePl: "pl-PL-ZofiaNeural",
     speed: 1.05,
     pitch: 0,
     volume: 1,
@@ -29,12 +74,21 @@
 
   const UK_LETTERS = /[іїєґ]/gi;
   const RU_LETTERS = /[ыэёъ]/gi;
+  const PL_LETTERS = /[ąćęłńśźż]/giu;
+  const DE_LETTERS = /[äöüß]/giu;
+  const ES_LETTERS = /[ñ¿¡]/g;
+  const FR_LETTERS = /[àâæçéèêëîïôœùûüÿ]/giu;
+  const CYRILLIC = /[а-яёіїєґ]/giu;
+  const LATIN = /[a-zà-ÿąćęłńóśźżäöüßñœç]/giu;
+  const CYR_TOKEN = /[а-яёіїєґ]+/giu;
+  const LAT_TOKEN = /[a-zà-ÿąćęłńóśźżäöüßñœç']+/giu;
+  const OFFLINE_LANGUAGES = Object.freeze(["uk", "ru"]);
   const UK_WORDS = new Set([
     "авжеж", "адже", "але", "будь", "від", "відповідь", "вже", "гарна", "дякую",
     "допомогти", "є", "зараз", "згоден", "згодна", "запитання", "із", "коли",
     "лише", "мене", "мені", "можеш", "можна", "навіть", "ось", "перевірити",
     "перевірка", "перевірку", "після", "почнімо", "потрібно", "привіт", "продовжуй",
-    "ранку", "роботу", "розкажи", "сьогодні", "спочатку", "так", "також", "тільки",
+    "ранку", "роботу", "розкажи", "сьогодні", "спочатку", "так", "також", "тільки", "вітаю",
     "точної", "треба", "українська", "український", "успішно", "хоча", "це", "цей",
     "ця", "ці", "чому", "що", "щоб", "як", "який", "яка", "які"
   ]);
@@ -49,21 +103,78 @@
     "только", "успешно", "утро", "хорошая", "хотя", "это", "этот", "эта", "эти",
     "что", "чтобы", "как"
   ]);
+  const EN_WORDS = new Set([
+    "the", "and", "you", "that", "this", "with", "from", "have", "your", "what",
+    "will", "would", "they", "are", "not", "for", "please", "thanks", "hello",
+    "hi", "yes", "no", "okay", "sure", "good", "morning", "sorry", "ready", "done", "help"
+  ]);
+  const ES_WORDS = new Set([
+    "que", "los", "las", "una", "para", "como", "este", "esta", "pero", "porque",
+    "también", "hola", "gracias", "usted", "está", "buenos", "días", "buenas", "vale",
+    "sí", "claro", "puedo", "ayudar", "hecho", "listo"
+  ]);
+  const DE_WORDS = new Set([
+    "und", "nicht", "ich", "das", "die", "der", "eine", "einen", "bitte", "danke",
+    "hallo", "nicht", "auch", "oder", "werden", "guten", "morgen", "ja", "nein",
+    "klar", "gerne", "fertig", "bereit", "helfen", "kann"
+  ]);
+  const FR_WORDS = new Set([
+    "les", "une", "des", "est", "que", "pour", "dans", "avec", "cette", "vous",
+    "nous", "bonjour", "merci", "pas", "sur", "salut", "oui", "non", "bien", "sûr",
+    "prêt", "prête", "aider", "peux", "voici"
+  ]);
+  const PL_WORDS = new Set([
+    "że", "się", "nie", "jest", "oraz", "także", "można", "bardzo", "które",
+    "który", "proszę", "dziękuję", "cześć", "jestem", "może", "dzień", "dobry", "tak",
+    "nie", "jasne", "gotowe", "pomóc", "mogę", "witam"
+  ]);
 
   function countMatches(text, expression) {
     return (text.match(expression) || []).length;
   }
 
-  function countKnownWords(text, words) {
-    const tokens = String(text || "").toLocaleLowerCase().match(/[а-яёіїєґ]+/giu) || [];
+  function countKnownWords(text, words, tokenPattern) {
+    const tokens = String(text || "").toLocaleLowerCase().match(tokenPattern) || [];
     return tokens.reduce((total, token) => total + (words.has(token) ? 1 : 0), 0);
   }
 
+  function hasOfflineVoice(language) {
+    return OFFLINE_LANGUAGES.includes(language);
+  }
+
+  function voiceForLanguage(settings, language) {
+    const key = VOICE_SETTING_KEYS[language] || VOICE_SETTING_KEYS.uk;
+    return settings[key] || DEFAULT_SETTINGS[key];
+  }
+
   function detectLanguage(text, fallback = "uk") {
-    const uk = countMatches(text, UK_LETTERS) * 5 + countKnownWords(text, UK_WORDS) * 2;
-    const ru = countMatches(text, RU_LETTERS) * 5 + countKnownWords(text, RU_WORDS) * 2;
-    if (uk === ru) return fallback === "ru" ? "ru" : "uk";
-    return uk > ru ? "uk" : "ru";
+    const safeFallback = LANGUAGES.includes(fallback) ? fallback : "uk";
+    const scores = {
+      uk: countMatches(text, UK_LETTERS) * 5 + countKnownWords(text, UK_WORDS, CYR_TOKEN) * 2,
+      ru: countMatches(text, RU_LETTERS) * 5 + countKnownWords(text, RU_WORDS, CYR_TOKEN) * 2,
+      pl: countMatches(text, PL_LETTERS) * 6 + countKnownWords(text, PL_WORDS, LAT_TOKEN) * 2,
+      de: countMatches(text, DE_LETTERS) * 6 + countKnownWords(text, DE_WORDS, LAT_TOKEN) * 2,
+      es: countMatches(text, ES_LETTERS) * 6 + countKnownWords(text, ES_WORDS, LAT_TOKEN) * 2,
+      fr: countMatches(text, FR_LETTERS) * 5 + countKnownWords(text, FR_WORDS, LAT_TOKEN) * 2,
+      en: countKnownWords(text, EN_WORDS, LAT_TOKEN) * 2
+    };
+    const cyrillic = countMatches(text, CYRILLIC);
+    const latin = countMatches(text, LATIN);
+    if (cyrillic >= 3 && cyrillic >= latin) {
+      if (scores.uk === scores.ru) return safeFallback === "ru" ? "ru" : "uk";
+      return scores.uk > scores.ru ? "uk" : "ru";
+    }
+    const latinLangs = ["pl", "de", "es", "fr", "en"];
+    let best = safeFallback;
+    let bestScore = -1;
+    for (const language of latinLangs) {
+      if (scores[language] > bestScore) {
+        bestScore = scores[language];
+        best = language;
+      }
+    }
+    if (bestScore <= 0) return safeFallback;
+    return best;
   }
 
   function finiteNumber(value, fallback) {
@@ -73,14 +184,14 @@
 
   function normalizeSettings(raw = {}) {
     const settings = { ...DEFAULT_SETTINGS, ...raw };
-    if (!VOICES.uk.some((voice) => voice.value === settings.voiceUk)) {
-      settings.voiceUk = DEFAULT_SETTINGS.voiceUk;
+    for (const language of LANGUAGES) {
+      const key = VOICE_SETTING_KEYS[language];
+      if (!VOICES[language].some((voice) => voice.value === settings[key])) {
+        settings[key] = DEFAULT_SETTINGS[key];
+      }
     }
-    if (!VOICES.ru.some((voice) => voice.value === settings.voiceRu)) {
-      settings.voiceRu = DEFAULT_SETTINGS.voiceRu;
-    }
-    if (!['auto', 'uk', 'ru'].includes(settings.languageMode)) settings.languageMode = 'auto';
-    if (!['uk', 'ru'].includes(settings.defaultLanguage)) settings.defaultLanguage = 'uk';
+    if (!["auto", ...LANGUAGES].includes(settings.languageMode)) settings.languageMode = "auto";
+    if (!LANGUAGES.includes(settings.defaultLanguage)) settings.defaultLanguage = "uk";
     settings.autoRead = Boolean(settings.autoRead);
     settings.onlineConsent = Boolean(settings.onlineConsent);
     settings.readCode = Boolean(settings.readCode);
@@ -178,8 +289,14 @@
   }
 
   globalThis.AI_NTTS_SHARED = Object.freeze({
+    LANGUAGES,
+    LANGUAGE_NAMES,
+    OFFLINE_LANGUAGES,
+    VOICE_SETTING_KEYS,
     VOICES,
     DEFAULT_SETTINGS,
+    hasOfflineVoice,
+    voiceForLanguage,
     detectLanguage,
     normalizeSettings,
     cleanPlainText,

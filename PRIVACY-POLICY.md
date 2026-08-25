@@ -4,8 +4,6 @@
 
 **Extension version:** 1.0.9
 
-> Publication requirement: host this policy at a stable public HTTPS URL before submitting the extension.
-
 ## English
 
 AI Neural Reader adds speech playback controls to supported AI chat websites and lets the user read selected text through the browser context menu.
@@ -22,13 +20,13 @@ Speech requests are first sent to the AI Neural Reader helper running on the use
 
 If the user explicitly enables **Use online Neural Voices**, the local helper sends the text selected for speech and the speech-generation settings required for that request—voice, rate, volume and pitch—to Microsoft's online speech service to generate audio. Microsoft processes that data according to its own terms and privacy practices. AI Neural Reader does not control Microsoft's processing.
 
-If online consent is disabled, the extension forces the local Piper backend. Piper creates speech on the user's computer and does not send the selected text to Microsoft.
+If online consent is disabled, the extension uses the local Piper backend when a model for the selected language is installed. Piper creates speech on the user's computer and does not send the selected text to Microsoft. If no matching Piper model is installed, the extension asks the user to enable online Neural Voices instead of sending text without consent.
 
 ### Storage and retention
 
 Chrome local storage contains speech preferences, the local helper pairing token and four numeric reliability totals: synthesis requests, successes, failures and cache hits. The extension does not create a per-event log and does not record event timestamps, visited AI services, URLs, page titles, chat names, selected voices, backend, message text or user identifiers. These local counters are not transmitted.
 
-While audio is active or paused, `chrome.storage.session` temporarily holds the generated audio payload, playback identifier and current position so playback can resume if Chrome recreates its offscreen audio document. This session state is removed when playback ends or is stopped and is cleared when the browser session ends.
+While audio is active or paused, `chrome.storage.session` temporarily holds the generated audio payload, playback identifier and current position so playback can resume if Chrome recreates its offscreen audio document. When playback ends or is stopped, the active audio payload is removed. Up to 12 small terminal status records (playback identifier, status and an optional playback error, without audio or message text) may remain until the browser session ends or older records are replaced. All session storage is cleared when the browser session ends.
 
 The helper keeps generated audio only in a bounded in-memory cache for faster repeat playback. Its optional token-protected `/stats` endpoint returns only four in-memory totals for the current helper process: requests, successes, failures and cache hits. It does not retain per-request timestamps, language, voice, backend, character counts or message text. The audio cache and helper statistics are cleared when the helper restarts. Extension settings and the four aggregate counters remain in the Chrome profile until the user clears them or removes the extension.
 
@@ -74,13 +72,13 @@ AI Neural Reader додає кнопки озвучування на підтр�
 
 Якщо користувач явно вмикає **Використовувати онлайн Neural Voices**, локальна служба передає онлайн-службі мовлення Microsoft обраний для читання текст і потрібні для цього запиту параметри синтезу — голос, швидкість, гучність і висоту — для створення аудіо. Microsoft обробляє ці дані відповідно до власних умов і політик конфіденційності. AI Neural Reader не контролює таку обробку.
 
-Якщо онлайн-згоду вимкнено, розширення примусово використовує локальний Piper. Piper створює мовлення на комп'ютері користувача й не надсилає обраний текст Microsoft.
+Якщо онлайн-згоду вимкнено, розширення використовує локальний Piper, коли встановлено модель для вибраної мови. Piper створює мовлення на комп'ютері користувача й не надсилає обраний текст Microsoft. Якщо відповідної моделі Piper немає, розширення пропонує ввімкнути онлайн Neural Voices, а не надсилає текст без згоди.
 
 ### Зберігання та строки
 
 Локальне сховище Chrome містить налаштування мовлення, токен локальної служби та чотири числові підсумки надійності: кількість запитів синтезу, успіхів, помилок і cache hits. Розширення не створює журнал окремих подій і не записує час використання, відвідані AI-сервіси, URL, заголовки сторінок, назви чатів, вибрані голоси, backend, тексти повідомлень чи ідентифікатори. Ці локальні лічильники не передаються.
 
-Поки аудіо відтворюється або стоїть на паузі, `chrome.storage.session` тимчасово зберігає створене аудіо, ідентифікатор відтворення та поточну позицію. Це дає змогу відновити звук, якщо Chrome повторно створить offscreen-документ. Стан видаляється після завершення або зупинки відтворення й очищується наприкінці браузерної сесії.
+Поки аудіо відтворюється або стоїть на паузі, `chrome.storage.session` тимчасово зберігає створене аудіо, ідентифікатор відтворення та поточну позицію. Це дає змогу відновити звук, якщо Chrome повторно створить offscreen-документ. Після завершення або зупинки активний аудіопакет видаляється. До 12 невеликих terminal-записів (ідентифікатор, статус і необов’язкова помилка відтворення, без аудіо чи тексту повідомлення) можуть залишатися до завершення браузерної сесії або витіснення старіших записів. Усе session-сховище очищується наприкінці браузерної сесії.
 
 Локальна служба зберігає створене аудіо лише в обмеженому кеші оперативної пам'яті для швидкого повторного відтворення. Її необов'язковий захищений токеном `/stats` повертає лише чотири підсумки від поточного запуску процесу: запити, успіхи, помилки й cache hits. Служба не зберігає час, мову, голос, backend, кількість символів або текст окремих запитів. Кеш і helper stats очищуються після перезапуску служби. Налаштування та чотири агреговані лічильники залишаються у профілі Chrome, доки користувач їх не очистить або не видалить розширення.
 

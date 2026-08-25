@@ -2,7 +2,7 @@
 
 **Checked:** 25 August 2026
 
-**Result:** code, package, helper and deterministic regression gates pass; clean-profile and publication-owner steps remain.
+**Result:** code, Store package, reproducible helper installer, clean-profile package load and deterministic regression gates pass; final end-to-end site smoke and publication-owner submission remain.
 
 ## Package integrity — PASS
 
@@ -13,12 +13,13 @@
 - The installed private helper token does not occur in the public package.
 - ZIP integrity test passes.
 - Store ZIP was extracted and compared byte-for-byte with `extension-1.0.9`.
-- Store ZIP SHA-256: `2d3aa33f20fa2c5f89cdf9908d22f5b7d2e511337a777a31c45b59bc8974c43c`.
+- Store ZIP SHA-256: `5b20695ce8364d91027afc8d83d3aae32a43f68d8fb66bf299dd00188e843724`.
 
 ## Code and permissions — PASS
 
 - All six packaged JavaScript files pass `node --check`.
 - All seven locale message files parse as JSON.
+- The exact Store ZIP loaded as an unpacked extension in a fresh Chromium 151 profile: its Manifest V3 service worker registered, the options page opened with all 7 languages and 14 Neural voices, and DevTools reported no runtime exceptions or error-level page logs.
 - `chrome.runtime.getContexts()` is guarded by `minimum_chrome_version: 116`, matching the API's first supported Chrome version.
 - Context-menu setup uses the callback form of `removeAll()` and runs only from `runtime.onInstalled`; a delayed-callback harness verified that `create()` cannot race ahead on Chrome 116–122.
 - Requested permissions remain `storage`, `contextMenus` and `offscreen`; no `tabs`, `<all_urls>` or broad web host permission was added.
@@ -51,7 +52,8 @@
 - The token-protected helper `/stats` response was checked against the exact same four-key allowlist; an unauthenticated request returned HTTP 401.
 - New helper journal entries were checked after real synthesis and contain no per-request language, voice, backend or text-length fields.
 - The bilingual privacy-policy draft discloses local processing, temporary session audio state, and the text plus voice/rate/volume/pitch sent to Microsoft after explicit online consent. It includes the Chrome Web Store Limited Use statement.
-- The developer contact is `averixor@outlook.com`; a public HTTPS privacy-policy URL still requires the owner.
+- The configured public policy URL `https://gist.github.com/Averixor/d717a1c12697f0506eed31c7f14edc66` returns HTTPS 200 and its raw SHA-256 matches `PRIVACY-POLICY.md` exactly.
+- The developer contact is `averixor@outlook.com`.
 
 ## Helper 1.0.9 — PASS on this laptop
 
@@ -60,25 +62,42 @@
 - The extension aborts a helper fetch after 25 seconds. The helper enforces a configurable request deadline clamped to 5–24 seconds and is configured to 22 seconds on this laptop. Edge synthesis timeout is clamped to 5–18 seconds (default 12) instead of a hard 7-second cap that aborted working Neural requests. A wrong-length pairing token returns HTTP 401 rather than 500. A slow-synthesis regression returned HTTP 504 after 5.01 seconds in the minimum-bound test.
 - Piper subprocess cancellation kills and awaits the child before propagating `CancelledError`.
 - An `auto` request no longer reuses or stores a Piper fallback in a way that masks a recovered Edge backend.
+- Edge supports two allowed voices for each of 7 languages: Ukrainian, Russian, English, Spanish, German, French and Polish. Piper remains model-dependent and is configured for Ukrainian and Russian on this laptop.
 - Real synthesis produced readable audio for Ukrainian and Russian through both Edge and Piper:
   - Edge Ukrainian: MP3, 31,536 bytes, 5.256 s;
   - Edge Russian: MP3, 31,968 bytes, 5.328 s;
   - Piper Ukrainian: PCM WAV, 205,868 bytes, 4.667 s;
   - Piper Russian: PCM WAV, 165,932 bytes, 3.762 s.
+- After adding the five languages, a fresh authenticated helper run produced Edge MP3 for all seven: UK 5.280 s, RU 5.832 s, EN 4.272 s, ES 5.208 s, DE 5.736 s, FR 5.064 s and PL 4.872 s.
+
+## Public helper package — PASS
+
+- `AI-Neural-Reader-Helper-1.0.9.tar.gz` contains only the helper source, pinned requirements, config example, installer, reversible uninstaller and third-party notices.
+- Helper archive SHA-256: `dbc0b442323f9e76ca9a254a58fed622a61aba68f897a094242174637ed22252`.
+- The installer uses user-owned XDG paths, generates a 64-hex pairing token, creates a hardened user systemd unit and never requests root access.
+- Ukrainian `tetiana-high` and Russian `irina-medium` Piper models are downloaded from `rhasspy/piper-voices` and accepted only after their pinned SHA-256 values match.
+- The public HTTPS bootstrap downloaded every companion file, verified `MANIFEST.sha256`, installed into isolated XDG paths, exposed 14 authenticated voices and preserved an installed uninstaller.
+- Public installer/support URL: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d` (HTTPS 200).
+- An isolated online-only installation started on a separate port; a wrong token returned 401, authenticated `/voices` returned 14 voices, and a retry produced English Edge MP3 (21,744 bytes).
+- A separate isolated default installation downloaded both Piper models, verified their hashes, and produced Ukrainian WAV (175,148 bytes) and Russian WAV (154,668 bytes).
 
 ## Marketing assets — PASS
 
-- Seven localized listing files and 35 opaque 1280×800 screenshots are present.
+- Seven localized listing files, 35 localized screenshots and five distinct language-neutral global screenshots are present; all 40 PNG files are opaque 1280×800.
+- Localized screenshots `01` and `02` were regenerated for all seven locales: the copy no longer limits speech to Ukrainian/Russian, and the voice screen shows all seven languages with two real configured voices per language.
 - Store icon is opaque 128×128; promo tiles are opaque 440×280 and 1400×560.
 - English and Ukrainian 50-second videos and the 60-second Russian storyboard master remain included.
 - `ffprobe` reports both the video and audio streams of the Russian master as exactly 60.000 seconds.
 - English, Ukrainian and Russian subtitle files parse as WebVTT; the English and Ukrainian files now include the `WEBVTT` header and dot-separated timestamps.
 
+## Dashboard draft — PASS
+
+- The final Store ZIP is uploaded; Dashboard now shows the seven-language package name and summary instead of the stale Ukrainian/Russian-only metadata.
+- All seven localized descriptions exactly match `listings/*.md`. Each locale has five localized screenshots, and the separate global fallback has five distinct language-neutral screenshots.
+- The public helper/support URL and precise Privacy practices are saved. Dashboard shows `Status: Draft` and an enabled `Submit for review` button.
+
 ## Still requires external confirmation
 
-1. Host `PRIVACY-POLICY.md` at a stable public HTTPS URL.
-2. Host the Linux helper installer with checksum and uninstall instructions.
-3. Upload the chosen promo video to YouTube and add its URL to the Store listing.
-4. Test the exact 1.0.9 Store ZIP in a clean Chrome profile. Google Chrome was not running during the final check, so no live runtime was available to reload; the installed unpacked files and helper are already updated and the next Chrome launch will load them.
-5. In that clean-profile pass, verify a real 35-second pause/resume, cross-tab interruption, Claude streaming with a pause longer than 1.7 seconds and a stopped-helper error message.
-6. Complete Chrome Web Store Privacy practices and submit from the owner's developer account.
+1. Optionally upload the chosen promo video to YouTube and add its URL; video is not a required Store field.
+2. Run the final Store-installed Chrome smoke on real chat pages: a 35-second pause/resume, cross-tab interruption, Claude streaming with a pause longer than 1.7 seconds and a stopped-helper error message. The clean Chromium package-load smoke does not replace these interactive cases.
+3. Review the light/dark Store preview, then submit from the owner's developer account after an explicit final decision.

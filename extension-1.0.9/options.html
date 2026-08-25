@@ -12,13 +12,13 @@
         <div class="brand">🔊</div>
         <div>
           <h1>AI Neural Reader</h1>
-          <p>Безкоштовні природні голоси для AI-чатів</p>
+          <p>Природні голоси для AI-чатів сімома мовами</p>
         </div>
       </header>
 
       <section class="pairing-card">
         <h2>Підключення локальної служби</h2>
-        <p class="disclosure"><strong>Важливо:</strong> для Microsoft Neural Voices текст, який ви запускаєте для читання, і потрібні параметри синтезу — голос, швидкість, гучність та висота — передаються через локальну службу до Microsoft для створення аудіо. Без згоди розширення використовує лише локальний Piper.</p>
+        <p class="disclosure"><strong>Важливо:</strong> для Microsoft Neural Voices текст, який ви запускаєте для читання, і потрібні параметри синтезу — голос, швидкість, гучність та висота — передаються через локальну службу до Microsoft для створення аудіо. Без згоди розширення використовує локальний Piper лише для мов зі встановленою моделлю.</p>
         <div class="token-row">
           <label>
             Helper token
@@ -60,6 +60,11 @@
               <option value="auto">Визначати автоматично</option>
               <option value="uk">Завжди українська</option>
               <option value="ru">Всегда русский</option>
+              <option value="en">Always English</option>
+              <option value="es">Siempre español</option>
+              <option value="de">Immer Deutsch</option>
+              <option value="fr">Toujours français</option>
+              <option value="pl">Zawsze polski</option>
             </select>
           </label>
           <label>
@@ -67,6 +72,11 @@
             <select id="defaultLanguage">
               <option value="uk">Українська</option>
               <option value="ru">Русский</option>
+              <option value="en">English</option>
+              <option value="es">Español</option>
+              <option value="de">Deutsch</option>
+              <option value="fr">Français</option>
+              <option value="pl">Polski</option>
             </select>
           </label>
         </div>
@@ -88,6 +98,42 @@
           </label>
           <button id="test-ru" type="button">▶ Прослушать</button>
         </div>
+        <div class="voice-row">
+          <label>
+            English
+            <select id="voiceEn"></select>
+          </label>
+          <button id="test-en" type="button">▶ Listen</button>
+        </div>
+        <div class="voice-row">
+          <label>
+            Español
+            <select id="voiceEs"></select>
+          </label>
+          <button id="test-es" type="button">▶ Escuchar</button>
+        </div>
+        <div class="voice-row">
+          <label>
+            Deutsch
+            <select id="voiceDe"></select>
+          </label>
+          <button id="test-de" type="button">▶ Anhören</button>
+        </div>
+        <div class="voice-row">
+          <label>
+            Français
+            <select id="voiceFr"></select>
+          </label>
+          <button id="test-fr" type="button">▶ Écouter</button>
+        </div>
+        <div class="voice-row">
+          <label>
+            Polski
+            <select id="voicePl"></select>
+          </label>
+          <button id="test-pl" type="button">▶ Posłuchaj</button>
+        </div>
+        <p class="disclosure">Microsoft Neural Voices підтримують усі 7 мов. Офлайн-резерв Piper доступний для мов, моделі яких встановлено в helper (у комплекті налаштовано українську та російську).</p>
         <p id="test-result" class="hint" aria-live="polite"></p>
       </section>
 

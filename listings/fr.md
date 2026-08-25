@@ -6,7 +6,7 @@ AI Neural Reader : voix pour les chats IA
 
 ## Package summary
 
-Écoutez les réponses IA avec des voix neuronales ukrainiennes et russes, lecture automatique et texte sélectionné.
+Écoutez les chats IA avec des voix neuronales naturelles en ukrainien, russe, anglais, espagnol, allemand, français et polonais.
 
 ## Detailed description
 
@@ -14,21 +14,21 @@ AI Neural Reader : voix pour les chats IA
 
 Écoutez chaque réponse IA avec une voix naturelle
 
-AI Neural Reader ajoute la lecture vocale directement aux chats IA. Écoutez les réponses ukrainiennes et russes avec des voix neuronales modernes plutôt qu’avec une voix système robotique.
+AI Neural Reader ajoute la lecture vocale directement aux chats IA. Écoutez les réponses en ukrainien, russe, anglais, espagnol, allemand, français et polonais avec des voix neuronales modernes.
 
 ## Fonctions clés
 
 - 🔊 Lire, mettre en pause, reprendre, arrêter et relancer une réponse
 - ⚡ Lire automatiquement les phrases terminées pendant la génération
-- 🌐 Détecter automatiquement l’ukrainien et le russe
-- 🎙 Voix neuronales Polina, Ostap, Svetlana et Dmitry
+- 🌐 Détecter automatiquement l’ukrainien, le russe, l’anglais, l’espagnol, l’allemand, le français et le polonais
+- 🎙 Deux Microsoft Neural Voices naturelles pour chaque langue prise en charge
 - 🖱 Lire le texte sélectionné depuis le menu contextuel
 - 🧹 Nettoyer facultativement Markdown, liens et blocs de code
-- 🛟 Secours hors ligne Piper avec le service local installé
+- 🛟 Secours Piper hors ligne pour les langues dotées d’un modèle local (ukrainien et russe dans la configuration fournie)
 
 ## Comment l’utiliser
 
-1. Installez et associez le service local AI Neural Reader.
+1. Installez et associez le service local AI Neural Reader : https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d
 2. Ouvrez un chat IA compatible puis actualisez la page.
 3. Cliquez sur le haut-parleur près d’une réponse ou activez la lecture auto.
 4. Choisissez voix, vitesse, hauteur et nettoyage dans les paramètres.
@@ -41,15 +41,15 @@ L’extension envoie le texte choisi et les paramètres de synthèse au service 
 
 **Quelles langues sont prises en charge ?**
 
-La version actuelle est optimisée pour la parole ukrainienne et russe.
+La version actuelle prend en charge l’ukrainien, le russe, l’anglais, l’espagnol, l’allemand, le français et le polonais.
 
 **Quels chats IA fonctionnent ?**
 
 Une détection dédiée est incluse pour ChatGPT, Gemini, Claude, DeepSeek, Grok, Groq, Qwen, Perplexity, Poe et Mistral.
 
-**Est-ce gratuit ?**
+**Un compte est-il nécessaire ?**
 
-Aucun abonnement payant obligatoire. Les voix en ligne nécessitent Internet.
+Aucun compte AI Neural Reader n’est requis. Les voix en ligne nécessitent Internet.
 
 **Pourquoi un service local ?**
 

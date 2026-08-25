@@ -7,9 +7,19 @@
 - Version: `1.0.9`
 - Default locale: `en`
 
+## Linux helper
+
+- Archive: `AI-Neural-Reader-Helper-1.0.9.tar.gz`
+- Public installer/support: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`
+- Install after extraction: `./install.sh`
+- Lightweight online-only install: `./install.sh --without-piper`
+- Uninstall: `./uninstall.sh`; `--purge` also removes configuration and pairing token
+- The public bootstrap downloads and verifies the text-only helper release from the HTTPS Gist. The local archive and its SHA-256 from `CHECKSUMS.txt` remain an alternative downloadable bundle.
+
 ## Store listing — global assets
 
 - Store icon: `icons/icon-128.png`
+- Global screenshots: `screenshots/global/01…05` (language-neutral, upload in filename order)
 - Small promo tile: `promo-small-440x280.png`
 - Marquee promo tile: `promo-marquee-1400x560.png`
 
@@ -17,7 +27,7 @@
 
 ## Localized listings
 
-Для кожної локалі скопіювати Package name, Package summary і Detailed description з відповідного файла та завантажити п'ять скриншотів у вказаному порядку.
+Для кожної локалі скопіювати Package name і Package summary з `_locales/<locale>/messages.json` (ті самі рядки дубльовані в `listings/<locale>.md`) і Detailed description з відповідного файла listings, потім завантажити п'ять скриншотів у вказаному порядку.
 
 - English: `listings/en.md`, `screenshots/en/01…05`
 - Українська: `listings/uk.md`, `screenshots/uk/01…05`
@@ -35,6 +45,14 @@
 4. `04-selected-text-1280x800.png`
 5. `05-ai-sites-1280x800.png`
 
+Глобальний fallback використовує окремий набір без тексту, а не дублікати англійської локалі:
+
+1. `screenshots/global/01-playback-controls-1280x800.png`
+2. `screenshots/global/02-natural-voices-1280x800.png`
+3. `screenshots/global/03-auto-read-1280x800.png`
+4. `screenshots/global/04-selected-text-1280x800.png`
+5. `screenshots/global/05-local-helper-privacy-1280x800.png`
+
 ## Promotional video
 
 Chrome Web Store приймає YouTube URL, а не локальний MP4. Готові master-файли:
@@ -51,16 +69,16 @@ Chrome Web Store приймає YouTube URL, а не локальний MP4. Г�
 
 ## Privacy and distribution fields
 
-- Privacy policy: опублікувати `PRIVACY-POLICY.md` на стабільній HTTPS-сторінці й вставити URL.
-- Helper download: додати стабільний HTTPS URL інсталятора Linux helper.
-- Support/contact: вказати `averixor@outlook.com` і support URL у Dashboard.
-- Data disclosure: задекларувати обробку тексту та параметрів синтезу (голос, швидкість, гучність, висота), які передаються Microsoft лише після згоди на online Neural Voices.
+- Privacy policy: `PRIVACY-POLICY.md` опубліковано на `https://gist.github.com/Averixor/d717a1c12697f0506eed31c7f14edc66`; raw-текст і локальний файл мають однаковий SHA-256.
+- Helper download/support: у Dashboard указано `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`; сторінка містить bootstrap, SHA-256 manifest і команди install/uninstall.
+- Support/contact: `averixor@outlook.com` і support URL налаштовано.
+- Data disclosure: обробку тексту та параметрів синтезу (голос, швидкість, гучність, висота), які передаються Microsoft лише після згоди на online Neural Voices, задекларовано й збережено в чернетці.
 
 ## Перед кнопкою Submit for review
 
-1. Завантажити ZIP і дочекатися успішного парсингу маніфесту.
-2. Заповнити Privacy practices відповідно до `PRIVACY-POLICY.md`.
-3. Додати всі 7 локалей і перевірити, що кожна має свої 5 скриншотів.
-4. Перевірити listing preview на світлій і темній темах.
-5. Встановити завантажений draft у чистому профілі Chrome, під'єднати helper і протестувати українське та російське мовлення.
-6. Лише після цього надсилати на перевірку.
+1. Виконано: ZIP завантажено, а Dashboard показує фінальні package name і summary для семи мов.
+2. Виконано: Privacy practices заповнено відповідно до `PRIVACY-POLICY.md`.
+3. Виконано: усі 7 локалей мають власні 5 скриншотів; окремий глобальний набір також містить 5 відмінних зображень.
+4. Виконано частково: точний Store ZIP завантажується в чистому профілі Chromium 151, options UI показує 7 мов і 14 Neural voices без runtime exceptions. Перед Submit бажаний останній огляд listing preview на світлій і темній темах.
+5. Живий helper протестовано для всіх 7 Microsoft Neural мов і окремо для українського та російського Piper. Останній end-to-end прогін exact draft у чистому Chrome профілі лишається ручною перевіркою.
+6. `Надіслати на розгляд` активна; натискати її лише з акаунта власника після явного фінального рішення.
