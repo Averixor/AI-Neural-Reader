@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "AI Neural Reader: Sprachausgabe für KI-Chats"
+  },
+  "extDescription": {
+    "message": "KI-Antworten mit natürlichen ukrainischen und russischen Neural Voices hören – automatisch oder per Textauswahl."
+  },
+  "menuSpeakSelection": {
+    "message": "Markierten Text vorlesen — Neural TTS"
+  }
+}

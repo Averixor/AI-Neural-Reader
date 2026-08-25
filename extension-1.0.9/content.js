@@ -1,0 +1,510 @@
+(() => {
+  "use strict";
+
+  const shared = globalThis.AI_NTTS_SHARED;
+  if (!shared || globalThis.__AI_NTTS_CONTENT_LOADED__) return;
+  globalThis.__AI_NTTS_CONTENT_LOADED__ = true;
+
+  const SITE_PROFILES = [
+    {
+      hosts: ["chatgpt.com", "chat.openai.com"],
+      selectors: ['[data-message-author-role="assistant"]']
+    },
+    {
+      hosts: ["gemini.google.com"],
+      selectors: ["model-response", '[data-test-id="model-response"]']
+    },
+    {
+      hosts: ["claude.ai"],
+      selectors: [
+        '[data-testid="assistant-message"]',
+        '[data-is-streaming][class*="font-claude"]',
+        '.font-claude-response'
+      ]
+    },
+    {
+      hosts: ["chat.deepseek.com"],
+      selectors: ['[data-role="assistant"]', ".ds-markdown"]
+    },
+    {
+      hosts: ["grok.com", "x.com"],
+      selectors: [
+        '[data-message-author-role="assistant"]',
+        '[data-testid="assistant-message"]',
+        '[data-role="assistant"]'
+      ]
+    },
+    {
+      hosts: ["chat.qwen.ai"],
+      selectors: ['[data-role="assistant"]', '[data-testid="assistant-message"]', ".qwen-markdown"]
+    },
+    {
+      hosts: ["www.perplexity.ai", "perplexity.ai"],
+      selectors: ['[data-testid="answer"]', '[data-testid="copilot-answer"]', "main .prose"]
+    },
+    {
+      hosts: ["poe.com"],
+      selectors: [".Message_botMessageBubble", '[data-testid="bot-message"]']
+    },
+    {
+      hosts: ["chat.mistral.ai", "chat.groq.com"],
+      selectors: ['[data-role="assistant"]', '[data-testid="assistant-message"]', ".prose"]
+    }
+  ];
+
+  const GENERIC_SELECTORS = [
+    '[data-message-author-role="assistant"]',
+    '[data-author="assistant"]',
+    '[data-role="assistant"]',
+    '[data-testid*="assistant-message"]'
+  ];
+
+  let settings = shared.normalizeSettings();
+  let autoReadReady = false;
+  let scanTimer = null;
+  const autoStateByMessage = new WeakMap();
+
+  function sendRuntimeMessage(message) {
+    try {
+      return Promise.resolve(chrome.runtime.sendMessage(message));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+
+  function showToast(message, state = "info") {
+    let toast = document.getElementById("ai-ntts-toast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "ai-ntts-toast";
+      toast.setAttribute("role", "status");
+      document.documentElement.appendChild(toast);
+    }
+    toast.dataset.state = state;
+    toast.textContent = message;
+    toast.hidden = false;
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => { toast.hidden = true; }, 5000);
+  }
+
+  function handleInvalidatedContext(error, controls = null) {
+    const message = String(error?.message || error);
+    if (!/Extension context invalidated/i.test(message)) return false;
+    const hint = "AI Neural Reader обновлён. Обновите страницу (Ctrl+R).";
+    showToast(hint, "error");
+    setControlsState(controls, "error", "Обновите страницу");
+    return true;
+  }
+
+  function friendlyPlaybackError(error) {
+    const message = String(error?.message || error);
+    if (/Failed to fetch|NetworkError|ERR_CONNECTION_REFUSED|helper is not paired|pair the local helper/i.test(message)) {
+      return "Локальная служба озвучивания недоступна. Откройте настройки AI Neural Reader и проверьте подключение helper.";
+    }
+    return message;
+  }
+
+  function setControlsState(controls, state, detail = "") {
+    if (!controls) return;
+    controls.dataset.state = state;
+    const play = controls.querySelector('[data-ai-ntts-action="play"]');
+    const pause = controls.querySelector('[data-ai-ntts-action="pause"]');
+    const stop = controls.querySelector('[data-ai-ntts-action="stop"]');
+    if (play) {
+      play.textContent = state === "loading" ? "⌛" : state === "error" ? "⚠" : "🔊";
+      play.title = detail || "Озвучить сообщение — Microsoft Neural TTS";
+    }
+    if (pause) {
+      pause.textContent = state === "paused" ? "▶" : "⏸";
+      pause.title = state === "paused" ? "Продолжить" : "Пауза";
+      pause.disabled = !["playing", "paused"].includes(state);
+    }
+    if (stop) stop.disabled = !["loading", "playing", "paused"].includes(state);
+  }
+
+  function cleanElementText(element) {
+    const clone = element.cloneNode(true);
+    clone.querySelectorAll(
+      ".ai-ntts-controls, script, style, noscript, button, textarea, input, select, svg, canvas, audio, video, [aria-hidden=\"true\"]"
+    ).forEach((node) => node.remove());
+    clone.querySelectorAll(
+      "sup, [data-testid*=citation], [class*=citation], [class*=source-link], [data-footnote-ref]"
+    ).forEach((node) => node.remove());
+    if (!settings.readCode) {
+      clone.querySelectorAll("pre, code, kbd, samp").forEach((node) => node.remove());
+    }
+    if (!settings.readLinks) {
+      clone.querySelectorAll("a").forEach((link) => {
+        link.replaceWith(document.createTextNode(link.textContent || ""));
+      });
+    }
+    return shared.cleanPlainText(clone.innerText || clone.textContent || "", settings);
+  }
+
+  class PlaybackManager {
+    constructor() {
+      this.job = 0;
+      this.queue = [];
+      this.liveOpen = false;
+      this.controls = null;
+      this.audioActive = false;
+      this.audioPaused = false;
+      this.playbackId = null;
+      this.requestIds = new Set();
+    }
+
+    cancelSynthesisRequests() {
+      for (const requestId of this.requestIds) {
+        sendRuntimeMessage({ type: "AI_NTTS_CANCEL", requestId }).catch(() => undefined);
+      }
+      this.requestIds.clear();
+    }
+
+    resetLocalState(controls = this.controls, state = "idle", detail = "") {
+      this.job += 1;
+      this.liveOpen = false;
+      this.queue = [];
+      this.cancelSynthesisRequests();
+      this.audioActive = false;
+      this.audioPaused = false;
+      this.playbackId = null;
+      setControlsState(controls, state, detail);
+      this.controls = null;
+    }
+
+    stop(silent = false) {
+      const playbackId = this.playbackId;
+      if (this.audioActive && playbackId) {
+        sendRuntimeMessage({
+          type: "AI_NTTS_AUDIO_CONTROL",
+          action: "stop",
+          playbackId
+        }).catch(() => undefined);
+      }
+      this.resetLocalState();
+      if (!silent) {
+        showToast("Озвучивание остановлено");
+      }
+    }
+
+    togglePause(controls) {
+      if (!this.audioActive || controls !== this.controls) return;
+      const action = this.audioPaused ? "resume" : "pause";
+      sendRuntimeMessage({
+        type: "AI_NTTS_AUDIO_CONTROL",
+        action,
+        playbackId: this.playbackId
+      }).then((response) => {
+        if (!response?.ok) throw new Error(response?.error || "audio control failed");
+        this.audioPaused = action === "pause";
+        setControlsState(controls, this.audioPaused ? "paused" : "playing");
+      }).catch((error) => {
+        if (!handleInvalidatedContext(error, controls)) {
+          setControlsState(controls, "error", String(error?.message || error));
+        }
+      });
+    }
+
+    playText(text, controls = null) {
+      const chunks = shared.splitIntoChunks(text);
+      if (!chunks.length) {
+        showToast("Нет текста для озвучивания", "error");
+        return;
+      }
+      this.stop(true);
+      const job = this.job;
+      this.controls = controls;
+      this.queue.push(...chunks);
+      this.liveOpen = false;
+      setControlsState(controls, "loading");
+      this.run(job).catch((error) => this.fail(job, error));
+    }
+
+    beginLive(controls) {
+      if (controls === this.controls && this.liveOpen) return;
+      this.stop(true);
+      const job = this.job;
+      this.controls = controls;
+      this.liveOpen = true;
+      setControlsState(controls, "loading", "Автоматическая озвучка нового ответа");
+      this.run(job).catch((error) => this.fail(job, error));
+    }
+
+    appendLive(text, controls) {
+      const chunks = shared.splitIntoChunks(text);
+      if (!chunks.length) return;
+      if (controls !== this.controls) this.beginLive(controls);
+      else if (!this.liveOpen) this.liveOpen = true;
+      this.queue.push(...chunks);
+    }
+
+    finishLive(controls) {
+      if (controls === this.controls) this.liveOpen = false;
+    }
+
+    async requestAudio(text, job) {
+      const language = settings.languageMode === "auto"
+        ? shared.detectLanguage(text, settings.defaultLanguage)
+        : settings.languageMode;
+      const requestId = `${Date.now()}-${crypto.randomUUID()}`;
+      this.requestIds.add(requestId);
+      const payload = {
+        text,
+        language,
+        voice: language === "uk" ? settings.voiceUk : settings.voiceRu,
+        speed: settings.speed,
+        pitch: settings.pitch,
+        volume: settings.volume,
+        backend: "auto"
+      };
+      try {
+        const response = await sendRuntimeMessage({
+          type: "AI_NTTS_SYNTHESIZE",
+          requestId,
+          payload
+        });
+        if (job !== this.job) throw new Error("cancelled");
+        if (!response?.ok) throw new Error(response?.error || "TTS helper error");
+        return response;
+      } finally {
+        this.requestIds.delete(requestId);
+      }
+    }
+
+    async playResponse(response, job) {
+      if (job !== this.job) return;
+      this.audioActive = true;
+      this.audioPaused = false;
+      const playbackId = crypto.randomUUID();
+      this.playbackId = playbackId;
+      setControlsState(
+        this.controls,
+        "playing",
+        response.backend === "piper" ? "Офлайн-резерв Piper" : "Microsoft Neural TTS"
+      );
+      const playback = await sendRuntimeMessage({
+        type: "AI_NTTS_PLAY_AUDIO",
+        dataUrl: response.dataUrl,
+        playbackId
+      });
+      if (!playback?.ok) throw new Error(playback?.error || "Ошибка воспроизведения аудио");
+      while (job === this.job && this.playbackId === playbackId) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        const status = await sendRuntimeMessage({
+          type: "AI_NTTS_AUDIO_STATUS",
+          playbackId
+        });
+        if (job !== this.job || this.playbackId !== playbackId) return;
+        if (!status?.ok) throw new Error(status?.error || "Не удалось получить состояние аудио");
+        if (status.status === "playing" || status.status === "paused") continue;
+        this.audioActive = false;
+        this.audioPaused = false;
+        this.playbackId = null;
+        if (status.status === "ended") return;
+        throw new Error(status.error || status.status || "Ошибка воспроизведения аудио");
+      }
+    }
+
+    async run(job) {
+      let prepared = null;
+      while (job === this.job) {
+        if (!prepared) {
+          if (!this.queue.length) {
+            if (!this.liveOpen) break;
+            await new Promise((resolve) => setTimeout(resolve, 120));
+            continue;
+          }
+          prepared = this.requestAudio(this.queue.shift(), job);
+        }
+        const response = await prepared;
+        if (job !== this.job) return;
+        prepared = this.queue.length ? this.requestAudio(this.queue.shift(), job) : null;
+        await this.playResponse(response, job);
+      }
+      if (job === this.job) {
+        setControlsState(this.controls, "idle");
+        this.controls = null;
+      }
+    }
+
+    fail(job, error) {
+      if (job !== this.job) return;
+      const rawMessage = String(error?.message || error);
+      const failedControls = this.controls;
+      if (rawMessage === "cancelled") {
+        this.resetLocalState(failedControls, "idle");
+        return;
+      }
+      if (handleInvalidatedContext(error, failedControls)) {
+        this.resetLocalState(failedControls, "error", "Обновите страницу");
+        return;
+      }
+      const message = friendlyPlaybackError(error);
+      showToast(`Ошибка озвучивания: ${message}`, "error");
+      this.resetLocalState(failedControls, "error", message);
+    }
+  }
+
+  const playback = new PlaybackManager();
+
+  function buildControls(message) {
+    const controls = document.createElement("span");
+    controls.className = "ai-ntts-controls";
+    controls.dataset.state = "idle";
+    controls.setAttribute("aria-label", "Управление Neural TTS");
+    const definitions = [
+      ["play", "🔊", "Озвучить сообщение"],
+      ["pause", "⏸", "Пауза"],
+      ["stop", "⏹", "Остановить"],
+      ["settings", "⚙", "Настройки голосов"]
+    ];
+    for (const [action, label, title] of definitions) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ai-ntts-button";
+      button.dataset.aiNttsAction = action;
+      button.textContent = label;
+      button.title = title;
+      button.setAttribute("aria-label", title);
+      if (["pause", "stop"].includes(action)) button.disabled = true;
+      controls.appendChild(button);
+    }
+    controls.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-ai-ntts-action]");
+      if (!button) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const action = button.dataset.aiNttsAction;
+      if (action === "play") playback.playText(cleanElementText(message), controls);
+      if (action === "pause") playback.togglePause(controls);
+      if (action === "stop") playback.stop();
+      if (action === "settings") {
+        sendRuntimeMessage({ type: "AI_NTTS_OPEN_OPTIONS" }).catch((error) => {
+          if (!handleInvalidatedContext(error, controls)) {
+            showToast(`Не удалось открыть настройки: ${String(error?.message || error)}`, "error");
+          }
+        });
+      }
+    });
+    return controls;
+  }
+
+  function activeSelectors() {
+    const host = location.hostname.toLowerCase();
+    const profile = SITE_PROFILES.find((item) => item.hosts.some((value) => host === value || host.endsWith(`.${value}`)));
+    return profile ? [...new Set([...profile.selectors, ...GENERIC_SELECTORS])] : GENERIC_SELECTORS;
+  }
+
+  function candidateMessages() {
+    const found = new Set();
+    for (const selector of activeSelectors()) {
+      try {
+        document.querySelectorAll(selector).forEach((node) => found.add(node));
+      } catch (_) {
+        // Ignore a selector unsupported by an older Chromium build.
+      }
+    }
+    const candidates = [...found].filter((node) => {
+      if (!(node instanceof HTMLElement) || !node.isConnected) return false;
+      if (node.closest("textarea, input, [contenteditable=true], .ai-ntts-controls")) return false;
+      const explicitRole = node.closest("[data-message-author-role]")?.getAttribute("data-message-author-role");
+      if (explicitRole && explicitRole !== "assistant") return false;
+      return cleanElementText(node).length > 1;
+    });
+    return candidates.filter((node) => !candidates.some((other) => other !== node && other.contains(node)));
+  }
+
+  function watchForAutoRead(message, controls) {
+    if (!settings.autoRead || autoStateByMessage.has(message)) return;
+    const state = { consumed: 0, idleTimer: null, cleanupTimer: null };
+    autoStateByMessage.set(message, state);
+
+    const disconnect = () => {
+      clearTimeout(state.idleTimer);
+      clearTimeout(state.cleanupTimer);
+      observer.disconnect();
+    };
+
+    const processText = () => {
+      if (!settings.autoRead || !message.isConnected) {
+        disconnect();
+        return;
+      }
+      const text = cleanElementText(message);
+      if (!text) return;
+      if (text.length < state.consumed) state.consumed = text.length;
+      const remainder = text.slice(state.consumed);
+      const boundary = shared.lastSentenceBoundary(remainder);
+      if (boundary > 0) {
+        const complete = remainder.slice(0, boundary).trim();
+        state.consumed += boundary;
+        if (complete) playback.appendLive(complete, controls);
+      }
+      clearTimeout(state.idleTimer);
+      state.idleTimer = setTimeout(() => {
+        if (!settings.autoRead || !message.isConnected) {
+          disconnect();
+          return;
+        }
+        const stableText = cleanElementText(message);
+        if (stableText.length < state.consumed) state.consumed = stableText.length;
+        const tail = stableText.slice(state.consumed).trim();
+        if (tail) {
+          playback.appendLive(tail, controls);
+          state.consumed = stableText.length;
+        }
+        playback.finishLive(controls);
+      }, 1700);
+      clearTimeout(state.cleanupTimer);
+      state.cleanupTimer = setTimeout(disconnect, 10 * 60 * 1000);
+    };
+
+    const observer = new MutationObserver((records) => {
+      const onlyControls = records.every((record) => record.target instanceof Element && record.target.closest(".ai-ntts-controls"));
+      if (!onlyControls) processText();
+    });
+    observer.observe(message, { subtree: true, childList: true, characterData: true });
+    processText();
+  }
+
+  function decorate(message, allowAutoRead) {
+    if (message.dataset.aiNttsBound === "true") return;
+    if (message.closest('[data-ai-ntts-bound="true"]')) return;
+    message.dataset.aiNttsBound = "true";
+    const controls = buildControls(message);
+    message.appendChild(controls);
+    if (allowAutoRead) watchForAutoRead(message, controls);
+  }
+
+  function scanMessages(allowAutoRead = autoReadReady) {
+    candidateMessages().forEach((message) => decorate(message, allowAutoRead));
+  }
+
+  function scheduleScan() {
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(() => scanMessages(), 180);
+  }
+
+  chrome.storage.local.get(shared.DEFAULT_SETTINGS).then((stored) => {
+    settings = shared.normalizeSettings(stored);
+    scanMessages(false);
+    setTimeout(() => {
+      scanMessages(false);
+      autoReadReady = true;
+    }, 2500);
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    const patch = {};
+    for (const [key, change] of Object.entries(changes)) patch[key] = change.newValue;
+    settings = shared.normalizeSettings({ ...settings, ...patch });
+  });
+
+  const pageObserver = new MutationObserver(scheduleScan);
+  pageObserver.observe(document.documentElement, { subtree: true, childList: true });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && playback.audioActive) playback.stop();
+  }, true);
+})();

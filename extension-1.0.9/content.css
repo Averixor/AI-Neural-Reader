@@ -1,0 +1,90 @@
+.ai-ntts-controls {
+  all: initial;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  margin: 7px 0 2px 6px !important;
+  padding: 3px !important;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent) !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, Canvas 92%, transparent) !important;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%) !important;
+  color: CanvasText !important;
+  font-family: system-ui, sans-serif !important;
+  line-height: 1 !important;
+  vertical-align: middle !important;
+  z-index: 2147483646 !important;
+}
+
+.ai-ntts-button {
+  all: unset !important;
+  box-sizing: border-box !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  width: 27px !important;
+  height: 27px !important;
+  border-radius: 50% !important;
+  color: CanvasText !important;
+  cursor: pointer !important;
+  font: 15px/1 system-ui, sans-serif !important;
+  text-align: center !important;
+  user-select: none !important;
+}
+
+.ai-ntts-button:hover:not(:disabled),
+.ai-ntts-button:focus-visible {
+  background: color-mix(in srgb, #4f7cff 18%, transparent) !important;
+  outline: 2px solid color-mix(in srgb, #4f7cff 65%, transparent) !important;
+  outline-offset: 1px !important;
+}
+
+.ai-ntts-button:disabled {
+  cursor: default !important;
+  opacity: 0.38 !important;
+}
+
+.ai-ntts-controls[data-state="loading"] .ai-ntts-button[data-ai-ntts-action="play"] {
+  animation: ai-ntts-pulse 1s ease-in-out infinite !important;
+}
+
+.ai-ntts-controls[data-state="playing"] {
+  border-color: color-mix(in srgb, #36a269 62%, transparent) !important;
+}
+
+.ai-ntts-controls[data-state="error"] {
+  border-color: color-mix(in srgb, #d83b3b 72%, transparent) !important;
+}
+
+#ai-ntts-toast {
+  all: initial;
+  box-sizing: border-box !important;
+  position: fixed !important;
+  right: 18px !important;
+  bottom: 18px !important;
+  max-width: min(440px, calc(100vw - 36px)) !important;
+  padding: 10px 14px !important;
+  border-radius: 10px !important;
+  background: #20242c !important;
+  color: #fff !important;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 30%) !important;
+  font: 500 14px/1.35 system-ui, sans-serif !important;
+  z-index: 2147483647 !important;
+}
+
+#ai-ntts-toast[data-state="error"] {
+  background: #8d2525 !important;
+}
+
+#ai-ntts-toast[hidden] {
+  display: none !important;
+}
+
+@keyframes ai-ntts-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-ntts-controls * { animation: none !important; }
+}

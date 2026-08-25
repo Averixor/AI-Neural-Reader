@@ -1,0 +1,457 @@
+#!/usr/bin/env python3
+"""Loopback-only Edge Neural TTS bridge with Piper offline fallback."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import hmac
+import json
+import logging
+import re
+import tempfile
+from collections import OrderedDict
+from pathlib import Path
+from typing import Any
+
+import edge_tts
+from aiohttp import web
+
+VERSION = "1.0.9"
+VOICE_CATALOG = {
+    "uk": ["uk-UA-PolinaNeural", "uk-UA-OstapNeural"],
+    "ru": ["ru-RU-SvetlanaNeural", "ru-RU-DmitryNeural"],
+}
+LANGUAGE_RE = {
+    "uk": re.compile(r"[іїєґ]", re.IGNORECASE),
+    "ru": re.compile(r"[ыэёъ]", re.IGNORECASE),
+}
+WORD_RE = {
+    "uk": re.compile(
+        r"\b(?:авжеж|адже|але|будь|від|відповідь|вже|гарна|дякую|допомогти|є|зараз|"
+        r"згоден|згодна|запитання|із|коли|лише|мене|мені|можеш|можна|навіть|ось|"
+        r"перевірити|перевірка|перевірку|після|почнімо|потрібно|привіт|продовжуй|"
+        r"ранку|роботу|розкажи|сьогодні|спочатку|так|також|тільки|точної|треба|"
+        r"україн\w*|успішно|хоча|це|цей|ця|ці|чому|що|щоб|як|який|яка|які)\b",
+        re.IGNORECASE,
+    ),
+    "ru": re.compile(
+        r"\b(?:благодарю|вопрос|вопросы|вот|впрочем|готовый|да|давайте|доброе|ещё|есть|"
+        r"завершена|здравствуйте|когда|которая|которые|который|меня|мне|можешь|можно|"
+        r"надо|начнем|начнём|нужно|однако|ответ|ответа|от|пожалуйста|помочь|помощь|"
+        r"после|почему|подробнее|проверить|проверка|проверку|привет|продолжай|работу|"
+        r"расскажи|русск\w*|сначала|согласен|согласна|сегодня|сейчас|спасибо|также|"
+        r"точного|только|успешно|утро|хорошая|хотя|это|этот|эта|эти|что|чтобы|как)\b",
+        re.IGNORECASE,
+    ),
+}
+MAX_TEXT_LENGTH = 8000
+
+
+class AudioCache:
+    def __init__(self, max_entries: int = 80, max_bytes: int = 48 * 1024 * 1024):
+        self._items: OrderedDict[str, tuple[bytes, str, str]] = OrderedDict()
+        self._max_entries = max_entries
+        self._max_bytes = max_bytes
+        self._bytes = 0
+
+    def get(self, key: str) -> tuple[bytes, str, str] | None:
+        item = self._items.get(key)
+        if item is not None:
+            self._items.move_to_end(key)
+        return item
+
+    def put(self, key: str, value: tuple[bytes, str, str]) -> None:
+        if key in self._items:
+            old = self._items.pop(key)
+            self._bytes -= len(old[0])
+        self._items[key] = value
+        self._bytes += len(value[0])
+        while self._items and (
+            len(self._items) > self._max_entries or self._bytes > self._max_bytes
+        ):
+            _, old = self._items.popitem(last=False)
+            self._bytes -= len(old[0])
+
+    @property
+    def entries(self) -> int:
+        return len(self._items)
+
+
+class UsageStats:
+    """Four in-memory reliability counters with no request metadata."""
+
+    def __init__(self) -> None:
+        self.requests = 0
+        self.successes = 0
+        self.failures = 0
+        self.cache_hits = 0
+
+    def record_request(self) -> None:
+        self.requests += 1
+
+    def record_success(self, cache_hit: bool) -> None:
+        self.successes += 1
+        if cache_hit:
+            self.cache_hits += 1
+
+    def record_failure(self) -> None:
+        self.failures += 1
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "requests": self.requests,
+            "successes": self.successes,
+            "failures": self.failures,
+            "cache_hits": self.cache_hits,
+        }
+
+
+def detect_language(text: str, default: str = "uk") -> str:
+    scores: dict[str, int] = {}
+    for language in ("uk", "ru"):
+        unique_letters = len(LANGUAGE_RE[language].findall(text))
+        known_words = len(WORD_RE[language].findall(text))
+        scores[language] = unique_letters * 5 + known_words * 2
+    if scores["uk"] == scores["ru"]:
+        return default if default in VOICE_CATALOG else "uk"
+    return max(scores, key=scores.get)
+
+
+def signed_percent(value: int) -> str:
+    return f"{value:+d}%"
+
+
+def signed_hz(value: int) -> str:
+    return f"{value:+d}Hz"
+
+
+def load_config(path: Path) -> dict[str, Any]:
+    config = json.loads(path.read_text(encoding="utf-8"))
+    token_path = Path(config["token_file"])
+    token = token_path.read_text(encoding="utf-8").strip()
+    if len(token) < 32:
+        raise ValueError("TTS helper token is missing or too short")
+    config["token"] = token
+    return config
+
+
+def json_error(message: str, status: int) -> web.Response:
+    return web.json_response({"ok": False, "error": message}, status=status)
+
+
+def require_token(request: web.Request) -> web.Response | None:
+    supplied = request.headers.get("X-AI-TTS-Token", "")
+    expected = request.app["config"]["token"]
+    if not supplied or not hmac.compare_digest(supplied, expected):
+        return json_error("unauthorized", 401)
+    return None
+
+
+def normalize_request(payload: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
+    text = str(payload.get("text", "")).strip()
+    if not text:
+        raise ValueError("text is empty")
+    if len(text) > MAX_TEXT_LENGTH:
+        raise ValueError(f"text exceeds {MAX_TEXT_LENGTH} characters")
+
+    requested_language = str(payload.get("language", "auto")).lower()
+    if requested_language == "auto":
+        language = detect_language(text, config.get("default_language", "uk"))
+    elif requested_language in VOICE_CATALOG:
+        language = requested_language
+    else:
+        raise ValueError("language must be auto, uk, or ru")
+
+    voice = str(payload.get("voice", "")).strip()
+    if not voice:
+        voice = config["default_voices"][language]
+    if voice not in VOICE_CATALOG[language]:
+        raise ValueError(f"voice is not allowed for language {language}")
+
+    speed = float(payload.get("speed", 1.0))
+    volume = float(payload.get("volume", 1.0))
+    pitch = int(payload.get("pitch", 0))
+    if not 0.75 <= speed <= 2.0:
+        raise ValueError("speed must be between 0.75 and 2.0")
+    if not 0.0 <= volume <= 1.0:
+        raise ValueError("volume must be between 0.0 and 1.0")
+    if not -50 <= pitch <= 50:
+        raise ValueError("pitch must be between -50 and 50 Hz")
+
+    backend = str(payload.get("backend", "auto")).lower()
+    if backend not in {"auto", "edge", "piper"}:
+        raise ValueError("backend must be auto, edge, or piper")
+
+    return {
+        "text": text,
+        "language": language,
+        "voice": voice,
+        "speed": speed,
+        "volume": volume,
+        "pitch": pitch,
+        "backend": backend,
+    }
+
+
+async def synthesize_edge(options: dict[str, Any], config: dict[str, Any]) -> bytes:
+    rate = round((options["speed"] - 1.0) * 100)
+    volume = round((options["volume"] - 1.0) * 100)
+
+    async def collect_audio() -> bytes:
+        audio = bytearray()
+        communicate = edge_tts.Communicate(
+            options["text"],
+            options["voice"],
+            rate=signed_percent(rate),
+            volume=signed_percent(volume),
+            pitch=signed_hz(options["pitch"]),
+            connect_timeout=max(1, min(int(config.get("edge_connect_timeout_seconds", 5)), 5)),
+            receive_timeout=max(1, min(int(config.get("edge_receive_timeout_seconds", 7)), 7)),
+        )
+        async for chunk in communicate.stream():
+            if chunk.get("type") == "audio":
+                audio.extend(chunk["data"])
+        if len(audio) < 256:
+            raise RuntimeError("Microsoft Neural TTS returned no audio")
+        return bytes(audio)
+
+    attempts = 1
+    timeout = min(float(config.get("edge_total_timeout_seconds", 7)), 7)
+    last_error: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            return await asyncio.wait_for(collect_audio(), timeout=timeout)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:  # network/service errors are expected fallback inputs
+            last_error = error
+            logging.warning("Edge TTS attempt %d failed: %s", attempt + 1, error)
+            if attempt + 1 < attempts:
+                await asyncio.sleep(0.5 * (attempt + 1))
+    raise RuntimeError("Microsoft Neural TTS is unavailable") from last_error
+
+
+async def synthesize_piper(options: dict[str, Any], config: dict[str, Any]) -> bytes:
+    piper = config["piper"]
+    model = Path(piper["models"][options["language"]])
+    python = Path(piper["python"])
+    if not python.is_file() or not model.is_file() or not model.with_suffix(".onnx.json").is_file():
+        raise RuntimeError("Piper fallback is not installed for this language")
+
+    length_scale = max(0.5, min(1.35, 1.0 / options["speed"]))
+    with tempfile.NamedTemporaryFile(suffix=".wav") as output:
+        process = await asyncio.create_subprocess_exec(
+            str(python),
+            "-m",
+            "piper",
+            "--model",
+            str(model),
+            "--output_file",
+            output.name,
+            "--length_scale",
+            f"{length_scale:.3f}",
+            "--volume",
+            f"{options['volume']:.3f}",
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            _, stderr = await asyncio.wait_for(
+                process.communicate(input=options["text"].encode("utf-8")),
+                timeout=45,
+            )
+        except asyncio.TimeoutError:
+            if process.returncode is None:
+                process.kill()
+            await process.wait()
+            raise RuntimeError("Piper synthesis timed out after 45 seconds")
+        except asyncio.CancelledError:
+            if process.returncode is None:
+                process.kill()
+            await process.wait()
+            raise
+        if process.returncode != 0:
+            message = stderr.decode("utf-8", errors="replace").strip()
+            raise RuntimeError(f"Piper failed: {message[-300:]}")
+        audio = Path(output.name).read_bytes()
+    if len(audio) < 256:
+        raise RuntimeError("Piper returned no audio")
+    return audio
+
+
+def cache_key(options: dict[str, Any]) -> str:
+    stable = json.dumps(options, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    return hashlib.sha256(stable).hexdigest()
+
+
+async def synthesize_uncached(options: dict[str, Any], app: web.Application) -> tuple[bytes, str, str]:
+    async with app["synthesis_semaphore"]:
+        backend = "edge"
+        if options["backend"] == "piper":
+            audio = await synthesize_piper(options, app["config"])
+            return audio, "audio/wav", "piper"
+        try:
+            audio = await synthesize_edge(options, app["config"])
+            return audio, "audio/mpeg", backend
+        except Exception:
+            if options["backend"] == "edge":
+                raise
+            audio = await synthesize_piper(options, app["config"])
+            return audio, "audio/wav", "piper"
+
+
+@web.middleware
+async def cors_middleware(request: web.Request, handler: Any) -> web.StreamResponse:
+    origin = request.headers.get("Origin", "")
+    allowed_origin = origin if origin.startswith("chrome-extension://") else ""
+    if request.method == "OPTIONS":
+        if origin and not allowed_origin:
+            return json_error("origin is not allowed", 403)
+        response: web.StreamResponse = web.Response(status=204)
+    else:
+        response = await handler(request)
+    if allowed_origin:
+        response.headers["Access-Control-Allow-Origin"] = allowed_origin
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-AI-TTS-Token"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        response.headers["Vary"] = "Origin"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+async def health(request: web.Request) -> web.Response:
+    config = request.app["config"]
+    return web.json_response(
+        {
+            "ok": True,
+            "service": "ai-tts-helper",
+            "version": VERSION,
+            "listen": f"{config['host']}:{config['port']}",
+            "edge_voices": VOICE_CATALOG,
+            "piper_fallback": {
+                language: Path(path).is_file()
+                for language, path in config["piper"]["models"].items()
+            },
+            "cache_entries": request.app["cache"].entries,
+            "stats_enabled": bool(config.get("enable_stats_endpoint", False)),
+        }
+    )
+
+
+async def voices(request: web.Request) -> web.Response:
+    auth_error = require_token(request)
+    if auth_error:
+        return auth_error
+    return web.json_response({"ok": True, "voices": VOICE_CATALOG})
+
+
+async def stats(request: web.Request) -> web.Response:
+    auth_error = require_token(request)
+    if auth_error:
+        return auth_error
+    if not request.app["config"].get("enable_stats_endpoint", False):
+        return json_error("stats endpoint is disabled", 404)
+    return web.json_response(
+        {
+            "ok": True,
+            "privacy": "aggregate-memory-only",
+            "stats": request.app["stats"].snapshot(),
+        }
+    )
+
+
+async def synthesize(request: web.Request) -> web.Response:
+    auth_error = require_token(request)
+    if auth_error:
+        return auth_error
+    try:
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise ValueError("JSON body must be an object")
+        options = normalize_request(payload, request.app["config"])
+    except (json.JSONDecodeError, TypeError, ValueError) as error:
+        return json_error(str(error), 400)
+
+    request.app["stats"].record_request()
+
+    key = cache_key(options)
+    cached = request.app["cache"].get(key)
+    if cached is not None and options["backend"] == "auto" and cached[2] == "piper":
+        cached = None
+    if cached is not None:
+        audio, mime, backend = cached
+        request.app["stats"].record_success(cache_hit=True)
+        return web.Response(
+            body=audio,
+            content_type=mime,
+            headers={"X-AI-TTS-Backend": backend, "X-AI-TTS-Cache": "hit"},
+        )
+
+    request_timeout = min(max(float(request.app["config"].get("request_timeout_seconds", 22)), 5), 24)
+    try:
+        audio, mime, backend = await asyncio.wait_for(
+            synthesize_uncached(options, request.app),
+            timeout=request_timeout,
+        )
+    except asyncio.CancelledError:
+        raise
+    except asyncio.TimeoutError:
+        request.app["stats"].record_failure()
+        logging.warning("Synthesis exceeded the bounded request deadline")
+        return json_error("speech synthesis timed out", 504)
+    except Exception as error:
+        request.app["stats"].record_failure()
+        logging.exception("Synthesis failed")
+        return json_error(str(error), 502)
+
+    value = (audio, mime, backend)
+    if not (options["backend"] == "auto" and backend == "piper"):
+        request.app["cache"].put(key, value)
+    request.app["stats"].record_success(cache_hit=False)
+    return web.Response(
+        body=audio,
+        content_type=mime,
+        headers={"X-AI-TTS-Backend": backend, "X-AI-TTS-Cache": "miss"},
+    )
+
+
+def build_app(config: dict[str, Any]) -> web.Application:
+    app = web.Application(middlewares=[cors_middleware], client_max_size=64 * 1024)
+    app["config"] = config
+    app["cache"] = AudioCache()
+    app["stats"] = UsageStats()
+    app["synthesis_semaphore"] = asyncio.Semaphore(2)
+    app.router.add_get("/health", health)
+    app.router.add_get("/voices", voices)
+    app.router.add_get("/stats", stats)
+    app.router.add_post("/synthesize", synthesize)
+    app.router.add_options("/{tail:.*}", lambda request: web.Response(status=204))
+    return app
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", type=Path, required=True)
+    args = parser.parse_args()
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+    )
+    config = load_config(args.config)
+    if config.get("host") not in {"127.0.0.1", "::1"}:
+        raise ValueError("The TTS helper must listen only on loopback")
+    web.run_app(
+        build_app(config),
+        host=config["host"],
+        port=int(config["port"]),
+        access_log=None,
+        print=None,
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+config.local.json
+config.local.js
+token
+*.token
+*.log
+*.tmp

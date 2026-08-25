@@ -1,0 +1,186 @@
+(() => {
+  "use strict";
+
+  const VOICES = Object.freeze({
+    uk: Object.freeze([
+      Object.freeze({ value: "uk-UA-PolinaNeural", label: "Polina Neural — жіночий" }),
+      Object.freeze({ value: "uk-UA-OstapNeural", label: "Ostap Neural — чоловічий" })
+    ]),
+    ru: Object.freeze([
+      Object.freeze({ value: "ru-RU-SvetlanaNeural", label: "Svetlana Neural — женский" }),
+      Object.freeze({ value: "ru-RU-DmitryNeural", label: "Dmitry Neural — мужской" })
+    ])
+  });
+
+  const DEFAULT_SETTINGS = Object.freeze({
+    autoRead: false,
+    onlineConsent: false,
+    languageMode: "auto",
+    defaultLanguage: "uk",
+    voiceUk: "uk-UA-PolinaNeural",
+    voiceRu: "ru-RU-SvetlanaNeural",
+    speed: 1.05,
+    pitch: 0,
+    volume: 1,
+    readCode: false,
+    readLinks: false,
+    stripMarkdown: true
+  });
+
+  const UK_LETTERS = /[іїєґ]/gi;
+  const RU_LETTERS = /[ыэёъ]/gi;
+  const UK_WORDS = new Set([
+    "авжеж", "адже", "але", "будь", "від", "відповідь", "вже", "гарна", "дякую",
+    "допомогти", "є", "зараз", "згоден", "згодна", "запитання", "із", "коли",
+    "лише", "мене", "мені", "можеш", "можна", "навіть", "ось", "перевірити",
+    "перевірка", "перевірку", "після", "почнімо", "потрібно", "привіт", "продовжуй",
+    "ранку", "роботу", "розкажи", "сьогодні", "спочатку", "так", "також", "тільки",
+    "точної", "треба", "українська", "український", "успішно", "хоча", "це", "цей",
+    "ця", "ці", "чому", "що", "щоб", "як", "який", "яка", "які"
+  ]);
+  const RU_WORDS = new Set([
+    "благодарю", "вопрос", "вопросы", "вот", "впрочем", "готовый", "да", "давайте",
+    "доброе", "ещё", "есть", "завершена", "здравствуйте", "когда", "которая",
+    "которые", "который", "меня", "мне", "можешь", "можно", "надо", "начнем",
+    "начнём", "нужно", "однако", "ответ", "ответа", "от", "пожалуйста", "помочь",
+    "помощь", "после", "почему", "подробнее", "проверить", "проверка", "проверку",
+    "привет", "продолжай", "работу", "расскажи", "русская", "русский", "сначала",
+    "согласен", "согласна", "сегодня", "сейчас", "спасибо", "также", "точного",
+    "только", "успешно", "утро", "хорошая", "хотя", "это", "этот", "эта", "эти",
+    "что", "чтобы", "как"
+  ]);
+
+  function countMatches(text, expression) {
+    return (text.match(expression) || []).length;
+  }
+
+  function countKnownWords(text, words) {
+    const tokens = String(text || "").toLocaleLowerCase().match(/[а-яёіїєґ]+/giu) || [];
+    return tokens.reduce((total, token) => total + (words.has(token) ? 1 : 0), 0);
+  }
+
+  function detectLanguage(text, fallback = "uk") {
+    const uk = countMatches(text, UK_LETTERS) * 5 + countKnownWords(text, UK_WORDS) * 2;
+    const ru = countMatches(text, RU_LETTERS) * 5 + countKnownWords(text, RU_WORDS) * 2;
+    if (uk === ru) return fallback === "ru" ? "ru" : "uk";
+    return uk > ru ? "uk" : "ru";
+  }
+
+  function finiteNumber(value, fallback) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : fallback;
+  }
+
+  function normalizeSettings(raw = {}) {
+    const settings = { ...DEFAULT_SETTINGS, ...raw };
+    if (!VOICES.uk.some((voice) => voice.value === settings.voiceUk)) {
+      settings.voiceUk = DEFAULT_SETTINGS.voiceUk;
+    }
+    if (!VOICES.ru.some((voice) => voice.value === settings.voiceRu)) {
+      settings.voiceRu = DEFAULT_SETTINGS.voiceRu;
+    }
+    if (!['auto', 'uk', 'ru'].includes(settings.languageMode)) settings.languageMode = 'auto';
+    if (!['uk', 'ru'].includes(settings.defaultLanguage)) settings.defaultLanguage = 'uk';
+    settings.autoRead = Boolean(settings.autoRead);
+    settings.onlineConsent = Boolean(settings.onlineConsent);
+    settings.speed = Math.min(2, Math.max(0.75, finiteNumber(settings.speed, DEFAULT_SETTINGS.speed)));
+    settings.pitch = Math.min(50, Math.max(-50, finiteNumber(settings.pitch, DEFAULT_SETTINGS.pitch)));
+    settings.volume = Math.min(1, Math.max(0, finiteNumber(settings.volume, DEFAULT_SETTINGS.volume)));
+    return settings;
+  }
+
+  function cleanPlainText(text, rawSettings = {}) {
+    const options = { ...DEFAULT_SETTINGS, ...rawSettings };
+    let clean = String(text || "").normalize("NFKC").replace(/\u200B/g, " ");
+    if (!options.readCode) {
+      clean = clean.replace(/```[\s\S]*?```/g, " ");
+      clean = clean.replace(/^\s*(?:\$|#|>)\s*(?:sudo|apt|dnf|pacman|npm|pnpm|yarn|git|curl|wget)\b.*$/gim, " ");
+    }
+    if (!options.readLinks) clean = clean.replace(/\b(?:https?:\/\/|www\.)\S+/gi, " ");
+    if (options.stripMarkdown) {
+      clean = clean
+        .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+        .replace(/^\s*>\s?/gm, "")
+        .replace(/^\s*[-*+]\s+/gm, "")
+        .replace(/^\s*\d+[.)]\s+/gm, "")
+        .replace(/\*\*([^*]+)\*\*/g, "$1")
+        .replace(/__([^_]+)__/g, "$1")
+        .replace(/`([^`]+)`/g, "$1")
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+    }
+    return clean
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n[ \t]+/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
+  function splitIntoChunks(text, maxLength = 420) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    const numericLimit = Number(maxLength);
+    const limit = Number.isFinite(numericLimit) ? Math.max(1, Math.floor(numericLimit)) : 420;
+    const sentences = clean.match(/[^.!?…]+(?:[.!?…]+[”»"']?|$)/gu) || [clean];
+    const chunks = [];
+    let current = '';
+    const pushToken = (token) => {
+      if ((current + ' ' + token).trim().length <= limit) {
+        current = (current + ' ' + token).trim();
+        return;
+      }
+      if (current) {
+        chunks.push(current);
+        current = '';
+      }
+      if (token.length <= limit) {
+        current = token;
+        return;
+      }
+      let segment = '';
+      for (const character of token) {
+        if (segment && (segment + character).length > limit) {
+          chunks.push(segment);
+          segment = character;
+        } else {
+          segment += character;
+        }
+      }
+      current = segment;
+    };
+    for (const sentence of sentences) {
+      const value = sentence.trim();
+      if (!value) continue;
+      if ((current + ' ' + value).trim().length <= limit) {
+        current = (current + ' ' + value).trim();
+        continue;
+      }
+      if (current) chunks.push(current);
+      current = '';
+      if (value.length <= limit) {
+        current = value;
+        continue;
+      }
+      const words = value.split(/\s+/);
+      for (const word of words) pushToken(word);
+    }
+    if (current) chunks.push(current);
+    return chunks;
+  }
+
+  function lastSentenceBoundary(text) {
+    let boundary = 0;
+    const expression = /[.!?…]+[”»"']?(?:\s+|$)|\n+/gu;
+    for (const match of text.matchAll(expression)) boundary = match.index + match[0].length;
+    return boundary;
+  }
+
+  globalThis.AI_NTTS_SHARED = Object.freeze({
+    VOICES,
+    DEFAULT_SETTINGS,
+    detectLanguage,
+    normalizeSettings,
+    cleanPlainText,
+    splitIntoChunks,
+    lastSentenceBoundary
+  });
+})();

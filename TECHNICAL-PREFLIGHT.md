@@ -1,0 +1,84 @@
+# Technical preflight — AI Neural Reader 1.0.9
+
+**Checked:** 25 August 2026
+
+**Result:** code, package, helper and deterministic regression gates pass; clean-profile and publication-owner steps remain.
+
+## Package integrity — PASS
+
+- Manifest V3 parses as JSON; version `1.0.9`; minimum Chrome version `116`; default locale `en`.
+- `manifest.json` is at the root of `AI-Neural-Reader-1.0.9-Chrome-Web-Store.zip`.
+- The Store ZIP contains only extension runtime files, four icons and seven `_locales` folders.
+- No Python, `__pycache__`, systemd unit, installer shell script, README, helper service or `config.template.js` is present.
+- The installed private helper token does not occur in the public package.
+- ZIP integrity test passes.
+- Store ZIP was extracted and compared byte-for-byte with `extension-1.0.9`.
+- Store ZIP SHA-256: `87fffa35c33d114028b483893bcaa8b8a01a55dcc38887addd21b50ed133bb4b`.
+
+## Code and permissions — PASS
+
+- All six packaged JavaScript files pass `node --check`.
+- All seven locale message files parse as JSON.
+- `chrome.runtime.getContexts()` is guarded by `minimum_chrome_version: 116`, matching the API's first supported Chrome version.
+- Context-menu setup uses the callback form of `removeAll()` and runs only from `runtime.onInstalled`; a delayed-callback harness verified that `create()` cannot race ahead on Chrome 116–122.
+- Requested permissions remain `storage`, `contextMenus` and `offscreen`; no `tabs`, `<all_urls>` or broad web host permission was added.
+- Host permission is limited to `http://127.0.0.1:8765/*`; content scripts remain limited to the declared AI-chat URLs.
+- Runtime messaging converts stale extension-context and unavailable-helper failures into actionable user messages.
+- Site profiles now include generic selector fallbacks, prune nested matches and retain `data-ai-ntts-bound` duplicate protection.
+
+## Playback and streaming — PASS with live-browser follow-up
+
+- Playback uses a unique `playbackId`; starting audio from another tab marks the previous job cancelled without letting the previous tab stop the new audio.
+- Active audio payload and pause position are held temporarily in `chrome.storage.session`. Resume recreates the offscreen document and starts at the saved position if Chrome closed it after 30 seconds of silence.
+- A deterministic background harness passed: A playing → B interrupts A → B pauses at 12.5 s → offscreen disappears → B resumes at 12.5 s → B ends.
+- A separate offscreen harness passed play, seek, pause, resume and ended-event routing.
+- The offscreen player now accepts a missing legacy `playbackId`, creates a UUID and returns it. A VM harness reproduced the old 1.0.8-background/new-1.0.9-offscreen message and passed without `playback id is missing`.
+- Auto Read flushes after 1.7 seconds of inactivity but no longer marks the response permanently finished or disconnects immediately; later DOM mutations resume reading. Idle observers are cleaned after ten minutes.
+
+## Text and language handling — PASS
+
+- The six reported Russian failures (`Да, я согласен…`, `Давайте начнем…`, `У меня есть вопрос`, `Проверка завершена успешно`, `Я не знаю точного ответа`, `Можешь помочь мне`) and matching Ukrainian controls were tested against both `shared.js` and the helper detector; all passed.
+- A 2,501-character unbroken token split into `1000 + 1000 + 501`; every chunk respected the requested maximum.
+- Invalid numeric volume falls back to `1` instead of becoming `NaN`.
+- Context-menu text now shares the same link, code and Markdown cleanup rules as message playback.
+- Pitch is labelled in Hz for Edge voices; the UI states that Piper uses the model's natural pitch.
+
+## Privacy and diagnostics — PASS with publication dependency
+
+- The Store build contains no per-event product analytics, timestamps, AI-site categories, page metadata or voice-choice history.
+- Upgrade initialization removes the legacy `analytics` and `localUsageCounters` keys from 1.0.8.
+- Only four aggregate reliability totals are retained: requests, successes, failures and cache hits. There are no backend-specific counters.
+- The token-protected helper `/stats` response was checked against the exact same four-key allowlist; an unauthenticated request returned HTTP 401.
+- New helper journal entries were checked after real synthesis and contain no per-request language, voice, backend or text-length fields.
+- The bilingual privacy-policy draft discloses local processing, temporary session audio state, and the text plus voice/rate/volume/pitch sent to Microsoft after explicit online consent. It includes the Chrome Web Store Limited Use statement.
+- The developer contact is `averixor@outlook.com`; a public HTTPS privacy-policy URL still requires the owner.
+
+## Helper 1.0.9 — PASS on this laptop
+
+- `ai-tts-helper.service` is active and `/health` reports version `1.0.9`.
+- `/stats` is loopback-only and token-protected; an unauthenticated request returns HTTP 401.
+- The extension aborts a helper fetch after 25 seconds. The helper enforces a configurable request deadline clamped to 5–24 seconds and is configured to 22 seconds on this laptop; a slow-synthesis regression returned HTTP 504 after 5.01 seconds in the minimum-bound test.
+- Piper subprocess cancellation kills and awaits the child before propagating `CancelledError`.
+- An `auto` request no longer reuses or stores a Piper fallback in a way that masks a recovered Edge backend.
+- Real synthesis produced readable audio for Ukrainian and Russian through both Edge and Piper:
+  - Edge Ukrainian: MP3, 31,536 bytes, 5.256 s;
+  - Edge Russian: MP3, 31,968 bytes, 5.328 s;
+  - Piper Ukrainian: PCM WAV, 205,868 bytes, 4.667 s;
+  - Piper Russian: PCM WAV, 165,932 bytes, 3.762 s.
+
+## Marketing assets — PASS
+
+- Seven localized listing files and 35 opaque 1280×800 screenshots are present.
+- Store icon is opaque 128×128; promo tiles are opaque 440×280 and 1400×560.
+- English and Ukrainian 50-second videos and the 60-second Russian storyboard master remain included.
+- `ffprobe` reports both the video and audio streams of the Russian master as exactly 60.000 seconds.
+- English, Ukrainian and Russian subtitle files parse as WebVTT; the English and Ukrainian files now include the `WEBVTT` header and dot-separated timestamps.
+
+## Still requires external confirmation
+
+1. Host `PRIVACY-POLICY.md` at a stable public HTTPS URL.
+2. Host the Linux helper installer with checksum and uninstall instructions.
+3. Upload the chosen promo video to YouTube and add its URL to the Store listing.
+4. Test the exact 1.0.9 Store ZIP in a clean Chrome profile. Google Chrome was not running during the final check, so no live runtime was available to reload; the installed unpacked files and helper are already updated and the next Chrome launch will load them.
+5. In that clean-profile pass, verify a real 35-second pause/resume, cross-tab interruption, Claude streaming with a pause longer than 1.7 seconds and a stopped-helper error message.
+6. Complete Chrome Web Store Privacy practices and submit from the owner's developer account.

@@ -1,0 +1,23 @@
+{
+  "host": "127.0.0.1",
+  "port": 8765,
+  "token_file": "/home/USER/.config/ai-tts-helper/token",
+  "enable_stats_endpoint": true,
+  "default_language": "uk",
+  "default_voices": {
+    "uk": "uk-UA-PolinaNeural",
+    "ru": "ru-RU-SvetlanaNeural"
+  },
+  "request_timeout_seconds": 22,
+  "edge_attempts": 1,
+  "edge_connect_timeout_seconds": 5,
+  "edge_receive_timeout_seconds": 7,
+  "edge_total_timeout_seconds": 7,
+  "piper": {
+    "python": "/home/USER/.venvs/piper/bin/python",
+    "models": {
+      "uk": "/home/USER/.local/share/piper/uk_UA-tetiana-high.onnx",
+      "ru": "/home/USER/.local/share/piper/ru_RU-irina-medium.onnx"
+    }
+  }
+}
