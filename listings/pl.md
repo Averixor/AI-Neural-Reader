@@ -10,52 +10,24 @@ Słuchaj czatów AI naturalnymi głosami po ukraińsku, rosyjsku, angielsku, his
 
 ## Detailed description
 
-## Główna wartość
+AI Neural Reader zamienia pisemne odpowiedzi z czatów AI w naturalną mowę. Kliknij przycisk odtwarzania obok odpowiedzi, a następnie kontynuuj pracę, naukę lub odpoczynek, podczas gdy rozszerzenie czyta tekst na głos.
 
-Słuchaj każdej odpowiedzi AI naturalnym głosem
+Co otrzymujesz:
 
-AI Neural Reader dodaje odczytywanie głosowe bezpośrednio do czatów AI. Słuchaj odpowiedzi po ukraińsku, rosyjsku, angielsku, hiszpańsku, niemiecku, francusku i polsku nowoczesnymi głosami neuronowymi.
+• Naturalne głosy neuronowe
+• Automatyczne odczytywanie nowych odpowiedzi
+• Pełną kontrolę: odtwarzanie, wstrzymywanie, wznawianie, zatrzymywanie i powtarzanie
+• Automatyczne rozpoznawanie języka
+• Regulację głosu, szybkości, głośności i wysokości tonu
+• Odczytywanie zaznaczonego tekstu z menu przeglądarki
+• Usuwanie Markdown, linków i fragmentów kodu
+• Lokalne przetwarzanie przez chronioną usługę na komputerze
 
-## Najważniejsze funkcje
+Jak zacząć:
 
-- 🔊 Odtwarzaj, wstrzymuj, wznawiaj, zatrzymuj i powtarzaj odpowiedzi
-- ⚡ Automatycznie czytaj gotowe zdania podczas generowania odpowiedzi
-- 🌐 Automatycznie rozpoznawaj ukraiński, rosyjski, angielski, hiszpański, niemiecki, francuski i polski
-- 🎙 Dwa naturalne głosy Microsoft Neural Voice dla każdego obsługiwanego języka
-- 🔓 Ukraiński i rosyjski w planie darmowym; EN/ES/DE/FR/PL wymagają Premium
-- 🖱 Czytaj zaznaczony tekst z menu kontekstowego
-- 🧹 Opcjonalnie usuwaj Markdown, linki i bloki kodu
-- 🛟 Tryb offline Piper dla języków z zainstalowanym modelem lokalnym (ukraiński i rosyjski w dołączonej konfiguracji)
+1. Połącz lokalną usługę AI Neural Reader zgodnie z instrukcją na stronie pomocy.
+2. Otwórz obsługiwaną stronę czatu AI i odśwież ją.
+3. Kliknij przycisk 🔊 obok odpowiedzi.
+4. Słuchaj — lub włącz automatyczne odczytywanie, aby nowe odpowiedzi były odtwarzane bez dodatkowych działań.
 
-## Jak korzystać
-
-1. Zainstaluj i sparuj lokalną usługę AI Neural Reader: https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d
-2. Otwórz obsługiwany czat AI i odśwież stronę.
-3. Kliknij głośnik przy odpowiedzi lub włącz Auto Read.
-4. Wybierz głos, szybkość, wysokość i czyszczenie tekstu w ustawieniach.
-
-## Prywatność
-
-Rozszerzenie wysyła wybrany tekst i ustawienia syntezy do lokalnej usługi pod adresem 127.0.0.1. Dla głosów online usługa przekazuje do Microsoft tekst, głos, szybkość, głośność i wysokość tonu w celu utworzenia dźwięku. Piper działa lokalnie. Bez reklam i ukrytej analityki.
-
-## Najczęstsze pytania
-
-**Jakie języki są obsługiwane?**
-
-Bieżąca wersja obsługuje mowę ukraińską, rosyjską, angielską, hiszpańską, niemiecką, francuską i polską.
-
-**Gdzie działa rozszerzenie?**
-
-Działa na obsługiwanych stronach czatów AI, na których pojawiają się elementy sterowania odtwarzaniem. Na innych stronach zaznacz tekst i użyj menu kontekstowego przeglądarki, aby go odsłuchać.
-
-**Jak działa Premium?**
-
-Ukraiński i rosyjski są w planie darmowym. Angielski, hiszpański, niemiecki, francuski i polski wymagają licencji Premium od dewelopera (`averixor@outlook.com`). Wklej klucz w ustawieniach. Rozszerzenie nie przyjmuje kart.
-
-**Dlaczego potrzebna jest lokalna usługa?**
-
-Chrome nie uruchamia bezpośrednio narzędzi TTS systemu Linux. Usługa loopback bezpiecznie łączy przeglądarkę z Neural TTS i Piper.
-
-## Zacznij słuchać
-
-Zainstaluj AI Neural Reader i zamień długie odpowiedzi AI w rozmowę, której można słuchać.
+Aby utworzyć mowę online, lokalna usługa przesyła wybrany tekst i ustawienia głosu do dostawcy syntezy. Odczytywanie offline za pomocą zainstalowanego modelu lokalnego pozostaje na komputerze.

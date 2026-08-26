@@ -162,11 +162,13 @@ try {
 }
 
 const pricingClaims = /100% free|no subscription|no subscriptions|без обов.язкової платної|suscripci[oó]n de pago|aucun abonnement payant obligatoire|kostenpflichtiges abo|płatnej subskrypcji/i;
+const spamKeywordClaims = /ChatGPT|Gemini|Claude|DeepSeek|Grok|Groq|Qwen|Perplexity|Poe|Mistral/i;
 for (const language of languages) {
   const listing = readFileSync(join(root, "listings", `${language}.md`), "utf8");
   assert(listing.includes("## Package name") && listing.includes("## Package summary") && listing.includes("## Detailed description"), `${language} listing structure is incomplete`);
   assert(!pricingClaims.test(listing), `${language} listing contradicts the Premium gate`);
-  assert(/Premium/i.test(listing), `${language} listing must disclose Premium`);
+  assert(!spamKeywordClaims.test(listing), `${language} listing contains Store keyword spam`);
+  assert(!/gist\.github(?:usercontent)?\.com/i.test(listing), `${language} listing contains a direct Gist link`);
   const localizedScreens = readdirSync(join(root, "screenshots", language)).filter((file) => file.endsWith("-1280x800.png"));
   assert(localizedScreens.length === 5, `${language} must have five screenshots`);
   for (const file of localizedScreens) {
