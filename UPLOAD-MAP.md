@@ -2,7 +2,7 @@
 
 ## Package
 
-- ZIP: `AI-Neural-Reader-1.1.0-Chrome-Web-Store.zip`
+- ZIP: `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip`
 - Manifest name: localized through `_locales/*/messages.json`
 - Version: `1.1.0`
 - Default locale: `en`

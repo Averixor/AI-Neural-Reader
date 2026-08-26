@@ -44,9 +44,9 @@ La extensión envía el texto elegido y los ajustes de síntesis al asistente lo
 
 La versión actual admite voz en ucraniano, ruso, inglés, español, alemán, francés y polaco.
 
-**¿Qué chats de IA funcionan?**
+**¿Dónde funciona la extensión?**
 
-Incluye detección específica para ChatGPT, Gemini, Claude, DeepSeek, Grok, Groq, Qwen, Perplexity, Poe y Mistral.
+Funciona en las páginas de chat de IA compatibles donde aparecen los controles de reproducción. En otras páginas, selecciona texto y utiliza el menú contextual del navegador para escucharlo.
 
 **¿Cómo funciona Premium?**
 

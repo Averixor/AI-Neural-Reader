@@ -10,7 +10,7 @@ import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const extensionDir = join(root, "extension-1.0.9");
-const storeZip = join(root, "AI-Neural-Reader-1.1.0-Chrome-Web-Store.zip");
+const storeZip = join(root, "AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip");
 const helperArchive = join(root, "AI-Neural-Reader-Helper-1.1.0.tar.gz");
 const languages = ["uk", "ru", "en", "es", "de", "fr", "pl"];
 
@@ -66,7 +66,7 @@ function checkCommand(command, args, cwd = root) {
 
 const manifest = json(join(extensionDir, "manifest.json"));
 assert(manifest.manifest_version === 3, "manifest_version must be 3");
-assert(manifest.version === "1.1.0", "extension version must be 1.1.0");
+assert(manifest.version === "1.1.1", "extension version must be 1.1.1");
 assert(manifest.minimum_chrome_version === "116", "minimum Chrome version must be 116");
 assert(manifest.default_locale === "en", "default locale must be en");
 assert(JSON.stringify([...manifest.permissions].sort()) === JSON.stringify(["contextMenus", "offscreen", "storage"]), "permission set changed");

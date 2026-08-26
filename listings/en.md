@@ -44,9 +44,9 @@ The extension sends the text you choose to read and its speech-generation settin
 
 The current release supports Ukrainian, Russian, English, Spanish, German, French and Polish speech.
 
-**Which AI chats work?**
+**Where does the extension work?**
 
-Dedicated detection is included for ChatGPT, Gemini, Claude, DeepSeek, Grok, Groq, Qwen, Perplexity, Poe and Mistral.
+It works on supported AI chat pages where the playback controls appear. On other pages, select text and use the browser context menu to read it aloud.
 
 **How does Premium work?**
 

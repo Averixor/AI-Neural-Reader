@@ -44,9 +44,9 @@ Die Erweiterung sendet den ausgewählten Vorlesetext und die Spracheinstellungen
 
 Die aktuelle Version unterstützt Ukrainisch, Russisch, Englisch, Spanisch, Deutsch, Französisch und Polnisch.
 
-**Welche KI-Chats funktionieren?**
+**Wo funktioniert die Erweiterung?**
 
-Spezielle Erkennung gibt es für ChatGPT, Gemini, Claude, DeepSeek, Grok, Groq, Qwen, Perplexity, Poe und Mistral.
+Sie funktioniert auf unterstützten KI-Chatseiten, auf denen die Wiedergabesteuerung erscheint. Auf anderen Seiten können Sie Text markieren und ihn über das Kontextmenü des Browsers vorlesen lassen.
 
 **Wie funktioniert Premium?**
 

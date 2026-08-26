@@ -1,4 +1,4 @@
-# Technical preflight — AI Neural Reader 1.1.0
+# Technical preflight — AI Neural Reader 1.1.1
 
 **Checked:** 25 August 2026
 
@@ -6,14 +6,14 @@
 
 ## Package integrity — PASS
 
-- Manifest V3 parses as JSON; version `1.1.0`; minimum Chrome version `116`; default locale `en`.
-- `manifest.json` is at the root of `AI-Neural-Reader-1.1.0-Chrome-Web-Store.zip`.
+- Manifest V3 parses as JSON; version `1.1.1`; minimum Chrome version `116`; default locale `en`.
+- `manifest.json` is at the root of `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip`.
 - The Store ZIP contains only extension runtime files, four icons and seven `_locales` folders.
 - No Python, `__pycache__`, systemd unit, installer shell script, README, helper service or `config.template.js` is present.
 - The installed private helper token does not occur in the public package.
 - ZIP integrity test passes.
 - Store ZIP was extracted and compared byte-for-byte with `extension-1.0.9`.
-- Store ZIP SHA-256: `27fb8c97025507c90199d75cb72d3bf2439e0b7e131bc49de08ba3de2fba59f0`.
+- Store ZIP SHA-256: `f1955c16590d3bd38d9bafcac6153022a495b1d6d2a590c1eb479680c9c5a25a`.
 
 ## Code and permissions — PASS
 
@@ -73,7 +73,7 @@
 ## Public helper package — PASS
 
 - `AI-Neural-Reader-Helper-1.1.0.tar.gz` contains only the helper source, pinned requirements, config example, installer, reversible uninstaller and third-party notices.
-- Helper archive SHA-256: `4ac673637c2d63617223eeee13478f480ba48f8994d5f5e7ce14ab91788896c2`.
+- Helper archive SHA-256: `b7490e8a8f633a5d992cf00a64fcacb63828f12463f93105de0215c3f4d28c0e`.
 - The installer uses user-owned XDG paths, generates a 64-hex pairing token, creates a hardened user systemd unit and never requests root access.
 - Ukrainian `tetiana-high` and Russian `irina-medium` Piper models are downloaded from `rhasspy/piper-voices` and accepted only after their pinned SHA-256 values match.
 - The public HTTPS bootstrap downloaded every companion file, verified `MANIFEST.sha256`, installed into isolated XDG paths, exposed 14 authenticated voices and preserved an installed uninstaller.

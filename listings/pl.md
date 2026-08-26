@@ -44,9 +44,9 @@ Rozszerzenie wysyła wybrany tekst i ustawienia syntezy do lokalnej usługi pod 
 
 Bieżąca wersja obsługuje mowę ukraińską, rosyjską, angielską, hiszpańską, niemiecką, francuską i polską.
 
-**Które czaty AI działają?**
+**Gdzie działa rozszerzenie?**
 
-Specjalne wykrywanie obejmuje ChatGPT, Gemini, Claude, DeepSeek, Grok, Groq, Qwen, Perplexity, Poe i Mistral.
+Działa na obsługiwanych stronach czatów AI, na których pojawiają się elementy sterowania odtwarzaniem. Na innych stronach zaznacz tekst i użyj menu kontekstowego przeglądarki, aby go odsłuchać.
 
 **Jak działa Premium?**
 

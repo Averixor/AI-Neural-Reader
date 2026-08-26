@@ -44,9 +44,9 @@ L’extension envoie le texte choisi et les paramètres de synthèse au service 
 
 La version actuelle prend en charge l’ukrainien, le russe, l’anglais, l’espagnol, l’allemand, le français et le polonais.
 
-**Quels chats IA fonctionnent ?**
+**Où fonctionne l’extension ?**
 
-Une détection dédiée est incluse pour ChatGPT, Gemini, Claude, DeepSeek, Grok, Groq, Qwen, Perplexity, Poe et Mistral.
+Elle fonctionne sur les pages de chat IA compatibles où les commandes de lecture apparaissent. Sur les autres pages, sélectionnez du texte et utilisez le menu contextuel du navigateur pour le lire à voix haute.
 
 **Comment fonctionne Premium ?**
 
