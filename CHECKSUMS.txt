@@ -1,5 +1,5 @@
-32594a033784b13b1330f41f5627b2cc3b6977a7957501befec654d8b7322314  AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip
-35b6ec8a8b037caf65deb7f4c4e46fddec1abfb6bb1ee7ad319e0636dbedd315  AI-Neural-Reader-Helper-1.1.0.tar.gz
+0ec2ce165c1ac85b4fd0704d1400730529d82b3f82745223db95917c3965db06  AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip
+e4f41b8535e2c4a38ad2183ef249bc69103fbcff8241ed0750dd19aadd3f3327  AI-Neural-Reader-Helper-1.1.0.tar.gz
 8b21eb2a1bed55596df05a761404c723bfc736ccbe506beb09c1a35727bfdd88  video/ai-neural-reader-promo-storyboard-ru-60s-1920x1080.mp4
 8e48426568160f9178d64abe2482f0d896cc79b84752cfb1b95b86990867f026  video/ai-neural-reader-promo-storyboard-ru-60s.vtt
 6ab265bab2908f8d8b14e9cfa8ad05b468acc11925b0bf0be012fc7c74a956dd  video/narration-en.vtt
@@ -7,8 +7,8 @@
 27f532abe1cfe6677aab045cf418a586fd8e8562812c2a311423e7f7ba7350c8  helper-service-1.1.0/server.py
 1202091f8a8e4e0a336099fb60eac2233f94329dd5bf71bf1b88014a900fa523  helper-service-1.1.0/config.example.json
 57be567c0ffc8e7f69f682d24dba93f86de83fa49adb72f392cbb0d1c4a8f446  helper-service-1.1.0/install-helper.sh
-acfafd8d8262cb50834f764d70a520e6a788fac10656dfae5bd774894bbdf918  helper-service-1.1.0/install.sh
+ec392874c052da3ac424cc55ecd1132cf58b56712726756e17ca81b1859186f5  helper-service-1.1.0/install.sh
 939475368a10242d5146d4bd70390c3bcaf96e6111e93b12f1dd97d8286083a8  helper-service-1.1.0/uninstall.sh
-0ad4173099a1923784f17c89622bb10e836a320ca7756fcaa572bdbbecdea983  helper-service-1.1.0/MANIFEST.sha256
+7800d1a9d0da3d7f91c55ec9d1f16056f308591fe339f627756f2e975f1c1fdd  helper-service-1.1.0/MANIFEST.sha256
 dec28e4d37e50afdee4b18ab66020991f5ccf1d2c80b6b10abed73607d87f35d  helper-service-1.1.0/requirements-edge.txt
 9b4e4b0f6340500e88f6bed2991bcc708f440775a88939059944ddd8258ac5cc  helper-service-1.1.0/requirements-piper.txt

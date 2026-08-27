@@ -16,13 +16,15 @@ curl -fL -o /tmp/ai-neural-reader-install-helper.sh \
 
 - ставить user systemd unit `ai-tts-helper.service` без root;
 - генерує або **зберігає** існуючий pairing token (повторний запуск безпечний);
+- при повторному запуску робить `systemctl --user restart`, щоб підняти оновлений код;
 - за замовчуванням додає українську та російську Piper-моделі з перевіркою SHA-256;
 - друкує токен і шлях `~/.config/ai-tts-helper/token`.
 
 Вставте токен у Settings і натисніть «Під’єднати». Якщо служба вже встановлена, але не відповідає:
 
 ```bash
-systemctl --user enable --now ai-tts-helper.service
+systemctl --user enable ai-tts-helper.service
+systemctl --user restart ai-tts-helper.service
 ```
 
 Видалення: `~/.local/share/ai-neural-reader/uninstall.sh` (`--purge` також прибирає token і конфіг).

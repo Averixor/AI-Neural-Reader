@@ -250,32 +250,6 @@ async function health() {
   }
 }
 
-async function validateToken(candidate) {
-  const token = String(candidate || "").trim();
-  if (token.length < 32) {
-    return { ok: false, state: "unpaired", errorCode: "token_too_short", error: "token is too short" };
-  }
-  try {
-    const response = await fetch(`${AI_NTTS_CONFIG.serviceBaseUrl}/voices`, {
-      headers: { "X-AI-TTS-Token": token },
-      cache: "no-store"
-    });
-    if (response.status === 401) {
-      return { ok: false, state: "unauthorized", errorCode: "unauthorized", error: "unauthorized" };
-    }
-    if (!response.ok) {
-      return { ok: false, state: "unreachable", errorCode: "http_error", error: `HTTP ${response.status}` };
-    }
-    const body = await response.json();
-    if (!body?.ok) {
-      return { ok: false, state: "unauthorized", errorCode: "unauthorized", error: "unauthorized" };
-    }
-    return { ok: true, state: "connected", premium: Boolean(body?.premium) };
-  } catch (_error) {
-    return { ok: false, state: "unreachable", errorCode: "unreachable", error: "unreachable" };
-  }
-}
-
 async function pairingStatus() {
   const status = await connectionStatus();
   if (status.state === "connected") {
@@ -516,10 +490,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   if (message.type === "AI_NTTS_CONNECTION_STATUS") {
     connectionStatus().then(sendResponse);
-    return true;
-  }
-  if (message.type === "AI_NTTS_VALIDATE_TOKEN") {
-    validateToken(message.token).then(sendResponse);
     return true;
   }
   if (message.type === "AI_NTTS_PAIR_STATUS") {

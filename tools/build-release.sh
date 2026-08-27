@@ -39,7 +39,7 @@ find "$store_stage" "$helper_stage" -exec touch -h -d '1980-01-01 00:00:00 UTC' 
 store_zip_tmp="$build_root/store.zip"
 (
   cd "$store_stage"
-  LC_ALL=C find . -type f -printf '%P\n' | LC_ALL=C sort | zip -X -q "$store_zip_tmp" -@
+  TZ=UTC LC_ALL=C find . -type f -printf '%P\n' | LC_ALL=C sort | TZ=UTC zip -X -q "$store_zip_tmp" -@
 )
 mv -f -- "$store_zip_tmp" "$store_zip"
 

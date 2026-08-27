@@ -147,6 +147,19 @@ for (const script of [
 ]) checkCommand("sh", ["-n", script]);
 checkCommand("python3", ["-c", `import ast, pathlib; ast.parse(pathlib.Path(${JSON.stringify(join(root, "helper-service-1.1.0", "server.py"))}).read_text(encoding="utf-8"))`]);
 
+const installScript = readFileSync(join(root, "helper-service-1.1.0", "install.sh"), "utf8");
+assert(/systemctl --user enable ai-tts-helper\.service/.test(installScript), "install.sh must enable the user service");
+assert(/systemctl --user restart ai-tts-helper\.service/.test(installScript), "install.sh must restart the user service on re-run");
+assert(!/enable --now ai-tts-helper\.service/.test(installScript), "install.sh must not rely on enable --now alone");
+
+const backgroundSource = readFileSync(join(extensionDir, "background.js"), "utf8");
+const optionsSource = readFileSync(join(extensionDir, "options.js"), "utf8");
+assert(!backgroundSource.includes("AI_NTTS_VALIDATE_TOKEN"), "background must not accept raw-token VALIDATE_TOKEN messages");
+assert(!optionsSource.includes("AI_NTTS_VALIDATE_TOKEN"), "options must not send raw token through VALIDATE_TOKEN messages");
+
+const zipInfo = execFileSync("zipinfo", ["-v", storeZip], { encoding: "utf8" });
+assert(/file last modified on \(DOS date\/time\):\s+1980 Jan\s+1 00:00:00/.test(zipInfo), "Store ZIP DOS timestamps must be UTC 1980-01-01 00:00:00");
+
 const zipFiles = execFileSync("unzip", ["-Z1", storeZip], { encoding: "utf8" })
   .split(/\r?\n/).filter((file) => file && !file.endsWith("/")).sort();
 const sourceFiles = recursiveFiles(extensionDir).sort();

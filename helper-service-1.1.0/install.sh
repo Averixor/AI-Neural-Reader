@@ -222,7 +222,8 @@ if [ "$start_service" -eq 1 ]; then
     exit 1
   fi
   systemctl --user daemon-reload
-  systemctl --user enable --now ai-tts-helper.service
+  systemctl --user enable ai-tts-helper.service
+  systemctl --user restart ai-tts-helper.service
   ready=0
   attempt=0
   while [ "$attempt" -lt 20 ]; do

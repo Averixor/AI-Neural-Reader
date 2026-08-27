@@ -62,7 +62,7 @@
     }
     dot.className = "dot error";
     title.textContent = "Службу не знайдено";
-    detail.textContent = "Немає відповіді на 127.0.0.1:8765. Якщо helper ще не ставили — виконайте три кроки вище. Якщо вже ставили: systemctl --user enable --now ai-tts-helper.service";
+    detail.textContent = "Немає відповіді на 127.0.0.1:8765. Якщо helper ще не ставили — виконайте три кроки вище. Якщо вже ставили: systemctl --user restart ai-tts-helper.service";
   }
 
   async function checkService(options = {}) {
@@ -179,21 +179,26 @@
       result.textContent = "Токен має містити щонайменше 32 символи.";
       return;
     }
-    const validation = await chrome.runtime.sendMessage({ type: "AI_NTTS_VALIDATE_TOKEN", token });
-    if (!validation?.ok) {
+    const previous = await chrome.storage.local.get([tokenStorageKey]);
+    const previousToken = previous[tokenStorageKey];
+    await chrome.storage.local.set({ [tokenStorageKey]: token, helperDisabled: false });
+    const status = await chrome.runtime.sendMessage({ type: "AI_NTTS_CONNECTION_STATUS" });
+    if (status?.state !== "connected") {
+      if (typeof previousToken === "string" && previousToken.length >= 32) {
+        await chrome.storage.local.set({ [tokenStorageKey]: previousToken });
+      } else {
+        await chrome.storage.local.remove(tokenStorageKey);
+      }
       result.className = "hint error";
-      if (validation?.errorCode === "unauthorized" || validation?.state === "unauthorized") {
+      if (status?.errorCode === "unauthorized" || status?.state === "unauthorized") {
         result.textContent = "Токен не підходить. Скопіюйте актуальний рядок з ~/.config/ai-tts-helper/token або з виводу інсталятора і спробуйте знову.";
-      } else if (validation?.errorCode === "unreachable" || validation?.state === "unreachable") {
+      } else if (status?.errorCode === "unreachable" || status?.state === "unreachable") {
         result.textContent = "Службу не знайдено на 127.0.0.1:8765. Спочатку встановіть або запустіть helper (кроки вище).";
-      } else if (validation?.errorCode === "token_too_short") {
-        result.textContent = "Токен має містити щонайменше 32 символи.";
       } else {
         result.textContent = "Не вдалося підтвердити токен. Перевірте, що служба запущена, і вставте правильний pairing token.";
       }
       return;
     }
-    await chrome.storage.local.set({ [tokenStorageKey]: token, helperDisabled: false });
     result.className = "hint ok";
     result.textContent = "Локальну службу під’єднано. Токен зберігається лише у цьому профілі Chrome.";
     await checkService();
