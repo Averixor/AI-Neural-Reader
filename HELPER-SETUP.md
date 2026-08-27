@@ -2,25 +2,55 @@
 
 AI Neural Reader 1.1.1 очікує локальну службу 1.1.0 на `http://127.0.0.1:8765`.
 
-Публічний helper-пакет встановлюється без root-доступу командою `./install.sh`, створює user systemd unit, генерує приватний pairing token і за замовчуванням додає українську та російську Piper-моделі з перевіркою SHA-256. Видалення виконується `./uninstall.sh`; ключ `--purge` також видаляє конфігурацію й token.
+## Швидкий старт (Linux)
 
-Публічна installer/support сторінка: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`.
+У Settings розширення є кнопка «Копіювати команду». Еквівалент:
 
-На поточному ноутбуці служба вже встановлена як user systemd unit `ai-tts-helper.service`, запускається автоматично та надає:
+```bash
+curl -fL -o /tmp/ai-neural-reader-install-helper.sh \
+  https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper.sh \
+  && sh /tmp/ai-neural-reader-install-helper.sh
+```
 
-- Microsoft Neural Voices для 7 мов: української, російської, англійської, іспанської, німецької, французької та польської (по два голоси на мову);
-- автоматичне визначення цих 7 мов;
-- локальний Piper fallback для мов зі встановленими моделями (у комплектній конфігурації — українська та російська);
-- pairing token для захисту loopback API.
-- необов'язковий token-protected `/stats` лише з чотирма агрегатами надійності в оперативній пам'яті;
-- обмежений 22 секундами час обробки одного запиту, щоб відповідь завершувалася до 30-секундної межі fetch у Manifest V3 service worker.
+Інсталятор:
 
-Поточна локальна служба оновлена до `1.1.0`; `enable_stats_endpoint` увімкнено. Без pairing token `/stats` повертає HTTP 401, а після перезапуску всі helper-агрегати обнуляються. Стан «Сервіс готовий» у налаштуваннях тепер вимагає не лише `/health`, а й успішну автентифіковану перевірку `/voices`. Premium-мови (en, es, de, fr, pl) вимагають ліцензії: SHA-256 ключа в `premium-allowlist.txt` або збіг із `premium-token`. Ключ видають командою `python3 tools/issue-premium-key.py`.
+- ставить user systemd unit `ai-tts-helper.service` без root;
+- генерує або **зберігає** існуючий pairing token (повторний запуск безпечний);
+- за замовчуванням додає українську та російську Piper-моделі з перевіркою SHA-256;
+- друкує токен і шлях `~/.config/ai-tts-helper/token`.
+
+Вставте токен у Settings і натисніть «Під’єднати». Якщо служба вже встановлена, але не відповідає:
+
+```bash
+systemctl --user enable --now ai-tts-helper.service
+```
+
+Видалення: `~/.local/share/ai-neural-reader/uninstall.sh` (`--purge` також прибирає token і конфіг).
+
+Публічна сторінка: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`.
+
+## Стани в Settings
+
+Розширення само опитує `127.0.0.1:8765` і показує один із станів:
+
+1. **Службу не знайдено** — helper не встановлений або зупинений.
+2. **Служба працює · потрібен токен** — `/health` ok, токена ще немає.
+3. **Токен не підходить** — токен є, але helper відхилив його (401).
+4. **Підключено** — pairing підтверджено.
+
+## Можливості служби
+
+- Microsoft Neural Voices для 7 мов (по два голоси);
+- автовизначення мови;
+- локальний Piper для мов зі встановленими моделями (у комплекті — UK/RU);
+- token-protected `/stats` (чотири агрегати в RAM);
+- ліміт запиту ~22 с;
+- Premium (EN/ES/DE/FR/PL): SHA-256 у `premium-allowlist.txt` або `premium-token`; ключ — `python3 tools/issue-premium-key.py`.
 
 ## Стан дистрибуції
 
-1. Linux helper installer опубліковано на HTTPS-сторінці `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`.
-2. Сторінка містить SHA-256 manifest, pinned requirements та інструкції встановлення/видалення; публічний bootstrap перевірено в ізольованих XDG-каталогах.
-3. Стабільне посилання додано до семи локалізованих описів і поля support URL у чернетці Chrome Web Store.
-4. Helper, Python-файли, systemd unit і приватний token не входять до Store ZIP: там є лише файли розширення з `manifest.json` у корені.
-5. Описи й privacy disclosure пояснюють, що Microsoft Neural Voices потребують інтернету та явної згоди, а Piper працює локально.
+1. Публічний installer на Gist синхронізовано з `helper-service-1.1.0/` і `MANIFEST.sha256`.
+2. Bootstrap перевіряє файли за SHA-256 перед запуском `install.sh`.
+3. Support URL указано в семи локалізованих описах і в чернетці Chrome Web Store.
+4. Helper не входить у Store ZIP — лише файли розширення з `manifest.json` у корені.
+5. Online Neural Voices потребують явної згоди; Piper лишається локальним.

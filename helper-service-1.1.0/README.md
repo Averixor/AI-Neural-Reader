@@ -9,8 +9,9 @@ Helper надає Microsoft Neural TTS для 7 мов: української, 
 Завантаження з публічної HTTPS-сторінки релізу:
 
 ```bash
-curl -fL -o install-helper.sh https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper.sh
-sh install-helper.sh
+curl -fL -o /tmp/ai-neural-reader-install-helper.sh \
+  https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper.sh \
+  && sh /tmp/ai-neural-reader-install-helper.sh
 ```
 
 Скрипт bootstrap завантажує всі файли в тимчасовий каталог, перевіряє їх за `MANIFEST.sha256` і лише потім запускає основний installer.

@@ -103,8 +103,10 @@ if [ "$with_piper" -eq 1 ]; then
     "c2ec28bb38e2b59e93b959b3e40348c1afebbd272f30fed5d41205d08e98a9d7"
 fi
 
+token_created=0
 if [ ! -s "$token_file" ]; then
   python3 -c 'import secrets; print(secrets.token_hex(32))' >"$token_file"
+  token_created=1
 fi
 chmod 600 "$token_file"
 allowlist_file="$config_dir/premium-allowlist.txt"
@@ -237,8 +239,14 @@ if [ "$start_service" -eq 1 ]; then
   fi
 fi
 
+if [ "$token_created" -eq 1 ]; then
+  printf '%s\n' "Created a new pairing token."
+else
+  printf '%s\n' "Existing pairing token preserved (re-run safe)."
+fi
 printf '%s\n' \
   "AI Neural Reader helper 1.1.0 is installed." \
+  "Token file: $token_file" \
   "Uninstall command: $app_dir/uninstall.sh" \
   "Pairing token (keep it private and paste it into extension Settings):"
 tr -d '\n' <"$token_file"

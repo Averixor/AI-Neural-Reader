@@ -2,8 +2,8 @@
 set -eu
 
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-store_source="$repo_root/extension-1.0.9"
-helper_source="$repo_root/helper-service-1.0.9"
+store_source="$repo_root/extension-1.1.1"
+helper_source="$repo_root/helper-service-1.1.0"
 store_zip="$repo_root/AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip"
 helper_archive="$repo_root/AI-Neural-Reader-Helper-1.1.0.tar.gz"
 build_root=$(mktemp -d /tmp/ai-neural-reader-build-XXXXXX)
@@ -61,14 +61,14 @@ checksums_tmp="$build_root/CHECKSUMS.txt"
     video/ai-neural-reader-promo-storyboard-ru-60s.vtt \
     video/narration-en.vtt \
     video/narration-uk.vtt \
-    helper-service-1.0.9/server.py \
-    helper-service-1.0.9/config.example.json \
-    helper-service-1.0.9/install-helper.sh \
-    helper-service-1.0.9/install.sh \
-    helper-service-1.0.9/uninstall.sh \
-    helper-service-1.0.9/MANIFEST.sha256 \
-    helper-service-1.0.9/requirements-edge.txt \
-    helper-service-1.0.9/requirements-piper.txt
+    helper-service-1.1.0/server.py \
+    helper-service-1.1.0/config.example.json \
+    helper-service-1.1.0/install-helper.sh \
+    helper-service-1.1.0/install.sh \
+    helper-service-1.1.0/uninstall.sh \
+    helper-service-1.1.0/MANIFEST.sha256 \
+    helper-service-1.1.0/requirements-edge.txt \
+    helper-service-1.1.0/requirements-piper.txt
 ) >"$checksums_tmp"
 mv -f -- "$checksums_tmp" "$repo_root/CHECKSUMS.txt"
 

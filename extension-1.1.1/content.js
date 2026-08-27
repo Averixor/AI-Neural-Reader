@@ -99,7 +99,7 @@
   function friendlyPlaybackError(error) {
     const message = String(error?.message || error);
     if (/Failed to fetch|NetworkError|ERR_CONNECTION_REFUSED|helper is not paired|pair the local helper/i.test(message)) {
-      return "Локальна служба озвучування недоступна. Відкрийте налаштування AI Neural Reader і перевірте підключення helper.";
+      return "Локальна служба ще не підключена. Відкрийте налаштування AI Neural Reader — там три кроки: команда встановлення, токен і кнопка «Під’єднати».";
     }
     if (/premium required/i.test(message)) {
       return "Ця мова входить у Premium. Відкрийте Settings і активуйте ліцензію.";

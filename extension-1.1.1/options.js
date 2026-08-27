@@ -11,16 +11,76 @@
   const tokenStorageKey = AI_NTTS_CONFIG.tokenStorageKey || "helperToken";
   const premiumStorageKey = AI_NTTS_CONFIG.premiumStorageKey || "premiumLicense";
   let saveTimer = null;
+  let servicePollTimer = null;
 
-  function friendlyServiceError(error) {
-    const message = String(error?.message || error);
-    if (/Failed to fetch|NetworkError|ERR_CONNECTION_REFUSED/i.test(message)) {
-      return "Локальна служба недоступна. Запустіть ai-tts-helper.service і повторіть перевірку.";
+  function helperInstallCommand() {
+    return AI_NTTS_CONFIG.helperInstallCommand
+      || "curl -fL -o /tmp/ai-neural-reader-install-helper.sh https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper.sh && sh /tmp/ai-neural-reader-install-helper.sh";
+  }
+
+  function setServicePolling(enabled) {
+    if (enabled) {
+      if (servicePollTimer) return;
+      servicePollTimer = setInterval(() => {
+        checkService({ quiet: true });
+      }, 4000);
+      return;
     }
-    if (/premium required/i.test(message)) {
-      return "Ця мова входить у Premium. Вставте ліцензійний ключ нижче.";
+    clearInterval(servicePollTimer);
+    servicePollTimer = null;
+  }
+
+  function applyConnectionStatus(status) {
+    const dot = document.getElementById("status-dot");
+    const title = document.getElementById("status-title");
+    const detail = document.getElementById("status-detail");
+    const version = status?.version || "1.1";
+    const state = status?.state || "unreachable";
+
+    if (state === "connected") {
+      setServicePolling(false);
+      dot.className = "dot ok";
+      title.textContent = "Підключено";
+      detail.textContent = status.premium
+        ? `Premium активний · 7 мов · версія ${version}`
+        : `Безкоштовно UK/RU · Premium для EN/ES/DE/FR/PL · версія ${version}`;
+      return;
     }
-    return message;
+
+    setServicePolling(true);
+    if (state === "unpaired") {
+      dot.className = "dot warning";
+      title.textContent = "Служба працює · потрібен токен";
+      detail.textContent = `Служба ${version} запущена. Вставте pairing token з виводу інсталятора або з ~/.config/ai-tts-helper/token і натисніть «Під’єднати».`;
+      return;
+    }
+    if (state === "unauthorized") {
+      dot.className = "dot warning";
+      title.textContent = "Токен не підходить";
+      detail.textContent = `Служба ${version} відповідає, але збережений токен відхилено. Перевставте актуальний token з ~/.config/ai-tts-helper/token або з повторного запуску інсталятора.`;
+      return;
+    }
+    dot.className = "dot error";
+    title.textContent = "Службу не знайдено";
+    detail.textContent = "Немає відповіді на 127.0.0.1:8765. Якщо helper ще не ставили — виконайте три кроки вище. Якщо вже ставили: systemctl --user enable --now ai-tts-helper.service";
+  }
+
+  async function checkService(options = {}) {
+    const quiet = Boolean(options.quiet);
+    const button = document.getElementById("check-service");
+    if (!quiet) {
+      button.disabled = true;
+      document.getElementById("status-dot").className = "dot checking";
+      document.getElementById("status-title").textContent = "Перевіряю локальний сервіс…";
+    }
+    try {
+      const status = await chrome.runtime.sendMessage({ type: "AI_NTTS_CONNECTION_STATUS" });
+      applyConnectionStatus(status || { state: "unreachable" });
+    } catch (_error) {
+      applyConnectionStatus({ state: "unreachable" });
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function populateVoices() {
@@ -78,36 +138,36 @@
     }, 180);
   }
 
-  async function checkService() {
-    const button = document.getElementById("check-service");
-    const dot = document.getElementById("status-dot");
-    const title = document.getElementById("status-title");
-    const detail = document.getElementById("status-detail");
-    button.disabled = true;
-    dot.className = "dot checking";
-    title.textContent = "Перевіряю локальний сервіс…";
-    try {
-      const response = await chrome.runtime.sendMessage({ type: "AI_NTTS_HEALTH" });
-      if (!response?.ok) throw new Error(response?.error || "сервіс не відповідає");
-      const pairing = await chrome.runtime.sendMessage({ type: "AI_NTTS_PAIR_STATUS" });
-      if (!pairing?.ok) {
-        dot.className = "dot warning";
-        title.textContent = "Сервіс знайдено · потрібне підключення";
-        detail.textContent = `Helper ${response.version || "1.0"} працює, але pairing token не підтверджено. Вставте актуальний токен і натисніть «Під’єднати».`;
-        return;
-      }
-      dot.className = "dot ok";
-      title.textContent = "Сервіс готовий · pairing підтверджено";
-        detail.textContent = pairing.premium
-          ? `Premium активний · 7 мов · версія ${response.version || "1.1"}`
-          : `Безкоштовно UK/RU · Premium для EN/ES/DE/FR/PL · версія ${response.version || "1.1"}`;
-    } catch (error) {
-      dot.className = "dot error";
-      title.textContent = "Сервіс недоступний";
-      detail.textContent = friendlyServiceError(error);
-    } finally {
-      button.disabled = false;
+  function friendlyServiceError(error) {
+    const message = String(error?.message || error);
+    if (/Failed to fetch|NetworkError|ERR_CONNECTION_REFUSED|unreachable/i.test(message)) {
+      return "Локальна служба ще не підключена. Відкрийте налаштування AI Neural Reader — там три кроки: команда встановлення, токен і кнопка «Під’єднати».";
     }
+    if (/premium required/i.test(message)) {
+      return "Ця мова входить у Premium. Вставте ліцензійний ключ нижче.";
+    }
+    if (/unauthorized/i.test(message)) {
+      return "Pairing token не підходить. Перевставте токен у Settings.";
+    }
+    return message;
+  }
+
+  async function copyInstallCommand() {
+    const command = helperInstallCommand();
+    const button = document.getElementById("copy-install");
+    try {
+      await navigator.clipboard.writeText(command);
+      button.textContent = "Скопійовано";
+    } catch (_error) {
+      const field = document.getElementById("install-command");
+      const range = document.createRange();
+      range.selectNodeContents(field);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      button.textContent = "Виділено — Ctrl+C";
+    }
+    setTimeout(() => { button.textContent = "Копіювати команду"; }, 1800);
   }
 
   async function saveToken() {
@@ -122,7 +182,15 @@
     const validation = await chrome.runtime.sendMessage({ type: "AI_NTTS_VALIDATE_TOKEN", token });
     if (!validation?.ok) {
       result.className = "hint error";
-      result.textContent = `Не вдалося підтвердити токен: ${validation?.error || "локальна служба відхилила запит"}`;
+      if (validation?.errorCode === "unauthorized" || validation?.state === "unauthorized") {
+        result.textContent = "Токен не підходить. Скопіюйте актуальний рядок з ~/.config/ai-tts-helper/token або з виводу інсталятора і спробуйте знову.";
+      } else if (validation?.errorCode === "unreachable" || validation?.state === "unreachable") {
+        result.textContent = "Службу не знайдено на 127.0.0.1:8765. Спочатку встановіть або запустіть helper (кроки вище).";
+      } else if (validation?.errorCode === "token_too_short") {
+        result.textContent = "Токен має містити щонайменше 32 символи.";
+      } else {
+        result.textContent = "Не вдалося підтвердити токен. Перевірте, що служба запущена, і вставте правильний pairing token.";
+      }
       return;
     }
     await chrome.storage.local.set({ [tokenStorageKey]: token, helperDisabled: false });
@@ -141,13 +209,15 @@
       return;
     }
     await chrome.storage.local.set({ [premiumStorageKey]: license });
-    const pairing = await chrome.runtime.sendMessage({ type: "AI_NTTS_PAIR_STATUS" });
-    if (!pairing?.ok) {
+    const status = await chrome.runtime.sendMessage({ type: "AI_NTTS_CONNECTION_STATUS" });
+    if (status?.state !== "connected") {
       result.className = "hint error";
-      result.textContent = "Спочатку під’єднайте локальну службу.";
+      result.textContent = status?.state === "unauthorized"
+        ? "Спочатку виправте pairing token."
+        : "Спочатку під’єднайте локальну службу.";
       return;
     }
-    if (!pairing.premium) {
+    if (!status.premium) {
       result.className = "hint error";
       result.textContent = "Ключ не в allowlist helper. Додайте SHA-256 ключа в premium-allowlist.txt або premium-token.";
       return;
@@ -269,6 +339,11 @@
     document.getElementById("premiumLicense").value = String(privateSettings[premiumStorageKey] || "");
     const premiumLink = document.getElementById("premium-contact");
     if (premiumLink && AI_NTTS_CONFIG.premiumContactUrl) premiumLink.href = AI_NTTS_CONFIG.premiumContactUrl;
+    const setupLink = document.getElementById("helper-setup-link");
+    if (setupLink && AI_NTTS_CONFIG.helperSetupUrl) setupLink.href = AI_NTTS_CONFIG.helperSetupUrl;
+    const installCommand = document.getElementById("install-command");
+    if (installCommand) installCommand.textContent = helperInstallCommand();
+    document.getElementById("copy-install").addEventListener("click", copyInstallCommand);
     for (const input of Object.values(elements)) input.addEventListener("input", scheduleSave);
     document.getElementById("save-token").addEventListener("click", saveToken);
     document.getElementById("clear-token").addEventListener("click", clearToken);

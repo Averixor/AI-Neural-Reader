@@ -48,12 +48,21 @@ function scheduleInitialize() {
   return initializePromise;
 }
 
+function logError(label, error) {
+  const detail = error && typeof error === "object" && "message" in error
+    ? String(error.message || "")
+    : String(error || "");
+  console.error(label, detail || "unknown error");
+}
+
 chrome.runtime.onInstalled.addListener(() => {
-  scheduleInitialize().catch(console.error);
+  scheduleInitialize().catch((error) => logError("Initialize after install failed", error));
   rebuildContextMenu();
 });
-chrome.runtime.onStartup.addListener(() => scheduleInitialize().catch(console.error));
-scheduleInitialize().catch(console.error);
+chrome.runtime.onStartup.addListener(() => {
+  scheduleInitialize().catch((error) => logError("Initialize on startup failed", error));
+});
+scheduleInitialize().catch((error) => logError("Initialize failed", error));
 
 function setActionErrorBadge(enabled) {
   chrome.action.setBadgeText({ text: enabled ? "!" : "" });
@@ -69,7 +78,7 @@ chrome.contextMenus.onClicked.addListener((info) => {
   if (info.menuItemId !== MENU_ID || !info.selectionText) return;
   playSelection(info.selectionText).catch((error) => {
     setActionErrorBadge(true);
-    console.error("Selection playback failed", error);
+    logError("Selection playback failed", error);
   });
 });
 
@@ -243,35 +252,72 @@ async function health() {
 
 async function validateToken(candidate) {
   const token = String(candidate || "").trim();
-  if (token.length < 32) return { ok: false, error: "token is too short" };
+  if (token.length < 32) {
+    return { ok: false, state: "unpaired", errorCode: "token_too_short", error: "token is too short" };
+  }
   try {
     const response = await fetch(`${AI_NTTS_CONFIG.serviceBaseUrl}/voices`, {
       headers: { "X-AI-TTS-Token": token },
       cache: "no-store"
     });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (response.status === 401) {
+      return { ok: false, state: "unauthorized", errorCode: "unauthorized", error: "unauthorized" };
+    }
+    if (!response.ok) {
+      return { ok: false, state: "unreachable", errorCode: "http_error", error: `HTTP ${response.status}` };
+    }
     const body = await response.json();
-    return { ok: Boolean(body?.ok) };
-  } catch (error) {
-    return { ok: false, error: String(error?.message || error) };
+    if (!body?.ok) {
+      return { ok: false, state: "unauthorized", errorCode: "unauthorized", error: "unauthorized" };
+    }
+    return { ok: true, state: "connected", premium: Boolean(body?.premium) };
+  } catch (_error) {
+    return { ok: false, state: "unreachable", errorCode: "unreachable", error: "unreachable" };
   }
 }
 
 async function pairingStatus() {
+  const status = await connectionStatus();
+  if (status.state === "connected") {
+    return { ok: true, premium: Boolean(status.premium), version: status.version };
+  }
+  return {
+    ok: false,
+    state: status.state,
+    errorCode: status.errorCode || status.state,
+    error: status.errorCode || status.state,
+    version: status.version
+  };
+}
+
+async function connectionStatus() {
+  const healthResult = await health();
+  if (!healthResult?.ok) {
+    return { state: "unreachable", errorCode: "unreachable", error: "unreachable" };
+  }
+  const version = healthResult.version || "1.1";
   const privateSettings = await readPrivateSettings();
   if (privateSettings.token.length < 32) {
-    return { ok: false, error: "helper is not paired" };
+    return { state: "unpaired", version, errorCode: "unpaired" };
   }
   try {
     const response = await fetch(`${AI_NTTS_CONFIG.serviceBaseUrl}/voices`, {
       headers: helperHeaders(privateSettings),
       cache: "no-store"
     });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (response.status === 401) {
+      return { state: "unauthorized", version, errorCode: "unauthorized" };
+    }
+    if (!response.ok) {
+      return { state: "unreachable", version, errorCode: "http_error", error: `HTTP ${response.status}` };
+    }
     const body = await response.json();
-    return { ok: Boolean(body?.ok), premium: Boolean(body?.premium) };
-  } catch (error) {
-    return { ok: false, error: String(error?.message || error) };
+    if (!body?.ok) {
+      return { state: "unauthorized", version, errorCode: "unauthorized" };
+    }
+    return { state: "connected", version, premium: Boolean(body?.premium) };
+  } catch (_error) {
+    return { state: "unreachable", version, errorCode: "unreachable", error: "unreachable" };
   }
 }
 
@@ -466,6 +512,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   if (message.type === "AI_NTTS_HEALTH") {
     health().then(sendResponse);
+    return true;
+  }
+  if (message.type === "AI_NTTS_CONNECTION_STATUS") {
+    connectionStatus().then(sendResponse);
     return true;
   }
   if (message.type === "AI_NTTS_VALIDATE_TOKEN") {

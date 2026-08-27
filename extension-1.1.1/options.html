@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="uk">
   <head>
     <meta charset="utf-8">
@@ -18,18 +18,35 @@
 
       <section class="pairing-card">
         <h2>Підключення локальної служби</h2>
-        <p class="disclosure"><strong>Важливо:</strong> для Microsoft Neural Voices текст, який ви запускаєте для читання, і потрібні параметри синтезу — голос, швидкість, гучність та висота — передаються через локальну службу до Microsoft для створення аудіо. Без згоди розширення використовує локальний Piper лише для мов зі встановленою моделлю.</p>
+        <p class="disclosure">Chrome не дозволяє розширенню самому ставити програми на комп’ютер. Службу встановлюєте <strong>один раз на Linux</strong>; після цього розширення само знаходить її на <code>127.0.0.1:8765</code> і чекає токен.</p>
+        <ol class="setup-steps">
+          <li>
+            <strong>Встановіть службу в терміналі Linux.</strong>
+            Потрібні <code>python3</code>, <code>curl</code> і <code>systemctl --user</code>. Скопіюйте команду, вставте в термінал і дочекайтесь рядка з токеном.
+            <div class="setup-command-row">
+              <code id="install-command"></code>
+              <button id="copy-install" type="button" class="secondary">Копіювати команду</button>
+            </div>
+            <p class="hint setup-links"><a id="helper-setup-link" href="https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d" target="_blank" rel="noopener">Повна інструкція та перевірка файлів</a> · Windows і macOS поки не підтримуються</p>
+          </li>
+          <li>
+            <strong>Скопіюйте pairing token</strong>, який інсталятор надрукує в кінці (довгий рядок з літер і цифр). Токен лишається на вашому ПК і в цьому профілі Chrome.
+          </li>
+          <li>
+            <strong>Вставте токен нижче</strong> і натисніть «Під’єднати». Якщо служба вже встановлена, але не запущена: <code>systemctl --user enable --now ai-tts-helper.service</code>
+          </li>
+        </ol>
         <div class="token-row">
           <label>
             Helper token
-            <input id="helperToken" type="password" autocomplete="off" spellcheck="false" placeholder="Вставте токен із локального інсталятора">
+            <input id="helperToken" type="password" autocomplete="new-password" spellcheck="false" placeholder="Вставте токен із локального інсталятора">
           </label>
           <button id="save-token" type="button">Під’єднати</button>
           <button id="clear-token" type="button" class="secondary">Від’єднати</button>
         </div>
         <label class="consent-row">
           <input id="onlineConsent" type="checkbox">
-          <span><strong>Використовувати онлайн Neural Voices</strong><small>Я розумію, що озвучуваний текст і потрібні параметри синтезу буде передано Microsoft. Налаштування можна вимкнути будь-коли.</small></span>
+          <span><strong>Використовувати онлайн Neural Voices</strong><small>Я розумію, що озвучуваний текст і потрібні параметри синтезу буде передано Microsoft. Без цієї згоди працює лише локальний Piper для встановлених моделей (у комплекті — українська та російська). Налаштування можна вимкнути будь-коли.</small></span>
         </label>
         <p id="pairing-result" class="hint" aria-live="polite"></p>
       </section>
@@ -41,7 +58,7 @@
         <div class="token-row">
           <label>
             Premium license
-            <input id="premiumLicense" type="password" autocomplete="off" spellcheck="false" placeholder="Вставте Premium-ключ">
+            <input id="premiumLicense" type="password" autocomplete="new-password" spellcheck="false" placeholder="Вставте Premium-ключ">
           </label>
           <button id="save-premium" type="button">Активувати</button>
           <button id="clear-premium" type="button" class="secondary">Вимкнути</button>
@@ -53,7 +70,7 @@
         <span id="status-dot" class="dot checking"></span>
         <div>
           <strong id="status-title">Перевіряю локальний сервіс…</strong>
-          <small id="status-detail">127.0.0.1:8765</small>
+          <small id="status-detail">Розширення само перевіряє 127.0.0.1:8765. Якщо служба ще не встановлена — виконайте три кроки вище.</small>
         </div>
         <button id="check-service" type="button" class="secondary">Перевірити</button>
       </section>
@@ -169,11 +186,11 @@
             </select>
           </label>
           <label>
-            Висота Edge: <output id="pitch-value">0 Hz</output>
+            Висота Edge: <span id="pitch-value">0 Hz</span>
             <input id="pitch" type="range" min="-50" max="50" step="5">
           </label>
           <label>
-            Гучність: <output id="volume-value">100%</output>
+            Гучність: <span id="volume-value">100%</span>
             <input id="volume" type="range" min="0" max="1" step="0.05">
           </label>
         </div>

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const extensionDir = join(root, "extension-1.0.9");
+const extensionDir = join(root, "extension-1.1.1");
 const storeZip = join(root, "AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip");
 const helperArchive = join(root, "AI-Neural-Reader-Helper-1.1.0.tar.gz");
 const languages = ["uk", "ru", "en", "es", "de", "fr", "pl"];
@@ -138,14 +138,14 @@ assert(JSON.stringify(chunks.map((part) => part.length)) === JSON.stringify([100
 checkCommand("unzip", ["-t", storeZip]);
 checkCommand("tar", ["-tzf", helperArchive]);
 checkCommand("sha256sum", ["-c", join(root, "CHECKSUMS.txt")]);
-checkCommand("sha256sum", ["-c", "MANIFEST.sha256"], join(root, "helper-service-1.0.9"));
+checkCommand("sha256sum", ["-c", "MANIFEST.sha256"], join(root, "helper-service-1.1.0"));
 for (const script of [
-  join(root, "helper-service-1.0.9", "install-helper.sh"),
-  join(root, "helper-service-1.0.9", "install.sh"),
-  join(root, "helper-service-1.0.9", "uninstall.sh"),
+  join(root, "helper-service-1.1.0", "install-helper.sh"),
+  join(root, "helper-service-1.1.0", "install.sh"),
+  join(root, "helper-service-1.1.0", "uninstall.sh"),
   join(root, "tools", "build-release.sh")
 ]) checkCommand("sh", ["-n", script]);
-checkCommand("python3", ["-c", `import ast, pathlib; ast.parse(pathlib.Path(${JSON.stringify(join(root, "helper-service-1.0.9", "server.py"))}).read_text(encoding="utf-8"))`]);
+checkCommand("python3", ["-c", `import ast, pathlib; ast.parse(pathlib.Path(${JSON.stringify(join(root, "helper-service-1.1.0", "server.py"))}).read_text(encoding="utf-8"))`]);
 
 const zipFiles = execFileSync("unzip", ["-Z1", storeZip], { encoding: "utf8" })
   .split(/\r?\n/).filter((file) => file && !file.endsWith("/")).sort();

@@ -3,7 +3,7 @@
 
 **Checked:** 27 August 2026
 
-**Result:** 1.1.1 is a complete Store-ready release. Deterministic gates pass. The remaining items are owner-only Chrome Web Store clicks, not missing product work.
+**Result:** 1.1.1 is a complete Store-ready release. Deterministic gates pass. Connection status distinguishes unreachable / unpaired / unauthorized / connected. The remaining items are owner-only Chrome Web Store clicks, not missing product work.
 
 ## Package integrity — PASS
 
@@ -13,8 +13,8 @@
 - No Python, `__pycache__`, systemd unit, installer shell script, README, helper service or `config.template.js` is present.
 - The installed private helper token does not occur in the public package.
 - ZIP integrity test passes.
-- Store ZIP was extracted and compared byte-for-byte with `extension-1.0.9`.
-- Store ZIP SHA-256: `ac6b26593439e19d40478d0ea83a8d54752ada421a021a14f19bbe8617851841`.
+- Store ZIP was extracted and compared byte-for-byte with `extension-1.1.1`.
+- Store ZIP SHA-256: `32594a033784b13b1330f41f5627b2cc3b6977a7957501befec654d8b7322314`.
 
 ## Code and permissions — PASS
 
@@ -26,6 +26,7 @@
 - Requested permissions remain `storage`, `contextMenus` and `offscreen`; no `tabs`, `<all_urls>` or broad web host permission was added.
 - Host permission is limited to `http://127.0.0.1:8765/*`; content scripts remain limited to the declared AI-chat URLs.
 - Runtime messaging converts stale extension-context and unavailable-helper failures into actionable user messages.
+- Settings connection status distinguishes `unreachable`, `unpaired`, `unauthorized` and `connected` via `AI_NTTS_CONNECTION_STATUS`.
 - Site profiles now include generic selector fallbacks, prune nested matches and retain `data-ai-ntts-bound` duplicate protection.
 
 ## Playback and streaming — PASS with live-browser follow-up
@@ -74,8 +75,10 @@
 ## Public helper package — PASS
 
 - `AI-Neural-Reader-Helper-1.1.0.tar.gz` contains only the helper source, pinned requirements, config example, installer, reversible uninstaller and third-party notices.
-- Helper archive SHA-256: `b7490e8a8f633a5d992cf00a64fcacb63828f12463f93105de0215c3f4d28c0e`.
-- The installer uses user-owned XDG paths, generates a 64-hex pairing token, creates a hardened user systemd unit and never requests root access.
+- Helper archive SHA-256: `35b6ec8a8b037caf65deb7f4c4e46fddec1abfb6bb1ee7ad319e0636dbedd315`.
+- The installer uses user-owned XDG paths, generates a 64-hex pairing token (preserved on re-run), creates a hardened user systemd unit and never requests root access.
+- Re-run messaging reports whether the pairing token was created or preserved and prints `Token file: ~/.config/ai-tts-helper/token`.
+- Public installer/support Gist `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d` is synced to this tree's `MANIFEST.sha256`.
 - Ukrainian `tetiana-high` and Russian `irina-medium` Piper models are downloaded from `rhasspy/piper-voices` and accepted only after their pinned SHA-256 values match.
 - The public HTTPS bootstrap downloaded every companion file, verified `MANIFEST.sha256`, installed into isolated XDG paths, exposed 14 authenticated voices and preserved an installed uninstaller.
 - Public installer/support URL: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d` (HTTPS 200).
@@ -93,7 +96,7 @@
 
 ## Dashboard draft — READY for owner upload
 
-- Rebuild the Store listing package from this tree: `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip` (SHA-256 `ac6b26593439e19d40478d0ea83a8d54752ada421a021a14f19bbe8617851841`). This ZIP includes the Ukrainian in-page overlay. Replace the previously uploaded 1.1.1 draft ZIP before Submit.
+- Rebuild the Store listing package from this tree: `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip` (SHA-256 `32594a033784b13b1330f41f5627b2cc3b6977a7957501befec654d8b7322314`). This ZIP includes the Ukrainian in-page overlay. Replace the previously uploaded 1.1.1 draft ZIP before Submit.
 - All seven localized descriptions exactly match `listings/*.md`. Each locale has five localized screenshots, and the separate global fallback has five distinct language-neutral screenshots.
 - The public helper/support URL and privacy policy gist are current. After replacing the ZIP, Dashboard should still show `Submit for review`.
 
