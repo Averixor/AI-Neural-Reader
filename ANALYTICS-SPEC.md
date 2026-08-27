@@ -1,4 +1,4 @@
-# Local reliability diagnostics — AI Neural Reader 1.1.0
+# Local reliability diagnostics — AI Neural Reader 1.1.1
 
 ## Store-build privacy boundary
 

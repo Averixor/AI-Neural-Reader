@@ -114,6 +114,7 @@ assert(JSON.stringify([...shared.LANGUAGES]) === JSON.stringify(languages), "sha
 assert(JSON.stringify([...shared.FREE_LANGUAGES]) === JSON.stringify(["uk", "ru"]), "free language catalog differs");
 assert(Object.values(shared.VOICES).flat().length === 14, "expected 14 neural voices");
 
+// cspell:disable
 const languageVectors = {
   uk: "Вітаю! Дякую, що допомагаєте з відповіддю.",
   ru: "Здравствуйте! Спасибо, что помогаете с ответом.",
@@ -123,6 +124,7 @@ const languageVectors = {
   fr: "Bonjour et merci. Voici une réponse pour vous.",
   pl: "Cześć, dzień dobry. Dziękuję za pomoc."
 };
+// cspell:enable
 for (const [expected, text] of Object.entries(languageVectors)) {
   assert(shared.detectLanguage(text, "uk") === expected, `language detection failed for ${expected}`);
 }
@@ -161,8 +163,10 @@ try {
   rmSync(extractDir, { recursive: true, force: true });
 }
 
+// cspell:disable
 const pricingClaims = /100% free|no subscription|no subscriptions|без обов.язкової платної|suscripci[oó]n de pago|aucun abonnement payant obligatoire|kostenpflichtiges abo|płatnej subskrypcji/i;
 const spamKeywordClaims = /ChatGPT|Gemini|Claude|DeepSeek|Grok|Groq|Qwen|Perplexity|Poe|Mistral/i;
+// cspell:enable
 for (const language of languages) {
   const listing = readFileSync(join(root, "listings", `${language}.md`), "utf8");
   assert(listing.includes("## Package name") && listing.includes("## Package summary") && listing.includes("## Detailed description"), `${language} listing structure is incomplete`);

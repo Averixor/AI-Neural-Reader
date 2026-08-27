@@ -4,7 +4,7 @@
 
 - ZIP: `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip`
 - Manifest name: localized through `_locales/*/messages.json`
-- Version: `1.1.0`
+- Version: `1.1.1`
 - Default locale: `en`
 
 ## Linux helper
@@ -69,16 +69,18 @@ Chrome Web Store приймає YouTube URL, а не локальний MP4. Г�
 
 ## Privacy and distribution fields
 
-- Privacy policy: `PRIVACY-POLICY.md` опубліковано на `https://gist.github.com/Averixor/d717a1c12697f0506eed31c7f14edc66`; raw-текст і локальний файл мають однаковий SHA-256.
+- Privacy policy: `PRIVACY-POLICY.md` published at `https://gist.github.com/Averixor/d717a1c12697f0506eed31c7f14edc66`; raw SHA-256 `a9efb0ee852fb9f6b0c1013dcecc85cb7bd38bbb1e74ae219b79a8f900efd30c` matches the local file.
 - Helper download/support: у Dashboard указано `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`; сторінка містить bootstrap, SHA-256 manifest і команди install/uninstall.
 - Support/contact: `averixor@outlook.com` і support URL налаштовано.
-- Data disclosure: обробку тексту та параметрів синтезу (голос, швидкість, гучність, висота), які передаються Microsoft лише після згоди на online Neural Voices, задекларовано й збережено в чернетці.
+- Data disclosure: обробку тексту та параметрів синтезу (голос, швидкість, гучність, висота), які передаються Microsoft лише після згоди на online Neural Voices, задекларовано.
 
-## Перед кнопкою Submit for review
+## Фінальна здача (лише акаунт власника)
 
-1. Виконано: ZIP завантажено, а Dashboard показує фінальні package name і summary для семи мов.
-2. Виконано: Privacy practices заповнено відповідно до `PRIVACY-POLICY.md`.
-3. Виконано: усі 7 локалей мають власні 5 скриншотів; окремий глобальний набір також містить 5 відмінних зображень.
-4. Виконано частково: точний Store ZIP завантажується в чистому профілі Chromium 151, options UI показує 7 мов і 14 Neural voices без runtime exceptions. Перед Submit бажаний останній огляд listing preview на світлій і темній темах.
-5. Живий helper протестовано для всіх 7 Microsoft Neural мов і окремо для українського та російського Piper. Останній end-to-end прогін exact draft у чистому Chrome профілі лишається ручною перевіркою.
-6. `Надіслати на розгляд` активна; натискати її лише з акаунта власника після явного фінального рішення.
+Реліз 1.1.1 у репозиторії повний. Залишились кліки в Chrome Web Store:
+
+1. Завантажити **новий** `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip` (SHA-256 `ac6b26593439e19d40478d0ea83a8d54752ada421a021a14f19bbe8617851841`) замість попереднього чернеткового ZIP. У ньому український оверлей на сторінках чатів.
+2. Privacy practices вже мають відповідати `PRIVACY-POLICY.md` 1.1.1; за потреби просто відкрити й зберегти чернетку після заміни ZIP.
+3. Сім локалей і два набори скриншотів уже в картці; перевірити preview на світлій і темній темах.
+4. За бажанням завантажити промо на YouTube й вставити URL (не обов’язкове поле Store).
+5. У чистому профілі Chrome: встановити цей ZIP, під’єднати helper, прогнати паузу 35 с, перебиття з іншої вкладки, стрім Claude з паузою >1.7 с і тост коли helper вимкнений.
+6. `Надіслати на розгляд` — лише з акаунта власника.

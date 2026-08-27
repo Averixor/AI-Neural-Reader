@@ -90,19 +90,19 @@
   function handleInvalidatedContext(error, controls = null) {
     const message = String(error?.message || error);
     if (!/Extension context invalidated/i.test(message)) return false;
-    const hint = "AI Neural Reader обновлён. Обновите страницу (Ctrl+R).";
+    const hint = "AI Neural Reader оновлено. Оновіть сторінку (Ctrl+R).";
     showToast(hint, "error");
-    setControlsState(controls, "error", "Обновите страницу");
+    setControlsState(controls, "error", "Оновіть сторінку");
     return true;
   }
 
   function friendlyPlaybackError(error) {
     const message = String(error?.message || error);
     if (/Failed to fetch|NetworkError|ERR_CONNECTION_REFUSED|helper is not paired|pair the local helper/i.test(message)) {
-      return "Локальная служба озвучивания недоступна. Откройте настройки AI Neural Reader и проверьте подключение helper.";
+      return "Локальна служба озвучування недоступна. Відкрийте налаштування AI Neural Reader і перевірте підключення helper.";
     }
     if (/premium required/i.test(message)) {
-      return "Эта речь входит в Premium. Откройте Settings и активируйте лицензию.";
+      return "Ця мова входить у Premium. Відкрийте Settings і активуйте ліцензію.";
     }
     return message;
   }
@@ -115,11 +115,11 @@
     const stop = controls.querySelector('[data-ai-ntts-action="stop"]');
     if (play) {
       play.textContent = state === "loading" ? "⌛" : state === "error" ? "⚠" : "🔊";
-      play.title = detail || "Озвучить сообщение — Microsoft Neural TTS";
+      play.title = detail || "Озвучити повідомлення — Microsoft Neural TTS";
     }
     if (pause) {
       pause.textContent = state === "paused" ? "▶" : "⏸";
-      pause.title = state === "paused" ? "Продолжить" : "Пауза";
+      pause.title = state === "paused" ? "Продовжити" : "Пауза";
       pause.disabled = !["playing", "paused"].includes(state);
     }
     if (stop) stop.disabled = !["loading", "playing", "paused"].includes(state);
@@ -186,7 +186,7 @@
       }
       this.resetLocalState();
       if (!silent) {
-        showToast("Озвучивание остановлено");
+        showToast("Озвучування зупинено");
       }
     }
 
@@ -211,7 +211,7 @@
     playText(text, controls = null) {
       const chunks = shared.splitIntoChunks(text);
       if (!chunks.length) {
-        showToast("Нет текста для озвучивания", "error");
+        showToast("Немає тексту для озвучування", "error");
         return;
       }
       this.stop(true);
@@ -229,7 +229,7 @@
       const job = this.job;
       this.controls = controls;
       this.liveOpen = true;
-      setControlsState(controls, "loading", "Автоматическая озвучка нового ответа");
+      setControlsState(controls, "loading", "Автоматичне озвучування нової відповіді");
       this.run(job).catch((error) => this.fail(job, error));
     }
 
@@ -290,7 +290,7 @@
         dataUrl: response.dataUrl,
         playbackId
       });
-      if (!playback?.ok) throw new Error(playback?.error || "Ошибка воспроизведения аудио");
+      if (!playback?.ok) throw new Error(playback?.error || "Помилка відтворення аудіо");
       while (job === this.job && this.playbackId === playbackId) {
         await new Promise((resolve) => setTimeout(resolve, 500));
         const status = await sendRuntimeMessage({
@@ -298,13 +298,13 @@
           playbackId
         });
         if (job !== this.job || this.playbackId !== playbackId) return;
-        if (!status?.ok) throw new Error(status?.error || "Не удалось получить состояние аудио");
+        if (!status?.ok) throw new Error(status?.error || "Не вдалося отримати стан аудіо");
         if (status.status === "playing" || status.status === "paused") continue;
         this.audioActive = false;
         this.audioPaused = false;
         this.playbackId = null;
         if (status.status === "ended") return;
-        throw new Error(status.error || status.status || "Ошибка воспроизведения аудио");
+        throw new Error(status.error || status.status || "Помилка відтворення аудіо");
       }
     }
 
@@ -339,11 +339,11 @@
         return;
       }
       if (handleInvalidatedContext(error, failedControls)) {
-        this.resetLocalState(failedControls, "error", "Обновите страницу");
+        this.resetLocalState(failedControls, "error", "Оновіть сторінку");
         return;
       }
       const message = friendlyPlaybackError(error);
-      showToast(`Ошибка озвучивания: ${message}`, "error");
+      showToast(`Помилка озвучування: ${message}`, "error");
       this.resetLocalState(failedControls, "error", message);
     }
   }
@@ -354,12 +354,12 @@
     const controls = document.createElement("span");
     controls.className = "ai-ntts-controls";
     controls.dataset.state = "idle";
-    controls.setAttribute("aria-label", "Управление Neural TTS");
+    controls.setAttribute("aria-label", "Керування Neural TTS");
     const definitions = [
-      ["play", "🔊", "Озвучить сообщение"],
+      ["play", "🔊", "Озвучити повідомлення"],
       ["pause", "⏸", "Пауза"],
-      ["stop", "⏹", "Остановить"],
-      ["settings", "⚙", "Настройки голосов"]
+      ["stop", "⏹", "Зупинити"],
+      ["settings", "⚙", "Налаштування голосів"]
     ];
     for (const [action, label, title] of definitions) {
       const button = document.createElement("button");
@@ -384,7 +384,7 @@
       if (action === "settings") {
         sendRuntimeMessage({ type: "AI_NTTS_OPEN_OPTIONS" }).catch((error) => {
           if (!handleInvalidatedContext(error, controls)) {
-            showToast(`Не удалось открыть настройки: ${String(error?.message || error)}`, "error");
+            showToast(`Не вдалося відкрити налаштування: ${String(error?.message || error)}`, "error");
           }
         });
       }

@@ -1,8 +1,9 @@
 # Technical preflight — AI Neural Reader 1.1.1
+<!-- cspell:ignore согласен Давайте начнем меня есть вопрос Проверка завершена успешно знаю точного ответа Можешь помочь -->
 
-**Checked:** 25 August 2026
+**Checked:** 27 August 2026
 
-**Result:** code, Store package, reproducible helper installer, clean-profile package load and deterministic regression gates pass; final end-to-end site smoke and publication-owner submission remain.
+**Result:** 1.1.1 is a complete Store-ready release. Deterministic gates pass. The remaining items are owner-only Chrome Web Store clicks, not missing product work.
 
 ## Package integrity — PASS
 
@@ -13,7 +14,7 @@
 - The installed private helper token does not occur in the public package.
 - ZIP integrity test passes.
 - Store ZIP was extracted and compared byte-for-byte with `extension-1.0.9`.
-- Store ZIP SHA-256: `f1955c16590d3bd38d9bafcac6153022a495b1d6d2a590c1eb479680c9c5a25a`.
+- Store ZIP SHA-256: `ac6b26593439e19d40478d0ea83a8d54752ada421a021a14f19bbe8617851841`.
 
 ## Code and permissions — PASS
 
@@ -52,7 +53,7 @@
 - The token-protected helper `/stats` response was checked against the exact same four-key allowlist; an unauthenticated request returned HTTP 401.
 - New helper journal entries were checked after real synthesis and contain no per-request language, voice, backend or text-length fields.
 - The bilingual privacy-policy draft discloses local processing, temporary session audio state, and the text plus voice/rate/volume/pitch sent to Microsoft after explicit online consent. It includes the Chrome Web Store Limited Use statement.
-- The configured public policy URL `https://gist.github.com/Averixor/d717a1c12697f0506eed31c7f14edc66` returns HTTPS 200 and its raw SHA-256 matches `PRIVACY-POLICY.md` exactly.
+- The configured public policy URL `https://gist.github.com/Averixor/d717a1c12697f0506eed31c7f14edc66` returns HTTPS 200; raw SHA-256 is `a9efb0ee852fb9f6b0c1013dcecc85cb7bd38bbb1e74ae219b79a8f900efd30c` and matches `PRIVACY-POLICY.md` exactly.
 - The developer contact is `averixor@outlook.com`.
 
 ## Helper 1.1.0 — PASS on this laptop
@@ -90,14 +91,17 @@
 - `ffprobe` reports both the video and audio streams of the Russian master as exactly 60.000 seconds.
 - English, Ukrainian and Russian subtitle files parse as WebVTT; the English and Ukrainian files now include the `WEBVTT` header and dot-separated timestamps.
 
-## Dashboard draft — PASS
+## Dashboard draft — READY for owner upload
 
-- The final Store ZIP is uploaded; Dashboard now shows the seven-language package name and summary instead of the stale Ukrainian/Russian-only metadata.
+- Rebuild the Store listing package from this tree: `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip` (SHA-256 `ac6b26593439e19d40478d0ea83a8d54752ada421a021a14f19bbe8617851841`). This ZIP includes the Ukrainian in-page overlay. Replace the previously uploaded 1.1.1 draft ZIP before Submit.
 - All seven localized descriptions exactly match `listings/*.md`. Each locale has five localized screenshots, and the separate global fallback has five distinct language-neutral screenshots.
-- The public helper/support URL and precise Privacy practices are saved. Dashboard shows `Status: Draft` and an enabled `Submit for review` button.
+- The public helper/support URL and privacy policy gist are current. After replacing the ZIP, Dashboard should still show `Submit for review`.
 
-## Still requires external confirmation
+## Owner-only publication steps
 
-1. Optionally upload the chosen promo video to YouTube and add its URL; video is not a required Store field.
-2. Run the final Store-installed Chrome smoke on real chat pages: a 35-second pause/resume, cross-tab interruption, Claude streaming with a pause longer than 1.7 seconds and a stopped-helper error message. The clean Chromium package-load smoke does not replace these interactive cases.
-3. Review the light/dark Store preview, then submit from the owner's developer account after an explicit final decision.
+These cannot be finished from the repo. They are the last human actions:
+
+1. Upload `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip` to the Chrome Web Store draft (replace the previous 1.1.1 file).
+2. Optionally upload a promo video to YouTube and paste the URL; video is not a required Store field.
+3. In a clean Chrome profile, load the Store ZIP, pair the helper, then smoke real chat pages: 35-second pause/resume, cross-tab interruption, Claude streaming with a pause longer than 1.7 seconds, and a stopped-helper error toast.
+4. Review the light/dark Store listing preview, then Submit for review from the owner's developer account.

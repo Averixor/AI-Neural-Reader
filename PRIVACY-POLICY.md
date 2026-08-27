@@ -1,8 +1,8 @@
 # AI Neural Reader Privacy Policy
 
-**Effective date:** 25 August 2026
+**Effective date:** 27 August 2026
 
-**Extension version:** 1.1.0
+**Extension version:** 1.1.1
 
 ## English
 

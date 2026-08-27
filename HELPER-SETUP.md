@@ -1,6 +1,6 @@
 # Local helper distribution requirement
 
-AI Neural Reader 1.1.0 очікує локальну службу на `http://127.0.0.1:8765`.
+AI Neural Reader 1.1.1 очікує локальну службу 1.1.0 на `http://127.0.0.1:8765`.
 
 Публічний helper-пакет встановлюється без root-доступу командою `./install.sh`, створює user systemd unit, генерує приватний pairing token і за замовчуванням додає українську та російську Piper-моделі з перевіркою SHA-256. Видалення виконується `./uninstall.sh`; ключ `--purge` також видаляє конфігурацію й token.
 

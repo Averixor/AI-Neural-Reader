@@ -19,7 +19,7 @@
 
 ## Основні файли
 
-- `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip` — виправлений пакет для повторного завантаження у Chrome Web Store.
+- `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip` — фінальний пакет 1.1.1 для Chrome Web Store (SHA-256 у `CHECKSUMS.txt`).
 - `AI-Neural-Reader-Helper-1.1.0.tar.gz` — публічний companion-пакет для Linux; не завантажується у Chrome Web Store.
 - Public helper installer and support page: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`.
 - `extension-1.0.9/` — розпакована копія того самого публічного пакета.
@@ -38,6 +38,6 @@ Chrome-розширення не може саме запустити Linux TTS.
 
 Microsoft Neural Voices підтримують усі 7 мов. Офлайн Piper працює лише для мов, моделі яких встановлено локально; комплектна конфігурація містить українську та російську моделі.
 
-Версія 1.1.0 додає Premium-ліцензію: українська й російська без ключа, EN/ES/DE/FR/PL лише з ключем, який перевіряє локальний helper (SHA-256 allowlist або `premium-token`). Оплата карток у розширенні немає; ключ видає розробник. Stripe/сайт оплати можна підключити пізніше без зміни моделі гейту.
+Версія 1.1.1 — реліз «під ключ» для Chrome Web Store: 7 мов Neural TTS, український інтерфейс оверлея й Settings, Premium-гейт (UK/RU без ключа, EN/ES/DE/FR/PL з ключем helper). Оплата карток у розширенні немає; ключ видають командою `python3 tools/issue-premium-key.py`. Stripe можна підключити пізніше без зміни моделі гейту.
 
-Фінальний ZIP, сім локалізованих описів, два різні набори скриншотів, support URL і privacy practices збережено в чернетці Chrome Web Store. Публікація, завантаження відео на YouTube і надсилання розширення на перевірку не виконувалися.
+Репозиторій зібрано й перевірено (`node tools/release-check.mjs`). Публікація в Store — завантаження ZIP і Submit з акаунта власника; кроки в `UPLOAD-MAP.md`.

@@ -211,6 +211,7 @@
     const result = document.getElementById("test-result");
     const settings = readForm();
     const requestId = `options-${Date.now()}-${crypto.randomUUID()}`;
+    // cspell:disable
     const samples = {
       uk: "Вітаю! Це природний український голос для ваших AI-чатів.",
       ru: "Здравствуйте! Это естественный русский голос для ваших AI-чатов.",
@@ -220,6 +221,7 @@
       fr: "Bonjour. Voici une voix française naturelle pour vos chats IA.",
       pl: "Cześć. To naturalny polski głos do twoich czatów AI."
     };
+    // cspell:enable
     const text = samples[language] || samples.en;
     button.disabled = true;
     result.className = "hint";
