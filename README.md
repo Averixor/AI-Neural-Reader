@@ -1,4 +1,4 @@
-# AI Neural Reader 1.1.1 — Chrome Web Store launch kit
+# AI Neural Reader 1.1.2 — Chrome Web Store launch kit
 
 Цей каталог містить готові матеріали для сторінки AI Neural Reader у Chrome Web Store.
 
@@ -19,10 +19,10 @@
 
 ## Основні файли
 
-- `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip` — фінальний пакет 1.1.1 для Chrome Web Store (SHA-256 у `CHECKSUMS.txt`).
+- `AI-Neural-Reader-1.1.2-Chrome-Web-Store.zip` — фінальний пакет 1.1.2 для Chrome Web Store (SHA-256 у `CHECKSUMS.txt`).
 - `AI-Neural-Reader-Helper-1.1.0.tar.gz` — публічний companion-пакет для Linux; не завантажується у Chrome Web Store.
 - Public helper installer and support page: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`.
-- `extension-1.1.1/` — розпакована копія того самого публічного пакета.
+- `extension-1.1.2/` — розпакована копія того самого публічного пакета.
 - `helper-service-1.1.0/` — джерело Linux helper (версія служби 1.1.0).
 - `listings/` — назва, короткий і повний опис для кожної локалі.
 - `screenshots/<locale>/` — п'ять знімків екрана відповідною мовою.
@@ -39,6 +39,6 @@ Chrome-розширення не може саме запустити Linux TTS.
 
 Microsoft Neural Voices підтримують усі 7 мов. Офлайн Piper працює лише для мов, моделі яких встановлено локально; комплектна конфігурація містить українську та російську моделі.
 
-Версія 1.1.1 — реліз «під ключ» для Chrome Web Store: 7 мов Neural TTS, український інтерфейс оверлея й Settings з чотирма станами підключення (unreachable / unpaired / unauthorized / connected), Premium-гейт (UK/RU без ключа, EN/ES/DE/FR/PL з ключем helper). Оплата карток у розширенні немає; ключ видають командою `python3 tools/issue-premium-key.py`.
+Версія 1.1.2 — реліз «під ключ» для Chrome Web Store: 7 мов Neural TTS, український інтерфейс оверлея й Settings з чотирма станами підключення (unreachable / unpaired / unauthorized / connected), Premium-гейт (UK/RU без ключа, EN/ES/DE/FR/PL з ключем helper). Оплата карток у розширенні немає; ключ видають командою `python3 tools/issue-premium-key.py`.
 
 Репозиторій зібрано й перевірено (`node tools/release-check.mjs`). Публічний helper Gist синхронізовано з `helper-service-1.1.0/`. Публікація в Store — завантаження ZIP і Submit з акаунта власника; кроки в `UPLOAD-MAP.md`.

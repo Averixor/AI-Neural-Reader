@@ -2,9 +2,9 @@
 set -eu
 
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-store_source="$repo_root/extension-1.1.1"
+store_source="$repo_root/extension-1.1.2"
 helper_source="$repo_root/helper-service-1.1.0"
-store_zip="$repo_root/AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip"
+store_zip="$repo_root/AI-Neural-Reader-1.1.2-Chrome-Web-Store.zip"
 helper_archive="$repo_root/AI-Neural-Reader-Helper-1.1.0.tar.gz"
 build_root=$(mktemp -d /tmp/ai-neural-reader-build-XXXXXX)
 
@@ -55,7 +55,7 @@ checksums_tmp="$build_root/CHECKSUMS.txt"
 (
   cd "$repo_root"
   sha256sum \
-    AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip \
+    AI-Neural-Reader-1.1.2-Chrome-Web-Store.zip \
     AI-Neural-Reader-Helper-1.1.0.tar.gz \
     video/ai-neural-reader-promo-storyboard-ru-60s-1920x1080.mp4 \
     video/ai-neural-reader-promo-storyboard-ru-60s.vtt \

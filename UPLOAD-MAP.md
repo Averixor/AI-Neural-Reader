@@ -2,9 +2,9 @@
 
 ## Package
 
-- ZIP: `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip`
+- ZIP: `AI-Neural-Reader-1.1.2-Chrome-Web-Store.zip`
 - Manifest name: localized through `_locales/*/messages.json`
-- Version: `1.1.1`
+- Version: `1.1.2`
 - Default locale: `en`
 
 ## Linux helper
@@ -69,17 +69,17 @@ Chrome Web Store приймає YouTube URL, а не локальний MP4. Г�
 
 ## Privacy and distribution fields
 
-- Privacy policy: `PRIVACY-POLICY.md` published at `https://gist.github.com/Averixor/d717a1c12697f0506eed31c7f14edc66`; raw SHA-256 `a9efb0ee852fb9f6b0c1013dcecc85cb7bd38bbb1e74ae219b79a8f900efd30c` matches the local file.
+- Privacy policy: `PRIVACY-POLICY.md` published at `https://gist.github.com/Averixor/d717a1c12697f0506eed31c7f14edc66`; raw SHA-256 `349100febdf93cc0398c153c4e66d594b74b40814a2ae696c0f0af074446b966` matches the local file.
 - Helper download/support: у Dashboard указано `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`; сторінка містить bootstrap, SHA-256 manifest і команди install/uninstall.
 - Support/contact: `averixor@outlook.com` і support URL налаштовано.
 - Data disclosure: обробку тексту та параметрів синтезу (голос, швидкість, гучність, висота), які передаються Microsoft лише після згоди на online Neural Voices, задекларовано.
 
 ## Фінальна здача (лише акаунт власника)
 
-Реліз 1.1.1 у репозиторії повний. Залишились кліки в Chrome Web Store:
+Реліз 1.1.2 у репозиторії повний. Залишились кліки в Chrome Web Store:
 
-1. Завантажити **новий** `AI-Neural-Reader-1.1.1-Chrome-Web-Store.zip` (SHA-256 `0ec2ce165c1ac85b4fd0704d1400730529d82b3f82745223db95917c3965db06`) замість попереднього чернеткового ZIP. У ньому український оверлей на сторінках чатів.
-2. Privacy practices вже мають відповідати `PRIVACY-POLICY.md` 1.1.1; за потреби просто відкрити й зберегти чернетку після заміни ZIP.
+1. Завантажити **новий** `AI-Neural-Reader-1.1.2-Chrome-Web-Store.zip` (SHA-256 `d8d7939d0c6fc99a9bccd5e7b718b897ced7715b2fb5fd347cd0d458939bb81e`) замість попереднього чернеткового ZIP. У ньому український оверлей на сторінках чатів.
+2. Privacy practices вже мають відповідати `PRIVACY-POLICY.md` 1.1.2; за потреби просто відкрити й зберегти чернетку після заміни ZIP.
 3. Сім локалей і два набори скриншотів уже в картці; перевірити preview на світлій і темній темах.
 4. За бажанням завантажити промо на YouTube й вставити URL (не обов’язкове поле Store).
 5. У чистому профілі Chrome: встановити цей ZIP, під’єднати helper, прогнати паузу 35 с, перебиття з іншої вкладки, стрім Claude з паузою >1.7 с і тост коли helper вимкнений.

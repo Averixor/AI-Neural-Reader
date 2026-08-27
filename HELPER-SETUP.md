@@ -1,6 +1,6 @@
 # Local helper distribution requirement
 
-AI Neural Reader 1.1.1 очікує локальну службу 1.1.0 на `http://127.0.0.1:8765`.
+AI Neural Reader 1.1.2 очікує локальну службу 1.1.0 на `http://127.0.0.1:8765`.
 
 ## Швидкий старт (Linux)
 
