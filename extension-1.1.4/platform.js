@@ -15,7 +15,7 @@
     if (value === "win") return "windows";
     if (value === "mac") return "macos";
     if (value === "cros") return "chromeos";
-    if (value === "linux" || value === "openbsd") return "linux";
+    if (value === "linux") return "linux";
     if (value === "android") return "android";
     return "other";
   }
