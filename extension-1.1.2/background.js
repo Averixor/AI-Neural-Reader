@@ -1,4 +1,4 @@
-importScripts("config.js", "shared.js");
+importScripts("config.js", "platform.js", "shared.js");
 
 const MENU_ID = "ai-neural-reader-speak-selection";
 const RELIABILITY_KEY = "localReliabilityCounters";
@@ -152,7 +152,7 @@ async function synthesize(message) {
   try {
     const privateSettings = await readPrivateSettings();
     if (privateSettings.token.length < 32) {
-      throw new Error("Open AI Neural Reader settings and pair the local helper first");
+      throw new Error("unpaired");
     }
     const payload = { ...(message.payload || {}) };
     const language = String(payload.language || "");
@@ -530,6 +530,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
   if (message.type === "AI_NTTS_OPEN_OPTIONS") {
+    if (message.focusSetup) {
+      chrome.storage.session.set({ aiNttsFocusSetup: true }).catch(() => undefined);
+    }
     chrome.runtime.openOptionsPage();
     sendResponse({ ok: true });
     return false;

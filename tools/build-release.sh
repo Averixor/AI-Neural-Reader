@@ -4,7 +4,7 @@ set -eu
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 store_source="$repo_root/extension-1.1.2"
 helper_source="$repo_root/helper-service-1.1.0"
-store_zip="$repo_root/AI-Neural-Reader-1.1.2-Chrome-Web-Store.zip"
+store_zip="$repo_root/AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip"
 helper_archive="$repo_root/AI-Neural-Reader-Helper-1.1.0.tar.gz"
 build_root=$(mktemp -d /tmp/ai-neural-reader-build-XXXXXX)
 
@@ -24,16 +24,23 @@ for helper_file in \
   THIRD-PARTY-NOTICES.md \
   config.example.json \
   install-helper.sh \
+  install-helper.ps1 \
+  install-helper-macos.sh \
   install.sh \
+  install.ps1 \
+  install-macos.sh \
   requirements-edge.txt \
   requirements-piper.txt \
   server.py \
-  uninstall.sh
+  uninstall.sh \
+  uninstall.ps1 \
+  uninstall-macos.sh
 do
   cp -a "$helper_source/$helper_file" "$helper_stage/$helper_file"
 done
 
 chmod 700 "$helper_stage/install-helper.sh" "$helper_stage/install.sh" "$helper_stage/uninstall.sh" "$helper_stage/server.py"
+chmod 700 "$helper_stage/install-helper-macos.sh" "$helper_stage/install-macos.sh" "$helper_stage/uninstall-macos.sh"
 find "$store_stage" "$helper_stage" -exec touch -h -d '1980-01-01 00:00:00 UTC' {} +
 
 store_zip_tmp="$build_root/store.zip"
@@ -55,7 +62,7 @@ checksums_tmp="$build_root/CHECKSUMS.txt"
 (
   cd "$repo_root"
   sha256sum \
-    AI-Neural-Reader-1.1.2-Chrome-Web-Store.zip \
+    AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip \
     AI-Neural-Reader-Helper-1.1.0.tar.gz \
     video/ai-neural-reader-promo-storyboard-ru-60s-1920x1080.mp4 \
     video/ai-neural-reader-promo-storyboard-ru-60s.vtt \
@@ -64,6 +71,12 @@ checksums_tmp="$build_root/CHECKSUMS.txt"
     helper-service-1.1.0/server.py \
     helper-service-1.1.0/config.example.json \
     helper-service-1.1.0/install-helper.sh \
+    helper-service-1.1.0/install-helper.ps1 \
+    helper-service-1.1.0/install-helper-macos.sh \
+    helper-service-1.1.0/install.ps1 \
+    helper-service-1.1.0/install-macos.sh \
+    helper-service-1.1.0/uninstall.ps1 \
+    helper-service-1.1.0/uninstall-macos.sh \
     helper-service-1.1.0/install.sh \
     helper-service-1.1.0/uninstall.sh \
     helper-service-1.1.0/MANIFEST.sha256 \

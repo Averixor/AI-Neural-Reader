@@ -1,5 +1,5 @@
-d8d7939d0c6fc99a9bccd5e7b718b897ced7715b2fb5fd347cd0d458939bb81e  AI-Neural-Reader-1.1.2-Chrome-Web-Store.zip
-e4f41b8535e2c4a38ad2183ef249bc69103fbcff8241ed0750dd19aadd3f3327  AI-Neural-Reader-Helper-1.1.0.tar.gz
+645a5fc955c62e7482f92c8df3dbd5a4a52ebe032ee4bed225644644e2a97bf1  AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip
+978602faa558591f387e2373f232bd740e1f5b0b24634223d333c7b557b69cc5  AI-Neural-Reader-Helper-1.1.0.tar.gz
 8b21eb2a1bed55596df05a761404c723bfc736ccbe506beb09c1a35727bfdd88  video/ai-neural-reader-promo-storyboard-ru-60s-1920x1080.mp4
 8e48426568160f9178d64abe2482f0d896cc79b84752cfb1b95b86990867f026  video/ai-neural-reader-promo-storyboard-ru-60s.vtt
 6ab265bab2908f8d8b14e9cfa8ad05b468acc11925b0bf0be012fc7c74a956dd  video/narration-en.vtt
@@ -7,8 +7,14 @@ e4f41b8535e2c4a38ad2183ef249bc69103fbcff8241ed0750dd19aadd3f3327  AI-Neural-Read
 27f532abe1cfe6677aab045cf418a586fd8e8562812c2a311423e7f7ba7350c8  helper-service-1.1.0/server.py
 1202091f8a8e4e0a336099fb60eac2233f94329dd5bf71bf1b88014a900fa523  helper-service-1.1.0/config.example.json
 57be567c0ffc8e7f69f682d24dba93f86de83fa49adb72f392cbb0d1c4a8f446  helper-service-1.1.0/install-helper.sh
+29b979b9a48d8a631d73da3ae1b6edf2faef9e560957e813c8e19eea48909ac9  helper-service-1.1.0/install-helper.ps1
+770a5e2adaef5846e44b589889d15753e4b844990dcf3d60f867113ee5286f59  helper-service-1.1.0/install-helper-macos.sh
+d9377ecb15624e76bde6655a2c889200fd5922fb4d8477fb93a7e8d5d932809a  helper-service-1.1.0/install.ps1
+491f14aa54ccad0ec9b34e7defe09bf6405231dc4e4ddf901c62f8913e1b18b7  helper-service-1.1.0/install-macos.sh
+9991e4d1ce560eb0855a59697cf31064f2546a7f9434a8156b786792cdab9a11  helper-service-1.1.0/uninstall.ps1
+baa9e5ffcfdf20f8501a69fe2bb95d93008c9f16012719ba2c5bc9341f2d3979  helper-service-1.1.0/uninstall-macos.sh
 ec392874c052da3ac424cc55ecd1132cf58b56712726756e17ca81b1859186f5  helper-service-1.1.0/install.sh
 939475368a10242d5146d4bd70390c3bcaf96e6111e93b12f1dd97d8286083a8  helper-service-1.1.0/uninstall.sh
-7800d1a9d0da3d7f91c55ec9d1f16056f308591fe339f627756f2e975f1c1fdd  helper-service-1.1.0/MANIFEST.sha256
+5a889dc993417397917d25e268f03ec3ab039a1b7791350280b3cd3dea7be1ea  helper-service-1.1.0/MANIFEST.sha256
 dec28e4d37e50afdee4b18ab66020991f5ccf1d2c80b6b10abed73607d87f35d  helper-service-1.1.0/requirements-edge.txt
 9b4e4b0f6340500e88f6bed2991bcc708f440775a88939059944ddd8258ac5cc  helper-service-1.1.0/requirements-piper.txt

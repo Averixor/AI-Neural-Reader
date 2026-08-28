@@ -10,7 +10,7 @@ import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const extensionDir = join(root, "extension-1.1.2");
-const storeZip = join(root, "AI-Neural-Reader-1.1.2-Chrome-Web-Store.zip");
+const storeZip = join(root, "AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip");
 const helperArchive = join(root, "AI-Neural-Reader-Helper-1.1.0.tar.gz");
 const languages = ["uk", "ru", "en", "es", "de", "fr", "pl"];
 
@@ -66,7 +66,7 @@ function checkCommand(command, args, cwd = root) {
 
 const manifest = json(join(extensionDir, "manifest.json"));
 assert(manifest.manifest_version === 3, "manifest_version must be 3");
-assert(manifest.version === "1.1.2", "extension version must be 1.1.2");
+assert(manifest.version === "1.1.4", "extension version must be 1.1.4");
 assert(manifest.minimum_chrome_version === "116", "minimum Chrome version must be 116");
 assert(manifest.default_locale === "en", "default locale must be en");
 assert(JSON.stringify([...manifest.permissions].sort()) === JSON.stringify(["contextMenus", "offscreen", "storage"]), "permission set changed");
@@ -74,7 +74,7 @@ assert(JSON.stringify(manifest.host_permissions) === JSON.stringify(["http://127
 
 const requiredRuntimeFiles = [
   "background.js", "config.js", "content.css", "content.js", "manifest.json",
-  "offscreen.html", "offscreen.js", "options.css", "options.html", "options.js", "shared.js"
+  "offscreen.html", "offscreen.js", "options.css", "options.html", "options.js", "platform.js", "shared.js"
 ];
 for (const file of requiredRuntimeFiles) assert(statSync(join(extensionDir, file)).isFile(), `${file} is missing`);
 
@@ -141,10 +141,15 @@ checkCommand("sha256sum", ["-c", join(root, "CHECKSUMS.txt")]);
 checkCommand("sha256sum", ["-c", "MANIFEST.sha256"], join(root, "helper-service-1.1.0"));
 for (const script of [
   join(root, "helper-service-1.1.0", "install-helper.sh"),
+  join(root, "helper-service-1.1.0", "install-helper-macos.sh"),
   join(root, "helper-service-1.1.0", "install.sh"),
+  join(root, "helper-service-1.1.0", "install-macos.sh"),
   join(root, "helper-service-1.1.0", "uninstall.sh"),
-  join(root, "tools", "build-release.sh")
+  join(root, "helper-service-1.1.0", "uninstall-macos.sh"),
+  join(root, "tools", "build-release.sh"),
+  join(root, "tools", "sync-gist.sh")
 ]) checkCommand("sh", ["-n", script]);
+checkCommand("node", ["--check", join(root, "tools", "sync-gist.mjs")]);
 checkCommand("python3", ["-c", `import ast, pathlib; ast.parse(pathlib.Path(${JSON.stringify(join(root, "helper-service-1.1.0", "server.py"))}).read_text(encoding="utf-8"))`]);
 
 const installScript = readFileSync(join(root, "helper-service-1.1.0", "install.sh"), "utf8");
@@ -154,6 +159,10 @@ assert(!/enable --now ai-tts-helper\.service/.test(installScript), "install.sh m
 
 const backgroundSource = readFileSync(join(extensionDir, "background.js"), "utf8");
 const optionsSource = readFileSync(join(extensionDir, "options.js"), "utf8");
+const manifestSource = readFileSync(join(extensionDir, "manifest.json"), "utf8");
+assert(backgroundSource.includes('importScripts("config.js", "platform.js", "shared.js")'), "background must load platform.js");
+assert(manifestSource.includes('"platform.js"'), "manifest must load platform.js in content scripts");
+assert(readFileSync(join(extensionDir, "platform.js"), "utf8").includes("getPlatformInfo"), "platform.js must detect host OS");
 assert(!backgroundSource.includes("AI_NTTS_VALIDATE_TOKEN"), "background must not accept raw-token VALIDATE_TOKEN messages");
 assert(!optionsSource.includes("AI_NTTS_VALIDATE_TOKEN"), "options must not send raw token through VALIDATE_TOKEN messages");
 

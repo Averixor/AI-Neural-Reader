@@ -1,12 +1,12 @@
-# AI Neural Reader helper 1.1.0
+# AI Neural Reader helper 1.1.0 — installer / support
 
-Цей каталог є окремим companion source і **не входить** до Chrome Web Store extension ZIP.
+Companion для Chrome-розширення **AI Neural Reader**. Helper слухає лише `127.0.0.1:8765`, надає Microsoft Neural TTS для 7 мов і локальний Piper (UK/RU у комплекті).
 
-Helper надає Microsoft Neural TTS для 7 мов: української, російської, англійської, іспанської, німецької, французької та польської. У `config.example.json` задано по одному типовому Edge-голосу для кожної мови. Piper є локальним резервом лише для мов, моделі яких додано в `piper.models`; приклад містить українську та російську.
+**Підтримувані desktop-платформи:** Linux, Windows, macOS. На Chromebook — Linux (Crostini). Мобільний Chrome не підтримується.
 
-## Встановлення на Linux
+Розширення **1.1.4+** автоматично визначає вашу ОС і показує готову команду в Settings. Chrome **не може** сам запускати інсталятор — виконайте команду один раз у терміналі/PowerShell.
 
-Завантаження з публічної HTTPS-сторінки релізу:
+## Linux
 
 ```bash
 curl -fL -o /tmp/ai-neural-reader-install-helper.sh \
@@ -14,66 +14,43 @@ curl -fL -o /tmp/ai-neural-reader-install-helper.sh \
   && sh /tmp/ai-neural-reader-install-helper.sh
 ```
 
-Скрипт bootstrap завантажує всі файли в тимчасовий каталог, перевіряє їх за `MANIFEST.sha256` і лише потім запускає основний installer.
+Bootstrap перевіряє `MANIFEST.sha256`, потім запускає `install.sh` (user systemd unit, pairing token у `~/.config/ai-tts-helper/token`).
 
-Альтернативно розпакуйте `AI-Neural-Reader-Helper-1.1.0.tar.gz` і виконайте installer безпосередньо:
+Перезапуск: `systemctl --user restart ai-tts-helper.service`  
+Видалення: `~/.local/share/ai-neural-reader/uninstall.sh` (`--purge` — також token)
+
+## Windows (PowerShell)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=$env:TEMP\ai-neural-reader-install-helper.ps1; Invoke-WebRequest -Uri 'https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper.ps1' -OutFile $p; & $p"
+```
+
+Потрібні Python 3.10+ і PowerShell 5.1+. Scheduled Task `AI-Neural-Reader-Helper`, token у `%USERPROFILE%\.config\ai-tts-helper\token`.
+
+## macOS (Terminal)
 
 ```bash
-./install.sh
+curl -fL -o /tmp/ai-neural-reader-install-helper-macos.sh \
+  https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper-macos.sh \
+  && bash /tmp/ai-neural-reader-install-helper-macos.sh
 ```
 
-Інсталятор:
+LaunchAgent `com.ainr.tts-helper`, token у `~/.config/ai-tts-helper/token`.
 
-- створює окремі Python venv усередині `~/.local/share/ai-neural-reader/`;
-- встановлює зафіксовані версії `aiohttp`, `edge-tts` і `piper-tts`;
-- за замовчуванням завантажує й перевіряє SHA-256 української та російської Piper-моделей;
-- генерує приватний pairing token;
-- створює й запускає захищену user-службу `ai-tts-helper.service`;
-- показує token, який треба вставити в Settings розширення.
+## Після встановлення
 
-Для полегшеної інсталяції лише з online Neural Voices:
+1. Скопіюйте pairing token з виводу інсталятора.
+2. AI Neural Reader → Settings → Helper token → **Під’єднати**.
+3. Увімкніть згоду на online Neural Voices за потреби.
 
-```bash
-./install.sh --without-piper
-```
+## Файли в цьому Gist
 
-Для підготовки файлів без запуску systemd-служби використайте `--no-start`.
+| Файл | Призначення |
+|------|-------------|
+| `install-helper.sh` / `.ps1` / `-macos.sh` | Bootstrap з перевіркою SHA-256 |
+| `install.sh` / `install.ps1` / `install-macos.sh` | Основний інсталятор |
+| `uninstall.sh` / `.ps1` / `-macos.sh` | Видалення |
+| `server.py` | Helper 1.1.0 |
+| `MANIFEST.sha256` | Контрольні суми всіх файлів |
 
-## Видалення
-
-```bash
-./uninstall.sh
-```
-
-Інсталятор копіює uninstaller до `~/.local/share/ai-neural-reader/uninstall.sh`. Звичайне видалення зберігає pairing token і конфігурацію для повторного встановлення. Повне видалення, включно з token і конфігурацією:
-
-```bash
-./uninstall.sh --purge
-```
-
-Новий необов'язковий endpoint:
-
-```text
-GET http://127.0.0.1:8765/stats
-X-AI-TTS-Token: <pairing token>
-```
-
-Властивості безпеки:
-
-- helper відмовляється слухати не-loopback адресу;
-- `/stats` вимагає той самий pairing token, що `/voices` і `/synthesize`;
-- endpoint активний лише за `"enable_stats_endpoint": true`;
-- зберігаються лише чотири агреговані лічильники: запити, успіхи, помилки та cache hits;
-- тексти, URL, сайти й ідентифікатори не зберігаються;
-- статистика існує лише в RAM і очищується після перезапуску служби.
-- повний запит синтезу обмежений 22 секундами, щоб відповідь гарантовано надійшла до завершення fetch у Manifest V3 service worker.
-
-Premium: EN/ES/DE/FR/PL потребують ліцензії. Згенеруйте ключ `python3 tools/issue-premium-key.py` і додайте SHA-256 у `~/.config/ai-tts-helper/premium-allowlist.txt`, потім перезапустіть helper. У Settings вставте сам ключ.
-
-Файли:
-
-- `server.py` — helper 1.1.0;
-- `config.example.json` — приклад без токена й без локальних персональних шляхів.
-- `install.sh` / `uninstall.sh` — user-level installer і reversible uninstaller;
-- `requirements-edge.txt` / `requirements-piper.txt` — зафіксовані Python-залежності;
-- `THIRD-PARTY-NOTICES.md` — джерела та ліцензійні примітки сторонніх компонентів.
+Контакт: `averixor@outlook.com`

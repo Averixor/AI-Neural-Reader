@@ -16,26 +16,19 @@
         </div>
       </header>
 
-      <section class="pairing-card">
+      <section class="pairing-card" id="helper-setup">
         <h2>Підключення локальної служби</h2>
-        <p class="disclosure">Chrome не дозволяє розширенню самому ставити програми на комп’ютер. Службу встановлюєте <strong>один раз на Linux</strong>; після цього розширення само знаходить її на <code>127.0.0.1:8765</code> і чекає токен.</p>
-        <ol class="setup-steps">
-          <li>
-            <strong>Встановіть службу в терміналі Linux.</strong>
-            Потрібні <code>python3</code>, <code>curl</code> і <code>systemctl --user</code>. Скопіюйте команду, вставте в термінал і дочекайтесь рядка з токеном.
-            <div class="setup-command-row">
-              <code id="install-command"></code>
-              <button id="copy-install" type="button" class="secondary">Копіювати команду</button>
-            </div>
-            <p class="hint setup-links"><a id="helper-setup-link" href="https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d" target="_blank" rel="noopener">Повна інструкція та перевірка файлів</a> · Windows і macOS поки не підтримуються</p>
-          </li>
-          <li>
-            <strong>Скопіюйте pairing token</strong>, який інсталятор надрукує в кінці (довгий рядок з літер і цифр). Токен лишається на вашому ПК і в цьому профілі Chrome.
-          </li>
-          <li>
-            <strong>Вставте токен нижче</strong> і натисніть «Під’єднати». Якщо служба вже встановлена, але не запущена: <code>systemctl --user restart ai-tts-helper.service</code>
-          </li>
-        </ol>
+        <p class="platform-badge-row">Визначена платформа: <strong id="platform-badge">…</strong></p>
+        <p class="disclosure" id="setup-disclosure">Chrome не дозволяє розширенню самому ставити програми на комп’ютер. Розширення автоматично визначає вашу ОС і показує команди саме для неї.</p>
+        <p id="unsupported-note" class="hint error" hidden>На цій платформі локальний helper недоступний. Використовуйте desktop Chrome на Linux, Windows або macOS.</p>
+        <p class="hint setup-prereq">Потрібно: <span id="setup-prerequisites">…</span></p>
+        <ol class="setup-steps" id="setup-steps-list"></ol>
+        <div class="setup-command-row" id="install-row">
+          <p class="install-label"><strong id="install-label">Команда встановлення:</strong></p>
+          <code id="install-command"></code>
+          <button id="copy-install" type="button" class="secondary">Копіювати команду</button>
+        </div>
+        <p class="hint setup-links"><a id="helper-setup-link" href="https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d" target="_blank" rel="noopener">Повна інструкція та перевірка файлів (Gist)</a></p>
         <div class="token-row">
           <label>
             Helper token
@@ -44,6 +37,7 @@
           <button id="save-token" type="button">Під’єднати</button>
           <button id="clear-token" type="button" class="secondary">Від’єднати</button>
         </div>
+        <p class="hint">Token-файл: <code id="token-path-label">~/.config/ai-tts-helper/token</code> · прочитати: <code id="token-read-command">cat ~/.config/ai-tts-helper/token</code></p>
         <label class="consent-row">
           <input id="onlineConsent" type="checkbox">
           <span><strong>Використовувати онлайн Neural Voices</strong><small>Я розумію, що озвучуваний текст і потрібні параметри синтезу буде передано Microsoft. Без цієї згоди працює лише локальний Piper для встановлених моделей (у комплекті — українська та російська). Налаштування можна вимкнути будь-коли.</small></span>
@@ -73,6 +67,23 @@
           <small id="status-detail">Розширення само перевіряє 127.0.0.1:8765. Якщо служба ще не встановлена — виконайте три кроки вище.</small>
         </div>
         <button id="check-service" type="button" class="secondary">Перевірити</button>
+      </section>
+
+      <section class="pairing-card" id="helper-troubleshoot">
+        <h2>Якщо озвучування не працює</h2>
+        <p class="disclosure">Розширення не може само встановити helper. Якщо на сторінці чату з’явилась помилка — виконайте кроки нижче або натисніть 🔊 ще раз: з’явиться інструкція для вашої ОС.</p>
+        <ol class="setup-steps">
+          <li><strong>Службу не знайдено</strong> — виконайте команду встановлення вище у вашому терміналі (<span id="platform-badge-troubleshoot">ваша ОС</span>).</li>
+          <li><strong>Потрібен token</strong> — скопіюйте рядок з інсталятора або з token-файлу (див. вище).</li>
+          <li><strong>Token не підходить</strong> — перечитайте token-файл і натисніть «Під’єднати» знову.</li>
+          <li><strong>Служба встановлена, але мовчить</strong> — перезапустіть службу (команда нижче).</li>
+        </ol>
+        <p class="install-label"><strong id="restart-label">Перезапуск служби:</strong></p>
+        <div class="setup-command-row">
+          <code id="restart-command"></code>
+          <button id="copy-restart" type="button" class="secondary">Копіювати restart</button>
+        </div>
+        <p class="hint">Перевірка здоров’я: <code id="health-check-command">curl -s http://127.0.0.1:8765/health</code> · діагностика: <code id="log-hint">journalctl --user -u ai-tts-helper.service -n 30</code></p>
       </section>
 
       <section>
@@ -225,6 +236,7 @@
       </footer>
     </main>
     <script src="config.js"></script>
+    <script src="platform.js"></script>
     <script src="shared.js"></script>
     <script src="options.js"></script>
   </body>

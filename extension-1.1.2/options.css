@@ -188,3 +188,22 @@ footer {
   .usage-item { background: #f6f8fa; border-color: #d0d7de; }
   .sites p { color: #57606a; }
 }
+
+.platform-badge-row {
+  margin: 0 0 10px;
+  color: #57606a;
+  font-size: 14px;
+}
+
+.platform-badge-row strong {
+  color: #0969da;
+}
+
+.setup-prereq {
+  margin-top: 0;
+}
+#helper-setup.setup-focus,
+.pairing-card.setup-focus {
+  border-color: #2ea043;
+  box-shadow: 0 0 0 1px rgba(46, 160, 67, .35), 0 9px 28px rgba(0, 0, 0, .16);
+}

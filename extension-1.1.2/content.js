@@ -84,7 +84,149 @@
     toast.textContent = message;
     toast.hidden = false;
     clearTimeout(showToast.timer);
-    showToast.timer = setTimeout(() => { toast.hidden = true; }, 5000);
+    showToast.timer = setTimeout(() => { toast.hidden = true; }, state === "error" ? 9000 : 5000);
+  }
+
+  function helperIssueState(errorOrStatus) {
+    if (errorOrStatus && typeof errorOrStatus === "object" && errorOrStatus.state) {
+      return errorOrStatus.state;
+    }
+    const message = String(errorOrStatus?.message || errorOrStatus || "");
+    if (/Failed to fetch|NetworkError|ERR_CONNECTION_REFUSED|speech helper timed out|unreachable/i.test(message)) {
+      return "unreachable";
+    }
+    if (/unauthorized|HTTP 401/i.test(message)) return "unauthorized";
+    if (/not paired|pair the local helper|unpaired|token is too short/i.test(message)) return "unpaired";
+    return "other";
+  }
+
+  function setupGuideForState(state, platformGuide) {
+    const guide = platformGuide || {};
+    if (state === "unpaired") {
+      return {
+        title: `Потрібен pairing token (${guide.osName || "ваша ОС"})`,
+        steps: Array.isArray(guide.unpairedSteps) ? guide.unpairedSteps : []
+      };
+    }
+    if (state === "unauthorized") {
+      return {
+        title: `Token не підходить (${guide.osName || "ваша ОС"})`,
+        steps: Array.isArray(guide.unauthorizedSteps) ? guide.unauthorizedSteps : []
+      };
+    }
+    if (guide.supported === false) {
+      return {
+        title: `Helper недоступний на ${guide.osName || "цій платформі"}`,
+        steps: Array.isArray(guide.setupSteps) ? guide.setupSteps : []
+      };
+    }
+    return {
+      title: `Потрібна локальна служба (${guide.osName || "ваша ОС"})`,
+      steps: Array.isArray(guide.setupSteps) ? guide.setupSteps : []
+    };
+  }
+
+  async function currentPlatformGuide() {
+    if (globalThis.AI_NTTS_PLATFORM?.currentGuide) {
+      const result = await globalThis.AI_NTTS_PLATFORM.currentGuide();
+      return result?.guide || {};
+    }
+    return globalThis.AI_NTTS_PLATFORM_GUIDES?.linux || {};
+  }
+
+  function openSetupOptions() {
+    return sendRuntimeMessage({ type: "AI_NTTS_OPEN_OPTIONS", focusSetup: true }).catch(() => undefined);
+  }
+
+  async function showSetupPanel(state = "unreachable") {
+    const platformGuide = await currentPlatformGuide();
+    const guide = setupGuideForState(state, platformGuide);
+    const steps = Array.isArray(guide.steps) ? guide.steps : [];
+    const installCommand = platformGuide.installCommand || "";
+    const showInstall = state === "unreachable" && platformGuide.supported !== false && installCommand;
+    let panel = document.getElementById("ai-ntts-setup");
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = "ai-ntts-setup";
+      panel.hidden = true;
+      panel.innerHTML = `
+        <div class="ai-ntts-setup-card" role="dialog" aria-labelledby="ai-ntts-setup-title">
+          <button type="button" class="ai-ntts-setup-close" aria-label="Закрити">×</button>
+          <p class="ai-ntts-setup-platform"></p>
+          <h3 id="ai-ntts-setup-title"></h3>
+          <p class="ai-ntts-setup-why"></p>
+          <ol class="ai-ntts-setup-steps"></ol>
+          <div class="ai-ntts-setup-command-wrap">
+            <p class="ai-ntts-setup-command-label"><strong></strong></p>
+            <pre class="ai-ntts-setup-command"></pre>
+            <button type="button" class="ai-ntts-setup-copy-install">Копіювати команду</button>
+          </div>
+          <div class="ai-ntts-setup-actions">
+            <button type="button" class="ai-ntts-setup-open">Відкрити налаштування</button>
+            <button type="button" class="ai-ntts-setup-dismiss">Закрити</button>
+          </div>
+        </div>`;
+      document.documentElement.appendChild(panel);
+      panel.querySelector(".ai-ntts-setup-close").addEventListener("click", () => { panel.hidden = true; });
+      panel.querySelector(".ai-ntts-setup-dismiss").addEventListener("click", () => { panel.hidden = true; });
+      panel.querySelector(".ai-ntts-setup-open").addEventListener("click", () => {
+        openSetupOptions();
+        panel.hidden = true;
+      });
+      panel.querySelector(".ai-ntts-setup-copy-install").addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        const command = panel.dataset.installCommand || "";
+        if (!command) {
+          button.textContent = "Відкрийте Settings";
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(command);
+          button.textContent = "Скопійовано";
+        } catch (_error) {
+          button.textContent = "Не вдалося — скопіюйте з Settings";
+        }
+        setTimeout(() => { button.textContent = "Копіювати команду"; }, 1800);
+      });
+      panel.addEventListener("click", (event) => {
+        if (event.target === panel) panel.hidden = true;
+      });
+    }
+
+    panel.dataset.installCommand = installCommand;
+    panel.querySelector(".ai-ntts-setup-platform").textContent = platformGuide.osName
+      ? `Визначено: ${platformGuide.osName}${platformGuide.terminalName ? ` · ${platformGuide.terminalName}` : ""}`
+      : "";
+    panel.querySelector("#ai-ntts-setup-title").textContent = guide.title || "Потрібна локальна служба";
+    panel.querySelector(".ai-ntts-setup-why").textContent = platformGuide.whyNoAutoInstall || "";
+    const list = panel.querySelector(".ai-ntts-setup-steps");
+    list.replaceChildren(...steps.map((step) => {
+      const item = document.createElement("li");
+      item.textContent = step;
+      return item;
+    }));
+    const commandWrap = panel.querySelector(".ai-ntts-setup-command-wrap");
+    commandWrap.hidden = !showInstall;
+    if (showInstall) {
+      panel.querySelector(".ai-ntts-setup-command-label strong").textContent =
+        platformGuide.installLabel || "Команда встановлення:";
+      panel.querySelector(".ai-ntts-setup-command").textContent = installCommand;
+    }
+    panel.hidden = false;
+    openSetupOptions();
+  }
+
+  async function ensureHelperReady() {
+    try {
+      const status = await sendRuntimeMessage({ type: "AI_NTTS_CONNECTION_STATUS" });
+      if (status?.state === "connected") return true;
+      showSetupPanel(status?.state || "unreachable");
+      return false;
+    } catch (error) {
+      if (handleInvalidatedContext(error)) return false;
+      showSetupPanel("unreachable");
+      return false;
+    }
   }
 
   function handleInvalidatedContext(error, controls = null) {
@@ -97,12 +239,22 @@
   }
 
   function friendlyPlaybackError(error) {
-    const message = String(error?.message || error);
-    if (/Failed to fetch|NetworkError|ERR_CONNECTION_REFUSED|helper is not paired|pair the local helper/i.test(message)) {
-      return "Локальна служба ще не підключена. Відкрийте налаштування AI Neural Reader — там три кроки: команда встановлення, токен і кнопка «Під’єднати».";
+    const state = helperIssueState(error);
+    if (state === "unreachable") {
+      return "Локальна служба не встановлена або не запущена. Відкрили інструкцію — виконайте команду в терміналі Linux, потім під’єднайте token у Settings.";
     }
+    if (state === "unpaired") {
+      return "Служба працює, але token ще не під’єднано. Вставте pairing token у Settings і натисніть «Під’єднати».";
+    }
+    if (state === "unauthorized") {
+      return "Збережений token відхилено. Скопіюйте актуальний token з ~/.config/ai-tts-helper/token і під’єднайте знову.";
+    }
+    const message = String(error?.message || error);
     if (/premium required/i.test(message)) {
       return "Ця мова входить у Premium. Відкрийте Settings і активуйте ліцензію.";
+    }
+    if (/Enable online Neural Voices/i.test(message)) {
+      return "Увімкніть «Використовувати онлайн Neural Voices» у Settings або встановіть локальну Piper-модель для цієї мови.";
     }
     return message;
   }
@@ -220,7 +372,14 @@
       this.queue.push(...chunks);
       this.liveOpen = false;
       setControlsState(controls, "loading");
-      this.run(job).catch((error) => this.fail(job, error));
+      ensureHelperReady().then((ready) => {
+        if (job !== this.job) return;
+        if (!ready) {
+          setControlsState(controls, "error", "Потрібне підключення helper");
+          return;
+        }
+        this.run(job).catch((error) => this.fail(job, error));
+      }).catch((error) => this.fail(job, error));
     }
 
     beginLive(controls) {
@@ -230,7 +389,14 @@
       this.controls = controls;
       this.liveOpen = true;
       setControlsState(controls, "loading", "Автоматичне озвучування нової відповіді");
-      this.run(job).catch((error) => this.fail(job, error));
+      ensureHelperReady().then((ready) => {
+        if (job !== this.job) return;
+        if (!ready) {
+          setControlsState(controls, "error", "Потрібне підключення helper");
+          return;
+        }
+        this.run(job).catch((error) => this.fail(job, error));
+      }).catch((error) => this.fail(job, error));
     }
 
     appendLive(text, controls) {
@@ -343,6 +509,8 @@
         return;
       }
       const message = friendlyPlaybackError(error);
+      const state = helperIssueState(error);
+      if (state !== "other") showSetupPanel(state);
       showToast(`Помилка озвучування: ${message}`, "error");
       this.resetLocalState(failedControls, "error", message);
     }
@@ -382,7 +550,7 @@
       if (action === "pause") playback.togglePause(controls);
       if (action === "stop") playback.stop();
       if (action === "settings") {
-        sendRuntimeMessage({ type: "AI_NTTS_OPEN_OPTIONS" }).catch((error) => {
+        openSetupOptions().catch((error) => {
           if (!handleInvalidatedContext(error, controls)) {
             showToast(`Не вдалося відкрити налаштування: ${String(error?.message || error)}`, "error");
           }

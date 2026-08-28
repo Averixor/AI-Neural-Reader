@@ -2,7 +2,7 @@
 
 **Effective date:** 27 August 2026
 
-**Extension version:** 1.1.2
+**Extension version:** 1.1.4
 
 ## English
 

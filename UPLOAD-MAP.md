@@ -2,85 +2,46 @@
 
 ## Package
 
-- ZIP: `AI-Neural-Reader-1.1.2-Chrome-Web-Store.zip`
+- ZIP: `AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip`
+- SHA-256: `645a5fc955c62e7482f92c8df3dbd5a4a52ebe032ee4bed225644644e2a97bf1`
 - Manifest name: localized through `_locales/*/messages.json`
-- Version: `1.1.2`
+- Version: `1.1.4`
 - Default locale: `en`
 
-## Linux helper
+## Helper (Linux / Windows / macOS)
 
 - Archive: `AI-Neural-Reader-Helper-1.1.0.tar.gz`
+- SHA-256: `978602faa558591f387e2373f232bd740e1f5b0b24634223d333c7b557b69cc5`
 - Public installer/support: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`
-- Install after extraction: `./install.sh`
-- Lightweight online-only install: `./install.sh --without-piper`
-- Uninstall: `./uninstall.sh`; `--purge` also removes configuration and pairing token
-- The public bootstrap downloads and verifies the text-only helper release from the HTTPS Gist. The local archive and its SHA-256 from `CHECKSUMS.txt` remain an alternative downloadable bundle.
+- **Linux:** `install-helper.sh` → user systemd unit
+- **Windows:** `install-helper.ps1` → Scheduled Task (Python 3.10+)
+- **macOS:** `install-helper-macos.sh` → LaunchAgent
+- **ChromeOS:** Linux (Crostini) + Linux bootstrap
+- Sync Gist from repo: `sh tools/sync-gist.sh`
+
+Розширення автоматично визначає ОС і показує відповідну команду в Settings. Користувач виконує її один раз; далі — pairing token.
 
 ## Store listing — global assets
 
 - Store icon: `icons/icon-128.png`
-- Global screenshots: `screenshots/global/01…05` (language-neutral, upload in filename order)
+- Global screenshots: `screenshots/global/01…05`
 - Small promo tile: `promo-small-440x280.png`
 - Marquee promo tile: `promo-marquee-1400x560.png`
 
-Промозображення глобальні: Chrome Web Store не локалізує promotional tiles окремо для кожної мови.
-
 ## Localized listings
 
-Для кожної локалі скопіювати Package name і Package summary з `_locales/<locale>/messages.json` (ті самі рядки дубльовані в `listings/<locale>.md`) і Detailed description з відповідного файла listings, потім завантажити п'ять скриншотів у вказаному порядку.
-
-- English: `listings/en.md`, `screenshots/en/01…05`
-- Українська: `listings/uk.md`, `screenshots/uk/01…05`
-- Русский: `listings/ru.md`, `screenshots/ru/01…05`
-- Español: `listings/es.md`, `screenshots/es/01…05`
-- Deutsch: `listings/de.md`, `screenshots/de/01…05`
-- Français: `listings/fr.md`, `screenshots/fr/01…05`
-- Polski: `listings/pl.md`, `screenshots/pl/01…05`
-
-У кожній папці:
-
-1. `01-chat-controls-1280x800.png`
-2. `02-voices-1280x800.png`
-3. `03-auto-read-1280x800.png`
-4. `04-selected-text-1280x800.png`
-5. `05-ai-sites-1280x800.png`
-
-Глобальний fallback використовує окремий набір без тексту, а не дублікати англійської локалі:
-
-1. `screenshots/global/01-playback-controls-1280x800.png`
-2. `screenshots/global/02-natural-voices-1280x800.png`
-3. `screenshots/global/03-auto-read-1280x800.png`
-4. `screenshots/global/04-selected-text-1280x800.png`
-5. `screenshots/global/05-local-helper-privacy-1280x800.png`
-
-## Promotional video
-
-Chrome Web Store приймає YouTube URL, а не локальний MP4. Готові master-файли:
-
-- English: `video/ai-neural-reader-promo-en-1920x1080.mp4`
-- Українська: `video/ai-neural-reader-promo-uk-1920x1080.mp4`
-- Русский, детальний 60-секундний master: `video/ai-neural-reader-promo-storyboard-ru-60s-1920x1080.mp4`
-- subtitles: `video/narration-en.vtt`, `video/narration-uk.vtt`
-- Russian master subtitles: `video/ai-neural-reader-promo-storyboard-ru-60s.vtt`
-
-Для російської локалі рекомендовано використовувати новий 60-секундний master: він показує скрол довгої відповіді, кнопку озвучування, Auto Read, контекстне меню Wikipedia, перемикання Polina/Ostap і швидкості, офлайн Piper, п'ять AI-сайтів та фінальний CTA.
-
-Завантаження на YouTube не виконано. Після завантаження вставити URL у відповідну локалізовану картку.
+Для кожної локалі: Package name/summary з `_locales/<locale>/messages.json`, Detailed description з `listings/<locale>.md`, п'ять скрinшотів з `screenshots/<locale>/`.
 
 ## Privacy and distribution fields
 
-- Privacy policy: `PRIVACY-POLICY.md` published at `https://gist.github.com/Averixor/d717a1c12697f0506eed31c7f14edc66`; raw SHA-256 `349100febdf93cc0398c153c4e66d594b74b40814a2ae696c0f0af074446b966` matches the local file.
-- Helper download/support: у Dashboard указано `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`; сторінка містить bootstrap, SHA-256 manifest і команди install/uninstall.
-- Support/contact: `averixor@outlook.com` і support URL налаштовано.
-- Data disclosure: обробку тексту та параметрів синтезу (голос, швидкість, гучність, висота), які передаються Microsoft лише після згоди на online Neural Voices, задекларовано.
+- Privacy policy: `PRIVACY-POLICY.md` → `https://gist.github.com/Averixor/d717a1c12697f0506eed31c7f14edc66`
+- Helper download/support: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`
+- Support/contact: `averixor@outlook.com`
 
 ## Фінальна здача (лише акаунт власника)
 
-Реліз 1.1.2 у репозиторії повний. Залишились кліки в Chrome Web Store:
-
-1. Завантажити **новий** `AI-Neural-Reader-1.1.2-Chrome-Web-Store.zip` (SHA-256 `d8d7939d0c6fc99a9bccd5e7b718b897ced7715b2fb5fd347cd0d458939bb81e`) замість попереднього чернеткового ZIP. У ньому український оверлей на сторінках чатів.
-2. Privacy practices вже мають відповідати `PRIVACY-POLICY.md` 1.1.2; за потреби просто відкрити й зберегти чернетку після заміни ZIP.
-3. Сім локалей і два набори скриншотів уже в картці; перевірити preview на світлій і темній темах.
-4. За бажанням завантажити промо на YouTube й вставити URL (не обов’язкове поле Store).
-5. У чистому профілі Chrome: встановити цей ZIP, під’єднати helper, прогнати паузу 35 с, перебиття з іншої вкладки, стрім Claude з паузою >1.7 с і тост коли helper вимкнений.
-6. `Надіслати на розгляд` — лише з акаунта власника.
+1. Завантажити **`AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip`** (SHA вище) замість 1.1.2.
+2. Privacy practices — зберегти чернетку після заміни ZIP.
+3. Перевірити preview (світла/темна тема).
+4. Smoke test: Linux/Windows/macOS helper install → pairing → озвучування на чаті.
+5. `Надіслати на розгляд`.

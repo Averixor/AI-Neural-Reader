@@ -12,10 +12,15 @@
   const premiumStorageKey = AI_NTTS_CONFIG.premiumStorageKey || "premiumLicense";
   let saveTimer = null;
   let servicePollTimer = null;
+  let activePlatformGuide = AI_NTTS_PLATFORM_GUIDES?.linux || {};
 
-  function helperInstallCommand() {
-    return AI_NTTS_CONFIG.helperInstallCommand
-      || "curl -fL -o /tmp/ai-neural-reader-install-helper.sh https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper.sh && sh /tmp/ai-neural-reader-install-helper.sh";
+  async function loadPlatformGuide() {
+    if (AI_NTTS_PLATFORM?.currentGuide) {
+      const result = await AI_NTTS_PLATFORM.currentGuide();
+      activePlatformGuide = result?.guide || activePlatformGuide;
+      return activePlatformGuide;
+    }
+    return activePlatformGuide;
   }
 
   function setServicePolling(enabled) {
@@ -36,6 +41,7 @@
     const detail = document.getElementById("status-detail");
     const version = status?.version || "1.1";
     const state = status?.state || "unreachable";
+    const guide = activePlatformGuide;
 
     if (state === "connected") {
       setServicePolling(false);
@@ -51,18 +57,85 @@
     if (state === "unpaired") {
       dot.className = "dot warning";
       title.textContent = "Служба працює · потрібен токен";
-      detail.textContent = `Служба ${version} запущена. Вставте pairing token з виводу інсталятора або з ~/.config/ai-tts-helper/token і натисніть «Під’єднати».`;
+      detail.textContent = `Служба ${version} запущена на ${guide.osName || "вашому ПК"}. Вставте pairing token (${guide.tokenPath || "token-файл"}) і натисніть «Під’єднати».`;
       return;
     }
     if (state === "unauthorized") {
       dot.className = "dot warning";
       title.textContent = "Токен не підходить";
-      detail.textContent = `Служба ${version} відповідає, але збережений токен відхилено. Перевставте актуальний token з ~/.config/ai-tts-helper/token або з повторного запуску інсталятора.`;
+      detail.textContent = `Служба ${version} відповідає, але збережений token відхилено. Перечитайте ${guide.tokenPath || "token-файл"} або повторіть інсталятор.`;
       return;
     }
     dot.className = "dot error";
-    title.textContent = "Службу не знайдено";
-    detail.textContent = "Немає відповіді на 127.0.0.1:8765. Якщо helper ще не ставили — виконайте три кроки вище. Якщо вже ставили: systemctl --user restart ai-tts-helper.service";
+    title.textContent = guide.supported === false ? `Helper недоступний (${guide.osName || "платформа"})` : "Службу не знайдено";
+    const hintSteps = Array.isArray(guide.setupSteps) ? guide.setupSteps.slice(0, 2).join(" ") : "";
+    detail.textContent = hintSteps ||
+      "Немає відповіді на 127.0.0.1:8765. Виконайте команду встановлення нижче або перезапустіть службу.";
+  }
+
+  function focusSetupSection() {
+    const section = document.getElementById("helper-setup");
+    if (!section) return;
+    section.classList.add("setup-focus");
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => section.classList.remove("setup-focus"), 5000);
+  }
+
+  function renderPlatformSetup(guide) {
+    const badge = document.getElementById("platform-badge");
+    const disclosure = document.getElementById("setup-disclosure");
+    const installLabel = document.getElementById("install-label");
+    const installCommand = document.getElementById("install-command");
+    const installRow = document.getElementById("install-row");
+    const setupSteps = document.getElementById("setup-steps-list");
+    const tokenPathLabel = document.getElementById("token-path-label");
+    const tokenRead = document.getElementById("token-read-command");
+    const restartCommand = document.getElementById("restart-command");
+    const restartLabel = document.getElementById("restart-label");
+    const healthCheck = document.getElementById("health-check-command");
+    const logHint = document.getElementById("log-hint");
+    const prerequisites = document.getElementById("setup-prerequisites");
+    const unsupportedNote = document.getElementById("unsupported-note");
+
+    if (badge) badge.textContent = guide.osName || "невідома ОС";
+    const troubleshootBadge = document.getElementById("platform-badge-troubleshoot");
+    if (troubleshootBadge) troubleshootBadge.textContent = guide.osName || "ваша ОС";
+    if (disclosure) disclosure.textContent = guide.whyNoAutoInstall || "";
+    if (tokenPathLabel) tokenPathLabel.textContent = guide.tokenPath || "~/.config/ai-tts-helper/token";
+    if (tokenRead) tokenRead.textContent = guide.tokenReadCommand || "cat ~/.config/ai-tts-helper/token";
+    if (restartCommand) restartCommand.textContent = guide.restartCommand || "";
+    if (restartLabel) restartLabel.textContent = guide.restartLabel || "Перезапуск служби:";
+    if (healthCheck) healthCheck.textContent = guide.healthCheck || "curl -s http://127.0.0.1:8765/health";
+    if (logHint) logHint.textContent = guide.logHint || "";
+    if (prerequisites) prerequisites.textContent = guide.prerequisites || "";
+
+    const supported = guide.supported !== false;
+    if (unsupportedNote) unsupportedNote.hidden = supported;
+    if (installRow) installRow.hidden = !supported || !guide.installCommand;
+    if (installLabel) installLabel.textContent = guide.installLabel || "Команда встановлення:";
+    if (installCommand) installCommand.textContent = guide.installCommand || "";
+
+    if (setupSteps) {
+      const steps = Array.isArray(guide.setupSteps) ? guide.setupSteps : [];
+      setupSteps.replaceChildren(...steps.map((step, index) => {
+        const item = document.createElement("li");
+        item.innerHTML = `<strong>Крок ${index + 1}.</strong> ${step}`;
+        return item;
+      }));
+    }
+  }
+
+  async function copyText(button, text, okLabel = "Скопійовано", failLabel = "Не вдалося скопіювати") {
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = okLabel;
+    } catch (_error) {
+      button.textContent = failLabel;
+    }
+    setTimeout(() => {
+      if (button.id === "copy-install") button.textContent = "Копіювати команду";
+      if (button.id === "copy-restart") button.textContent = "Копіювати restart";
+    }, 1800);
   }
 
   async function checkService(options = {}) {
@@ -141,7 +214,7 @@
   function friendlyServiceError(error) {
     const message = String(error?.message || error);
     if (/Failed to fetch|NetworkError|ERR_CONNECTION_REFUSED|unreachable/i.test(message)) {
-      return "Локальна служба ще не підключена. Відкрийте налаштування AI Neural Reader — там три кроки: команда встановлення, токен і кнопка «Під’єднати».";
+      return "Локальна служба ще не підключена. Відкрийте налаштування AI Neural Reader — там покрокова інструкція для вашої ОС.";
     }
     if (/premium required/i.test(message)) {
       return "Ця мова входить у Premium. Вставте ліцензійний ключ нижче.";
@@ -152,9 +225,13 @@
     return message;
   }
 
-  async function copyInstallCommand() {
-    const command = helperInstallCommand();
-    const button = document.getElementById("copy-install");
+  async function copyInstallCommand(event) {
+    const button = event?.currentTarget || document.getElementById("copy-install");
+    const command = activePlatformGuide.installCommand || "";
+    if (!command) {
+      button.textContent = "Недоступно на цій платформі";
+      return;
+    }
     try {
       await navigator.clipboard.writeText(command);
       button.textContent = "Скопійовано";
@@ -168,6 +245,12 @@
       button.textContent = "Виділено — Ctrl+C";
     }
     setTimeout(() => { button.textContent = "Копіювати команду"; }, 1800);
+  }
+
+  async function copyRestartCommand(event) {
+    const button = event.currentTarget;
+    const command = activePlatformGuide.restartCommand || "";
+    await copyText(button, command);
   }
 
   async function saveToken() {
@@ -190,8 +273,9 @@
         await chrome.storage.local.remove(tokenStorageKey);
       }
       result.className = "hint error";
+      const tokenHint = activePlatformGuide.tokenPath || "~/.config/ai-tts-helper/token";
       if (status?.errorCode === "unauthorized" || status?.state === "unauthorized") {
-        result.textContent = "Токен не підходить. Скопіюйте актуальний рядок з ~/.config/ai-tts-helper/token або з виводу інсталятора і спробуйте знову.";
+        result.textContent = `Токен не підходить. Скопіюйте актуальний рядок з ${tokenHint} або з виводу інсталятора.`;
       } else if (status?.errorCode === "unreachable" || status?.state === "unreachable") {
         result.textContent = "Службу не знайдено на 127.0.0.1:8765. Спочатку встановіть або запустіть helper (кроки вище).";
       } else {
@@ -286,7 +370,6 @@
     const result = document.getElementById("test-result");
     const settings = readForm();
     const requestId = `options-${Date.now()}-${crypto.randomUUID()}`;
-    // cspell:disable
     const samples = {
       uk: "Вітаю! Це природний український голос для ваших AI-чатів.",
       ru: "Здравствуйте! Это естественный русский голос для ваших AI-чатов.",
@@ -296,7 +379,6 @@
       fr: "Bonjour. Voici une voix française naturelle pour vos chats IA.",
       pl: "Cześć. To naturalny polski głos do twoich czatów AI."
     };
-    // cspell:enable
     const text = samples[language] || samples.en;
     button.disabled = true;
     result.className = "hint";
@@ -337,6 +419,8 @@
 
   async function initialize() {
     populateVoices();
+    activePlatformGuide = await loadPlatformGuide();
+    renderPlatformSetup(activePlatformGuide);
     const stored = await chrome.storage.local.get(shared.DEFAULT_SETTINGS);
     render(shared.normalizeSettings(stored));
     const privateSettings = await chrome.storage.local.get({ [tokenStorageKey]: "", [premiumStorageKey]: "" });
@@ -346,9 +430,9 @@
     if (premiumLink && AI_NTTS_CONFIG.premiumContactUrl) premiumLink.href = AI_NTTS_CONFIG.premiumContactUrl;
     const setupLink = document.getElementById("helper-setup-link");
     if (setupLink && AI_NTTS_CONFIG.helperSetupUrl) setupLink.href = AI_NTTS_CONFIG.helperSetupUrl;
-    const installCommand = document.getElementById("install-command");
-    if (installCommand) installCommand.textContent = helperInstallCommand();
     document.getElementById("copy-install").addEventListener("click", copyInstallCommand);
+    const copyRestart = document.getElementById("copy-restart");
+    if (copyRestart) copyRestart.addEventListener("click", copyRestartCommand);
     for (const input of Object.values(elements)) input.addEventListener("input", scheduleSave);
     document.getElementById("save-token").addEventListener("click", saveToken);
     document.getElementById("clear-token").addEventListener("click", clearToken);
@@ -372,6 +456,11 @@
     });
     await checkService();
     await renderLocalUsage();
+    const session = await chrome.storage.session.get({ aiNttsFocusSetup: false });
+    if (session.aiNttsFocusSetup) {
+      await chrome.storage.session.remove("aiNttsFocusSetup");
+      focusSetupSection();
+    }
   }
 
   initialize().catch((error) => {

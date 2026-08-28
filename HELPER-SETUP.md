@@ -1,10 +1,12 @@
 # Local helper distribution requirement
 
-AI Neural Reader 1.1.2 очікує локальну службу 1.1.0 на `http://127.0.0.1:8765`.
+AI Neural Reader **1.1.4** очікує локальну службу **1.1.0** на `http://127.0.0.1:8765`.
 
-## Швидкий старт (Linux)
+Розширення **автоматично визначає ОС** (Linux, Windows, macOS, ChromeOS) через `chrome.runtime.getPlatformInfo` і показує **готову команду встановлення** у Settings та на сторінці чату. Chrome **не може** сам запускати термінал або інсталятор — це обмеження безпеки на всіх платформах.
 
-У Settings розширення є кнопка «Копіювати команду». Еквівалент:
+## Linux
+
+У Settings натисніть «Копіювати команду». Еквівалент:
 
 ```bash
 curl -fL -o /tmp/ai-neural-reader-install-helper.sh \
@@ -16,11 +18,10 @@ curl -fL -o /tmp/ai-neural-reader-install-helper.sh \
 
 - ставить user systemd unit `ai-tts-helper.service` без root;
 - генерує або **зберігає** існуючий pairing token (повторний запуск безпечний);
-- при повторному запуску робить `systemctl --user restart`, щоб підняти оновлений код;
 - за замовчуванням додає українську та російську Piper-моделі з перевіркою SHA-256;
 - друкує токен і шлях `~/.config/ai-tts-helper/token`.
 
-Вставте токен у Settings і натисніть «Під’єднати». Якщо служба вже встановлена, але не відповідає:
+Перезапуск:
 
 ```bash
 systemctl --user enable ai-tts-helper.service
@@ -29,30 +30,82 @@ systemctl --user restart ai-tts-helper.service
 
 Видалення: `~/.local/share/ai-neural-reader/uninstall.sh` (`--purge` також прибирає token і конфіг).
 
-Публічна сторінка: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`.
+## Windows
+
+У Settings скопіюйте PowerShell-команду або виконайте:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=$env:TEMP\ai-neural-reader-install-helper.ps1; Invoke-WebRequest -Uri 'https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper.ps1' -OutFile $p; & $p"
+```
+
+Потрібні **Python 3.10+** і **PowerShell 5.1+**. Інсталятор:
+
+- створює Scheduled Task `AI-Neural-Reader-Helper` (запуск при вході користувача);
+- token: `%USERPROFILE%\.config\ai-tts-helper\token`;
+- файли: `%USERPROFILE%\.local\share\ai-neural-reader\`.
+
+Перезапуск:
+
+```powershell
+Stop-ScheduledTask -TaskName 'AI-Neural-Reader-Helper' -ErrorAction SilentlyContinue
+Start-ScheduledTask -TaskName 'AI-Neural-Reader-Helper'
+```
+
+Видалення: `%USERPROFILE%\.local\share\ai-neural-reader\uninstall.ps1` (параметр `-Purge` прибирає token).
+
+## macOS
+
+У Settings скопіюйте команду для Terminal або виконайте:
+
+```bash
+curl -fL -o /tmp/ai-neural-reader-install-helper-macos.sh \
+  https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper-macos.sh \
+  && bash /tmp/ai-neural-reader-install-helper-macos.sh
+```
+
+Потрібні **python3** (Xcode CLT або python.org) і **curl**. Інсталятор:
+
+- створює LaunchAgent `com.ainr.tts-helper`;
+- token: `~/.config/ai-tts-helper/token`;
+- лог: `~/.local/share/ai-neural-reader/helper.log`.
+
+Перезапуск:
+
+```bash
+launchctl kickstart -k gui/$UID/com.ainr.tts-helper
+```
+
+Видалення: `~/.local/share/ai-neural-reader/uninstall-macos.sh` (`--purge` прибирає token).
+
+## ChromeOS (Chromebook)
+
+Увімкніть **Linux (Crostini)** у Settings Chrome OS, відкрийте термінал Linux і виконайте **Linux-команду** з розділу Linux вище. Helper працює всередині контейнера penguin, не в самому Chrome.
+
+## Android / мобільний Chrome
+
+Локальний helper **не підтримується**. Використовуйте desktop Chrome на Linux, Windows або macOS.
+
+## Після встановлення
+
+1. Скопіюйте pairing token з виводу інсталятора або з token-файлу.
+2. AI Neural Reader → Settings → Helper token → **«Під’єднати»**.
+3. Оновіть сторінку AI-чату.
 
 ## Стани в Settings
 
-Розширення само опитує `127.0.0.1:8765` і показує один із станів:
-
 1. **Службу не знайдено** — helper не встановлений або зупинений.
 2. **Служба працює · потрібен токен** — `/health` ok, токена ще немає.
-3. **Токен не підходить** — токен є, але helper відхилив його (401).
+3. **Токен не підходить** — helper відхилив token (401).
 4. **Підключено** — pairing підтверджено.
 
-## Можливості служби
+## Публічний Gist
 
-- Microsoft Neural Voices для 7 мов (по два голоси);
-- автовизначення мови;
-- локальний Piper для мов зі встановленими моделями (у комплекті — UK/RU);
-- token-protected `/stats` (чотири агрегати в RAM);
-- ліміт запиту ~22 с;
-- Premium (EN/ES/DE/FR/PL): SHA-256 у `premium-allowlist.txt` або `premium-token`; ключ — `python3 tools/issue-premium-key.py`.
+`https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`
+
+Bootstrap-скрипти (`install-helper.sh`, `install-helper.ps1`, `install-helper-macos.sh`) завантажують файли з Gist і перевіряють `MANIFEST.sha256` перед запуском платформного `install.*`.
 
 ## Стан дистрибуції
 
-1. Публічний installer на Gist синхронізовано з `helper-service-1.1.0/` і `MANIFEST.sha256`.
-2. Bootstrap перевіряє файли за SHA-256 перед запуском `install.sh`.
-3. Support URL указано в семи локалізованих описах і в чернетці Chrome Web Store.
-4. Helper не входить у Store ZIP — лише файли розширення з `manifest.json` у корені.
-5. Online Neural Voices потребують явної згоди; Piper лишається локальним.
+1. Джерело: `helper-service-1.1.0/` (Linux, Windows, macOS installers).
+2. Helper **не входить** у Store ZIP — лише файли розширення.
+3. Online Neural Voices потребують явної згоди; Piper лишається локальним.
