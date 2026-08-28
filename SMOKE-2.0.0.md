@@ -9,6 +9,25 @@ Manual verification before Store submit (`2.0.0`). Run on **each** supported des
 - **Do not** open terminal / run install scripts.
 - Load unpacked `extension-2.0.0/` or install dev ZIP.
 
+## Backend selection (2.0 canon)
+
+Smoke records the **actual** backend used — not a platform-specific expectation:
+
+```text
+Local Neural ready → Local Neural
+else System TTS available → System TTS
+else Legacy Helper, only if Advanced + paired
+else preparation / error UI
+```
+
+Examples that are all **PASS**:
+
+- Windows: Local Neural on first 🔊 (bundled UK/RU ready).
+- Windows: System TTS first, Local Neural after models warm up.
+- Linux: Local Neural even when `chrome.tts` has no matching voice.
+
+**FAIL** examples: setup/helper gate before any backend attempt; no speech; pause/resume/stop broken; unexpected terminal/install prompt.
+
 ## Core scenario (Phase 4 gate)
 
 On every platform:
@@ -25,7 +44,37 @@ fresh Chrome profile
 → stop
 ```
 
-Both must PASS before Store upload.
+**Store gate (critical):**
+
+> Clean Chrome + extension installed + no Helper + no terminal → press 🔊 → hear normal speech; pause / resume / stop work.
+
+Record which backend actually ran (`local-neural` or `system-tts`). Either is PASS if speech and controls work.
+
+## Per-OS verification card
+
+Copy one block per platform and fill in after manual run:
+
+```text
+OS:
+Chrome version:
+Fresh profile: YES
+Legacy Helper installed: NO
+
+Install: PASS/FAIL
+Settings = Ready: PASS/FAIL
+
+🔊 speech: PASS/FAIL
+Backend actually used: local-neural / system-tts
+Pause: PASS/FAIL
+Resume: PASS/FAIL
+Stop: PASS/FAIL
+
+Auto Read: PASS/FAIL
+Unexpected setup/helper prompt: YES/NO
+
+Result: PASS/FAIL
+Notes:
+```
 
 ## Optional automated smoke (Local Neural)
 
@@ -52,29 +101,30 @@ Prerequisite: `npm install --no-save playwright && npx playwright install chromi
 
 **Manual chat scenario** (fresh profile, no helper, ChatGPT 🔊):
 
-| Platform | 🔊 speech | pause | resume | stop | Notes |
-|----------|-----------|-------|--------|------|-------|
-| Windows | pending | pending | pending | pending | Owner verify before Store |
-| macOS | pending | pending | pending | pending | Owner verify before Store |
-| ChromeOS | pending | pending | pending | pending | Owner verify before Store |
-| Linux | pending | pending | pending | pending | Local Neural automated PASS (`neural-smoke`); full chat UI pending owner |
+| Platform | Result | Backend | 🔊 | pause | resume | stop | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Windows | pending | — | pending | pending | pending | pending | Owner verify before Store |
+| macOS | pending | — | pending | pending | pending | pending | Owner verify before Store |
+| ChromeOS | pending | — | pending | pending | pending | pending | Owner verify before Store |
+| Linux | pending | — | pending | pending | pending | pending | `neural-smoke` PASS; full chat UI pending owner |
 
 Phase 1–3 automated contract checks: `node tools/tts-contract-check.mjs` — PASS.
 
 - [x] Phase 3 ONNX path verified (neural-smoke UK/RU)
 - [ ] Phase 4 full chat UI on all four platforms (owner gate before Store submit)
 
-## Phase 1 milestone (System TTS)
+## Phase 1 milestone (Zero Setup path)
 
 - [ ] Helper absent or disabled.
-- [ ] 🔊 does **not** open setup/helper gate before System TTS attempt.
-- [ ] Win/macOS/Cros: speech via system voice when available.
-- [ ] Pause/resume/stop work for system session.
+- [ ] 🔊 does **not** open setup/helper gate before backend attempt.
+- [ ] Speech heard via Local Neural and/or System TTS (record actual backend).
+- [ ] Pause/resume/stop work for the active session.
 
 ## Phase 3 milestone (Local Neural)
 
-- [ ] Linux clean Chrome, no helper: UK/RU speech via Local Neural.
+- [ ] UK/RU speech via Local Neural when bundled models are ready (any platform).
 - [ ] Real path: `text → inference → audio → offscreen → sound` (not just model download UI).
+- [ ] Linux: missing `chrome.tts` voice is **not** a FAIL if Local Neural works.
 
 ## Advanced (optional)
 
@@ -88,14 +138,20 @@ Phase 1–3 automated contract checks: `node tools/tts-contract-check.mjs` — P
 
 ## Settings
 
-- [ ] Status shows **Ready** when System TTS voices exist.
+- [ ] Status shows **Ready** when extension can speak (Local Neural and/or System TTS).
 - [ ] Helper install UI only under Advanced section.
 
-## Build verification
+## After four platform PASS
+
+1. Fill verification cards and table above.
+2. Rebuild and verify:
 
 ```bash
 sh tools/build-release.sh
 node tools/release-check.mjs
 ```
 
-Both must PASS before Store upload.
+1. Confirm final SHA-256 in `CHECKSUMS.txt` (and docs if hash changed).
+2. Upload `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` per [UPLOAD-MAP.md](UPLOAD-MAP.md).
+
+Both build steps must PASS before Store upload.

@@ -54,7 +54,7 @@ See `UPLOAD-MAP.md` and `HELPER-SETUP.md` for Dashboard fields and per-OS comman
 
 **Result:** 2.0.0 code + automated checks PASS. **Store submit** only after Phase 4 manual chat smoke on all desktop platforms (see `SMOKE-2.0.0.md`).
 
-### Package integrity — PASS
+### Package integrity — PASS (2.0.0)
 
 - Manifest V3; version `2.0.0`; minimum Chrome `116`; default locale `en`.
 - Permissions: `storage`, `contextMenus`, `offscreen`, `tts`; loopback host permission for optional Legacy Helper only.

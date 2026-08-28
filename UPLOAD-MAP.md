@@ -50,7 +50,7 @@
 
 ## Localized listings
 
-Для кожної локалі: Package name/summary з `_locales/<locale>/messages.json`, Detailed description з `listings/<locale>.md`, п'ять скрinшотів з `screenshots/<locale>/`.
+Для кожної локалі: Package name/summary з `_locales/<locale>/messages.json`, Detailed description з `listings/<locale>.md`, п'ять скріншотів з `screenshots/<locale>/`.
 
 ## Privacy and distribution fields
 

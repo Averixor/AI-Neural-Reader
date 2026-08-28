@@ -115,7 +115,7 @@ AI Neural Reader додає кнопки озвучування на підтр�
 
 AI Neural Reader не містить реклами й не продає дані користувачів. Розширення не надсилає аналітику розробнику або сторонньому сервісу аналітики. У типовому **2.0.0** озвучування залишається на пристрої (System TTS або bundled Local Neural). Зовнішня передача можлива лише в необов’язковому Advanced helper-шляху — обраний текст і параметри синтезу Microsoft після явної згоди на online Neural Voices.
 
-### Chrome Web Store Limited Use
+### Chrome Web Store Limited Use (UK)
 
 Використання інформації, отриманої через Google API, відповідатиме Chrome Web Store User Data Policy, зокрема вимогам Limited Use.
 

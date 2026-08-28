@@ -5,7 +5,7 @@ Canonical technical specification for the Zero Setup product line.
 ## Product lines
 
 | Line | Directory | Role |
-|------|-----------|------|
+| --- | --- | --- |
 | Legacy / Advanced | `extension-1.1.4/` | Stable helper-centric release. **Do not modify** for 2.x work. |
 | Zero Setup | `extension-2.0.0/` | Primary development. Helper is never mandatory. |
 
@@ -49,7 +49,7 @@ fresh Chrome profile
 ```
 
 | Platform | Primary path | Fallback without helper |
-|----------|--------------|-------------------------|
+| --- | --- | --- |
 | Windows / macOS / ChromeOS | System TTS — often instant | Local Neural when preferred/ready |
 | Linux | Local Neural when no system voice | System TTS if voice exists; else model prep UI |
 
@@ -150,7 +150,7 @@ Premium must **not** block Zero Setup when a system voice exists for EN/DE/FR/PL
 ## Privacy summary
 
 | Backend | Data leaves device? |
-|---------|---------------------|
+| --- | --- |
 | System TTS | OS-local synthesis |
 | Local Neural | Extension-local inference |
 | Legacy Helper | Optional loopback; Microsoft only with explicit online consent |
@@ -158,7 +158,7 @@ Premium must **not** block Zero Setup when a system voice exists for EN/DE/FR/PL
 ## Roadmap
 
 | Phase | Milestone | Store gate? |
-|-------|-----------|-------------|
+| --- | --- | --- |
 | 0 | `ARCHITECTURE-2.0.0.md`, `extension-2.0.0/` scaffold, build/check | No |
 | 1 | System TTS, playback-session, remove hard helper gate | Milestone only |
 | 2 | backend-manager, Legacy Advanced toggle | No |
@@ -170,7 +170,7 @@ Do **not** mix Phase 1 (system TTS) and Phase 3 (WASM) in one PR.
 ## SemVer
 
 | Manifest | When |
-|----------|------|
+| --- | --- |
 | 2.0.0 | Store Zero Setup (Phase 4 passed) |
 | 2.0.x | Patch |
 | 2.1.0 | Compatible feature |
@@ -181,7 +181,7 @@ Do **not** mix Phase 1 (system TTS) and Phase 3 (WASM) in one PR.
 Bundled Local Neural assets in [`extension-2.0.0/neural/`](extension-2.0.0/neural/):
 
 | Language | Piper model | Input | Phonemizer |
-|----------|-------------|-------|------------|
+| --- | --- | --- | --- |
 | Ukrainian | `uk_UA-ukrainian_tts-medium` | Direct text (3 speakers) | Built into model |
 | Russian | `ru_RU-denis-medium` | Phonemes | MIT [`ru-g2p.js`](extension-2.0.0/neural/runtime/ru-g2p.js) (no GPL eSpeak bundle) |
 
