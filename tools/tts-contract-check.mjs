@@ -1,0 +1,283 @@
+#!/usr/bin/env node
+
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const extension = join(root, "extension-2.0.0");
+
+function source(path) {
+  return readFileSync(join(extension, path), "utf8");
+}
+
+function load(path, context) {
+  vm.runInContext(source(path), context, { filename: path });
+}
+
+function clone(value) {
+  return value === undefined ? undefined : structuredClone(value);
+}
+
+function makeStorageArea(initial = {}) {
+  const values = clone(initial);
+  return {
+    values,
+    async get(query = null) {
+      if (query === null || query === undefined) return clone(values);
+      if (typeof query === "string") return { [query]: clone(values[query]) };
+      if (Array.isArray(query)) {
+        return Object.fromEntries(query.map((key) => [key, clone(values[key])]));
+      }
+      const result = clone(query);
+      for (const key of Object.keys(query)) {
+        if (Object.hasOwn(values, key)) result[key] = clone(values[key]);
+      }
+      return result;
+    },
+    async set(patch) {
+      Object.assign(values, clone(patch));
+    },
+    async remove(keys) {
+      for (const key of Array.isArray(keys) ? keys : [keys]) delete values[key];
+    },
+    async clear() {
+      for (const key of Object.keys(values)) delete values[key];
+    }
+  };
+}
+
+function makeContext(extra = {}) {
+  const context = {
+    console,
+    crypto: { randomUUID },
+    Promise,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval: () => undefined,
+    ...extra
+  };
+  context.globalThis = context;
+  vm.createContext(context);
+  return context;
+}
+
+async function testPlaybackSessions() {
+  {
+    const session = makeStorageArea();
+    const notifications = [];
+    const context = makeContext({
+      chrome: {
+        storage: { session },
+        tabs: { sendMessage: async (tabId, message) => notifications.push({ tabId, message }) }
+      },
+      AI_NTTS_SYSTEM_TTS: {
+        resolveVoiceName: async () => "Test voice",
+        speak: async (_text, options) => {
+          options.onEvent({ type: "start" });
+          options.onEvent({ type: "end" });
+        },
+        stop: async () => undefined,
+        pause: async () => undefined,
+        resume: async () => undefined,
+        isSpeaking: async () => false,
+        hasVoiceForLanguage: async () => true
+      }
+    });
+    load("tts/playback-session.js", context);
+    const result = await context.AI_NTTS_PLAYBACK.speakSystem("коротко", { language: "ru" }, 7);
+    assert.equal(result.ok, true);
+    assert.equal(result.completed, true, "a terminal event before speak() resolves must not resurrect a session");
+    const status = await context.AI_NTTS_PLAYBACK.sessionStatus(result.sessionId);
+    assert.equal(status.status, "ended");
+    assert.equal(session.values.activeTtsSession, undefined);
+    assert(notifications.some(({ message }) => message.status === "ended"));
+  }
+
+  {
+    const session = makeStorageArea();
+    const calls = [];
+    const context = makeContext({
+      chrome: {
+        storage: { session },
+        tabs: { sendMessage: async () => undefined }
+      },
+      AI_NTTS_SYSTEM_TTS: {
+        resolveVoiceName: async () => "Test voice",
+        speak: async () => calls.push("speak"),
+        stop: async () => calls.push("stop"),
+        pause: async () => calls.push("pause"),
+        resume: async () => calls.push("resume"),
+        isSpeaking: async () => true,
+        hasVoiceForLanguage: async () => true
+      }
+    });
+    load("tts/playback-session.js", context);
+    const result = await context.AI_NTTS_PLAYBACK.speakSystem("тест", { language: "ru" }, 9);
+    assert.equal(result.completed, false);
+    await context.AI_NTTS_PLAYBACK.controlSystem(result.sessionId, "pause");
+    assert.equal((await context.AI_NTTS_PLAYBACK.sessionStatus(result.sessionId)).status, "paused");
+    await context.AI_NTTS_PLAYBACK.controlSystem(result.sessionId, "resume");
+    assert.equal((await context.AI_NTTS_PLAYBACK.sessionStatus(result.sessionId)).status, "playing");
+    await context.AI_NTTS_PLAYBACK.controlSystem(result.sessionId, "stop");
+    assert.equal((await context.AI_NTTS_PLAYBACK.sessionStatus(result.sessionId)).status, "cancelled");
+    assert.deepEqual(calls, ["speak", "pause", "resume", "stop"]);
+  }
+}
+
+async function testBackendSelection() {
+  const state = {
+    localSupported: true,
+    localState: "packaged",
+    systemVoice: false,
+    helper: false,
+    prepCalls: 0
+  };
+  const context = makeContext({
+    AI_NTTS_LOCAL_NEURAL: {
+      isSupported: () => state.localSupported,
+      speak: async () => ({ ok: true, backend: "local-neural", sessionId: "local" })
+    },
+    AI_NTTS_MODEL_MANAGER: {
+      status: async () => ({
+        ok: state.localState !== "error",
+        supported: state.localSupported,
+        packaged: state.localSupported,
+        state: state.localState,
+        error: state.localState === "error" ? "model failed" : ""
+      }),
+      startBackgroundPrep: async () => {
+        state.prepCalls += 1;
+        return { ok: true };
+      }
+    },
+    AI_NTTS_SYSTEM_TTS: {
+      hasVoiceForLanguage: async () => state.systemVoice
+    },
+    AI_NTTS_PLAYBACK: {
+      speakSystem: async () => ({ ok: true, backend: "system", sessionId: "system" })
+    },
+    AI_NTTS_LEGACY_HELPER: {
+      isAvailable: async () => state.helper
+    },
+    AI_NTTS_OFFSCREEN_BRIDGE: {
+      stopActiveBuffer: async () => ({ ok: true }),
+      startBuffer: async ({ backend }) => ({ ok: true, backend, sessionId: backend })
+    }
+  });
+  load("tts/backend-manager.js", context);
+
+  state.localState = "ready";
+  state.systemVoice = true;
+  assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend, "local-neural");
+
+  state.localState = "packaged";
+  assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend, "system");
+  assert.equal(state.prepCalls, 1, "system TTS should trigger background Local Neural preparation");
+
+  state.systemVoice = false;
+  assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend, "local-neural");
+
+  state.localState = "error";
+  state.helper = true;
+  assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend, "legacy");
+
+  state.helper = false;
+  assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend, "none");
+
+  state.localSupported = false;
+  state.systemVoice = true;
+  const system = await context.AI_NTTS_BACKEND_MANAGER.speak("hello", { language: "en" });
+  assert.equal(system.backend, "system");
+}
+
+async function testConcurrentModelState() {
+  const local = makeStorageArea();
+  const context = makeContext({
+    chrome: { storage: { local } },
+    AI_NTTS_LOCAL_NEURAL: {
+      SUPPORTED_LANGUAGES: ["uk", "ru"],
+      normalizeLanguage: (language) => (["uk", "ru"].includes(language) ? language : ""),
+      isSupported: (language) => ["uk", "ru"].includes(language),
+      status: async (language) => ({ ok: true, supported: true, packaged: true, state: "packaged", language }),
+      prepareModel: async (language) => {
+        await new Promise((resolvePromise) => setTimeout(resolvePromise, language === "uk" ? 20 : 5));
+        return { ok: true, state: "ready", language, voiceId: `${language}-voice` };
+      }
+    }
+  });
+  load("tts/model-manager.js", context);
+  await Promise.all([
+    context.AI_NTTS_MODEL_MANAGER.startBackgroundPrep("uk"),
+    context.AI_NTTS_MODEL_MANAGER.startBackgroundPrep("ru")
+  ]);
+  const stored = await context.AI_NTTS_MODEL_MANAGER.readPrepState();
+  assert.equal(stored.uk.state, "ready");
+  assert.equal(stored.ru.state, "ready");
+}
+
+function testRussianG2P() {
+  const context = makeContext();
+  load("neural/runtime/ru-g2p.js", context);
+  const config = JSON.parse(source("neural/models/ru/ru_RU-denis-medium.onnx.json"));
+  const samples = [
+    "Привет, мир!",
+    "Сегодня 28 августа 2026 года.",
+    "Ёж, съешь ещё этих мягких французских булок."
+  ];
+  for (const sample of samples) {
+    const phonemes = context.AI_NTTS_RU_G2P.phonemize(sample).replace(/\u0361/gu, "");
+    assert(phonemes.length > 3, `empty phonemes for: ${sample}`);
+    assert(!/[А-Яа-яЁё]/u.test(phonemes), `Cyrillic leaked into phonemes: ${phonemes}`);
+    const unsupported = [...new Set([...phonemes].filter((character) => (
+      !config.phoneme_id_map[character] && !/[\p{P}\p{S}\s]/u.test(character)
+    )))];
+    assert.deepEqual(unsupported, [], `unsupported Russian phonemes: ${unsupported.join(" ")}`);
+  }
+}
+
+function testStaticContracts() {
+  const manifest = JSON.parse(source("manifest.json"));
+  assert.equal(
+    manifest.content_security_policy?.extension_pages,
+    "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  );
+  assert.equal(manifest.version, "2.0.0");
+  assert(manifest.permissions.includes("tts"));
+
+  const background = source("background.js");
+  const content = source("content.js");
+  const offscreen = source("offscreen.js");
+  const playback = source("tts/playback-session.js");
+  const shared = source("shared.js");
+  const messageCode = `${background}\n${content}\n${offscreen}`;
+  assert(!messageCode.includes("dataUrl"), "audio dataUrl must not cross extension messages");
+  assert(!messageCode.includes("AI_NTTS_PLAY_AUDIO"), "legacy audio message path must be removed");
+  assert(!messageCode.includes("AI_NTTS_SYNTHESIZE"), "synthesis must remain inside offscreen");
+  assert(!playback.includes("chrome.tts.onEvent"), "chrome.tts has no global onEvent contract");
+  assert(!content.includes("ensureHelperReady"), "default content path must not require helper setup");
+  assert(/legacyHelperEnabled:\s*false/.test(shared), "Legacy Helper must default to disabled");
+
+  execFileSync("sha256sum", ["-c", "ASSETS.sha256"], {
+    cwd: join(extension, "neural"),
+    stdio: "pipe"
+  });
+}
+
+await testPlaybackSessions();
+await testBackendSelection();
+await testConcurrentModelState();
+testRussianG2P();
+testStaticContracts();
+
+console.log("TTS contract check PASS");
+console.log("- system session events and controls");
+console.log("- Local Neural/System/Legacy selection order");
+console.log("- concurrent UA/RU model preparation state");
+console.log("- Russian G2P model-symbol coverage");
+console.log("- offscreen messaging and asset hashes");

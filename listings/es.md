@@ -8,6 +8,15 @@ AI Neural Reader: voz para chats de IA
 
 Escucha chats de IA con voces neuronales naturales en ucraniano, ruso, inglés, español, alemán, francés y polaco.
 
+## Zero Setup 2.0.0 upload note
+
+Para la ficha Store **2.0.0** (no cambie Package name/summary arriba):
+
+- **Zero Setup:** 🔊 sin instalar helper.
+- **UK/RU:** Local Neural incluido, síntesis en el dispositivo.
+- **Otros idiomas:** voces del sistema Chrome; Premium no bloquea el uso normal.
+- **Legacy Helper:** solo modo Advanced opcional.
+
 ## Detailed description
 
 AI Neural Reader convierte las respuestas escritas de los chats de IA en voz natural. Pulsa el botón de reproducción junto a una respuesta y continúa trabajando, estudiando o descansando mientras la extensión lee el texto en voz alta.

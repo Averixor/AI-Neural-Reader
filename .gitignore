@@ -11,3 +11,6 @@ token
 
 # Local full-tree snapshot for external review (not a Store package)
 AI-Neural-Reader.zip
+
+# 2.0.0 Store ZIP (~127 MB bundled neural models) — build locally; exceeds GitHub 100 MB limit
+AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip

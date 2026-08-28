@@ -1,12 +1,32 @@
 # Chrome Web Store upload map
 
-## Package
+## Package — Legacy line (1.1.4)
 
 - ZIP: `AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip`
-- SHA-256: `645a5fc955c62e7482f92c8df3dbd5a4a52ebe032ee4bed225644644e2a97bf1`
+- SHA-256: `1f7b31a50a752cad85ada9cfae6ddf4c3cf10a323c86bde005b58982b15e5786`
 - Manifest name: localized through `_locales/*/messages.json`
 - Version: `1.1.4`
 - Default locale: `en`
+
+## Package — Zero Setup line (2.0.0)
+
+- ZIP: `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (**build locally** — ~127 MB, not tracked in git; GitHub file limit 100 MB)
+- SHA-256: `b3c7225d412aa897d8f21246a59b5fc1bed8821f2860aad5d8ce8be45e2d78bd` (after `sh tools/build-release.sh`)
+- Source: `extension-2.0.0/` (manifest `2.0.0`, bundled Local Neural UK/RU ~127 MB ZIP class)
+- Architecture: [ARCHITECTURE-2.0.0.md](ARCHITECTURE-2.0.0.md)
+- Preflight: [TECHNICAL-PREFLIGHT.md](TECHNICAL-PREFLIGHT.md) § 2.0.0
+- Smoke gate: [SMOKE-2.0.0.md](SMOKE-2.0.0.md) (manual Phase 4 required before submit)
+- Helper **not** required for default 2.0.0 playback; Legacy Helper remains optional Advanced mode only
+
+**2.0.0 upload steps (owner):**
+
+1. Run `sh tools/build-release.sh` and `node tools/release-check.mjs`.
+2. Optional: `npx playwright install chromium && node tools/neural-smoke.mjs`.
+3. Complete Phase 4 manual smoke on all target platforms.
+4. Upload **`AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip`** (verify SHA-256).
+5. Refresh privacy policy Gist if `PRIVACY-POLICY.md` changed.
+6. Use listing **Zero Setup 2.0.0 upload note** sections for Store copy refresh.
+7. Submit for review.
 
 ## Helper (Linux / Windows / macOS)
 
@@ -38,10 +58,12 @@
 - Helper download/support: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`
 - Support/contact: `averixor@outlook.com`
 
-## Фінальна здача (лише акаунт власника)
+## Фінальна здача 1.1.4 (лише акаунт власника)
 
 1. Завантажити **`AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip`** (SHA вище) замість 1.1.2.
 2. Privacy practices — зберегти чернетку після заміни ZIP.
 3. Перевірити preview (світла/темна тема).
 4. Smoke test: Linux/Windows/macOS helper install → pairing → озвучування на чаті.
 5. `Надіслати на розгляд`.
+
+Для **2.0.0** див. розділ **Package — Zero Setup line** вище.

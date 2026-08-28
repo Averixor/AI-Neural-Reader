@@ -24,7 +24,7 @@
 - Public installer/support Gist: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`.
 - `extension-1.1.4/` — джерело розширення (manifest version **1.1.4**).
 - `extension-2.0.0/` — Zero Setup розробка (manifest **2.0.0**); див. [ARCHITECTURE-2.0.0.md](ARCHITECTURE-2.0.0.md).
-- `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` — dev/build пакет 2.0 (SHA-256 у `CHECKSUMS.txt` після збірки).
+- `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` — **локальний** build-пакет 2.0 (~127 MB); не в git (ліміт GitHub 100 MB). Збірка: `sh tools/build-release.sh`; SHA-256 у `CHECKSUMS.txt`.
 - `helper-service-1.1.0/` — джерело helper.
 - `HELPER-SETUP.md` — інструкції для кожної платформи (Legacy 1.1.4).
 - `SMOKE-2.0.0.md` — cross-platform Zero Setup smoke checklist перед Store `2.0.0`.

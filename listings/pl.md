@@ -8,6 +8,15 @@ AI Neural Reader: głos dla czatów AI
 
 Słuchaj czatów AI naturalnymi głosami po ukraińsku, rosyjsku, angielsku, hiszpańsku, niemiecku, francusku i polsku.
 
+## Zero Setup 2.0.0 upload note
+
+Dla opisu Store **2.0.0** (nie zmieniaj Package name/summary powyżej):
+
+- **Zero Setup:** 🔊 bez instalacji helpera.
+- **UK/RU:** wbudowany Local Neural, synteza na urządzeniu.
+- **Inne języki:** głosy systemowe Chrome; Premium nie blokuje normalnego odtwarzania.
+- **Legacy Helper:** tylko opcjonalny tryb Advanced.
+
 ## Detailed description
 
 AI Neural Reader zamienia pisemne odpowiedzi z czatów AI w naturalną mowę. Kliknij przycisk odtwarzania obok odpowiedzi, a następnie kontynuuj pracę, naukę lub odpoczynek, podczas gdy rozszerzenie czyta tekst na głos.

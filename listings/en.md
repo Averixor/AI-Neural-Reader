@@ -8,6 +8,15 @@ AI Neural Reader: Neural TTS for AI chats
 
 Hear AI chats with natural neural voices in Ukrainian, Russian, English, Spanish, German, French and Polish.
 
+## Zero Setup 2.0.0 upload note
+
+For manifest **2.0.0** Store listing refresh (do not change Package name/summary above — they must match `_locales` for release-check):
+
+- **Zero Setup:** press 🔊 on supported AI chats without installing a helper.
+- **Ukrainian/Russian:** bundled Local Neural voices run fully on-device inside the extension.
+- **Other languages:** Chrome system voices when available; no Premium gate on default playback.
+- **Legacy Helper:** optional Advanced mode only (localhost Microsoft/Piper path from 1.1.4).
+
 ## Detailed description
 
 AI Neural Reader turns written AI-chat responses into natural speech. Press the playback button beside an answer — then keep working, learning or relaxing while the extension reads the text aloud.

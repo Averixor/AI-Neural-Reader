@@ -2,7 +2,9 @@
 
 **Effective date:** 27 August 2026
 
-**Extension version:** 1.1.4
+**Extension versions:** 1.1.4 (Legacy Helper line) and 2.0.0 (Zero Setup line)
+
+This policy covers both product lines. Sections labeled **2.0.0** apply only to the Zero Setup release.
 
 ## English
 
@@ -14,7 +16,19 @@ When the user explicitly starts playback or enables Auto Read, the extension pro
 
 The extension does not collect passwords, payment information, browsing history, advertising identifiers, personal profiles or the contents of messages that the user has not chosen to read.
 
-### Local helper and online Neural Voices
+### Zero Setup 2.0.0 — default speech backends
+
+Version **2.0.0** does **not** require a local helper for default playback.
+
+**System TTS (`chrome.tts`):** When the operating system provides a matching voice, Chrome synthesizes speech locally. The selected text and speech settings are processed by the OS/browser TTS stack on the device. AI Neural Reader does not send that text to the developer.
+
+**Local Neural (Ukrainian and Russian):** Bundled Piper ONNX models and ONNX Runtime Web run **inside the extension’s offscreen document** on the user’s device. Inference, audio generation and playback stay local. The selected text does not leave the device for this path. No network connection is required for bundled-model inference. The Store package includes model weights (~127 MB compressed ZIP class); they are data files, not code downloaded at runtime.
+
+**Legacy Helper (Advanced, optional):** If the user explicitly enables Legacy Helper and pairs a localhost service, behavior matches the 1.1.4 helper section below. Helper is never required in 2.0.0.
+
+Audio buffers are **not** sent through extension messaging in 2.0.0; only playback session identifiers and status are exchanged between components.
+
+### Local helper and online Neural Voices (1.1.4 and 2.0.0 Advanced)
 
 Speech requests are first sent to the AI Neural Reader helper running on the user's own computer at `127.0.0.1:8765`. Requests require a private pairing token stored in that Chrome profile.
 
@@ -26,13 +40,13 @@ If online consent is disabled, the extension uses the local Piper backend when a
 
 Chrome local storage contains speech preferences, the local helper pairing token, an optional Premium license key and four numeric reliability totals: synthesis requests, successes, failures and cache hits. The Premium key is sent only to the loopback helper to authorize extra languages. It is not sent to Microsoft. The extension does not create a per-event log and does not record event timestamps, visited AI services, URLs, page titles, chat names, selected voices, backend, message text or user identifiers. These local counters are not transmitted.
 
-While audio is active or paused, `chrome.storage.session` temporarily holds the generated audio payload, playback identifier and current position so playback can resume if Chrome recreates its offscreen audio document. When playback ends or is stopped, the active audio payload is removed. Up to 12 small terminal status records (playback identifier, status and an optional playback error, without audio or message text) may remain until the browser session ends or older records are replaced. All session storage is cleared when the browser session ends.
+While audio is active or paused, `chrome.storage.session` temporarily holds playback identifiers and status so playback can resume if Chrome recreates its offscreen audio document. In **2.0.0**, generated audio stays in the offscreen document; session storage does not hold audio payloads or message text. In **1.1.4**, session storage may temporarily hold a generated audio payload for buffer playback. When playback ends or is stopped, active audio data is removed. Up to 12 small terminal status records (playback identifier, status and an optional playback error, without audio or message text) may remain until the browser session ends or older records are replaced. All session storage is cleared when the browser session ends.
 
 The helper keeps generated audio only in a bounded in-memory cache for faster repeat playback. Its optional token-protected `/stats` endpoint returns only four in-memory totals for the current helper process: requests, successes, failures and cache hits. It does not retain per-request timestamps, language, voice, backend, character counts or message text. The audio cache and helper statistics are cleared when the helper restarts. Extension settings and the four aggregate counters remain in the Chrome profile until the user clears them or removes the extension.
 
 ### Sharing, selling and advertising
 
-AI Neural Reader has no ads and does not sell user data. It does not send analytics to the developer or any analytics provider. The only external transfer performed by the current release is the selected speech text and the voice, rate, volume and pitch settings required to synthesize it, sent to Microsoft after the user enables online Neural Voices.
+AI Neural Reader has no ads and does not sell user data. It does not send analytics to the developer or any analytics provider. In **2.0.0** default use, speech stays on-device (System TTS or bundled Local Neural). The only external transfer in the optional Advanced helper path is the selected speech text and synthesis settings sent to Microsoft after the user enables online Neural Voices (see above).
 
 ### Chrome Web Store Limited Use
 
@@ -42,8 +56,9 @@ The use of information received from Google APIs will adhere to the Chrome Web S
 
 - `storage` stores settings, the pairing token, an optional Premium license and local-only counters.
 - `contextMenus` provides the Read selected text command.
-- `offscreen` plays generated audio in Manifest V3.
-- access to `http://127.0.0.1:8765/*` connects only to the locally installed helper.
+- `offscreen` plays generated audio in Manifest V3 (including Local Neural WASM inference in 2.0.0).
+- `tts` (2.0.0) uses Chrome system voices when available.
+- access to `http://127.0.0.1:8765/*` connects only to the locally installed helper when Advanced Legacy mode is enabled.
 - site-specific content scripts add playback controls on the supported AI chat domains listed in the extension manifest.
 
 ### User controls
@@ -60,13 +75,27 @@ Questions or privacy requests: `averixor@outlook.com`.
 
 AI Neural Reader додає кнопки озвучування на підтримувані сайти AI-чатів і дає змогу читати виділений текст через контекстне меню браузера.
 
+**Версії:** 1.1.4 (Legacy Helper) та 2.0.0 (Zero Setup). Розділи **2.0.0** стосуються лише Zero Setup.
+
 ### Які дані обробляються
 
 Коли користувач явно запускає відтворення або вмикає авточитання, розширення обробляє лише текст, обраний для озвучування, і налаштування мовлення: мову, голос, швидкість, висоту й гучність.
 
 Розширення не збирає паролі, платіжні дані, історію переглядів, рекламні ідентифікатори, профілі користувачів або вміст повідомлень, які користувач не обрав для читання.
 
-### Локальна служба та онлайн Neural Voices
+### Zero Setup 2.0.0 — типові backend озвучування
+
+Версія **2.0.0** **не** вимагає локальної helper-служби для типового сценарію.
+
+**System TTS (`chrome.tts`):** якщо в ОС є відповідний голос, Chrome синтезує мовлення локально. Обраний текст і параметри мовлення обробляються TTS-стеком ОС/браузера на пристрої. Розширення не надсилає цей текст розробнику.
+
+**Local Neural (українська та російська):** вбудовані моделі Piper ONNX і ONNX Runtime Web працюють **у offscreen-документі розширення** на пристрої користувача. Інференс, створення аудіо та відтворення залишаються локальними. Обраний текст не покидає пристрій. Для bundled-моделей мережа не потрібна. Пакет Store містить ваги моделей (клас ~127 MB у ZIP); це дані, а не код, що завантажується під час роботи.
+
+**Legacy Helper (Advanced, необов’язково):** якщо користувач явно вмикає Legacy Helper і під’єднує localhost-службу, діє розділ про helper нижче (як у 1.1.4). Helper ніколи не є обов’язковим у 2.0.0.
+
+У 2.0.0 аудіобуфери **не** передаються через повідомлення розширення; між компонентами обмінюються лише ідентифікатори сесій і статуси.
+
+### Локальна служба та онлайн Neural Voices (1.1.4 і Advanced 2.0.0)
 
 Запити спочатку надсилаються локальній службі AI Neural Reader на комп'ютері користувача за адресою `127.0.0.1:8765`. Для запитів потрібен приватний токен підключення, який зберігається у відповідному профілі Chrome.
 
@@ -78,13 +107,13 @@ AI Neural Reader додає кнопки озвучування на підтр�
 
 Локальне сховище Chrome містить налаштування мовлення, токен локальної служби, необов’язковий Premium-ключ і чотири числові підсумки надійності: кількість запитів синтезу, успіхів, помилок і cache hits. Premium-ключ надсилається лише loopback-службі, щоб дозволити додаткові мови. Його не передають Microsoft. Розширення не створює журнал окремих подій і не записує час використання, відвідані AI-сервіси, URL, заголовки сторінок, назви чатів, вибрані голоси, backend, тексти повідомлень чи ідентифікатори. Ці локальні лічильники не передаються.
 
-Поки аудіо відтворюється або стоїть на паузі, `chrome.storage.session` тимчасово зберігає створене аудіо, ідентифікатор відтворення та поточну позицію. Це дає змогу відновити звук, якщо Chrome повторно створить offscreen-документ. Після завершення або зупинки активний аудіопакет видаляється. До 12 невеликих terminal-записів (ідентифікатор, статус і необов’язкова помилка відтворення, без аудіо чи тексту повідомлення) можуть залишатися до завершення браузерної сесії або витіснення старіших записів. Усе session-сховище очищується наприкінці браузерної сесії.
+Поки аудіо відтворюється або стоїть на паузі, `chrome.storage.session` тимчасово зберігає ідентифікатори відтворення та статуси. У **2.0.0** створене аудіо залишається в offscreen-документі; session-сховище не містить аудіопакетів чи тексту повідомлень. У **1.1.4** session-сховище може тимчасово зберігати аудіопакет для buffer-відтворення. Після завершення або зупинки активні аудіодані видаляються. До 12 невеликих terminal-записів (ідентифікатор, статус і необов’язкова помилка відтворення, без аудіо чи тексту повідомлення) можуть залишатися до завершення браузерної сесії або витіснення старіших записів. Усе session-сховище очищується наприкінці браузерної сесії.
 
 Локальна служба зберігає створене аудіо лише в обмеженому кеші оперативної пам'яті для швидкого повторного відтворення. Її необов'язковий захищений токеном `/stats` повертає лише чотири підсумки від поточного запуску процесу: запити, успіхи, помилки й cache hits. Служба не зберігає час, мову, голос, backend, кількість символів або текст окремих запитів. Кеш і helper stats очищуються після перезапуску служби. Налаштування та чотири агреговані лічильники залишаються у профілі Chrome, доки користувач їх не очистить або не видалить розширення.
 
 ### Передача, продаж і реклама
 
-AI Neural Reader не містить реклами й не продає дані користувачів. Розширення не надсилає аналітику розробнику або сторонньому сервісу аналітики. Єдина зовнішня передача в поточній версії — обраний для озвучування текст і потрібні для його синтезу параметри голосу, швидкості, гучності та висоти, надіслані Microsoft після ввімкнення online Neural Voices користувачем.
+AI Neural Reader не містить реклами й не продає дані користувачів. Розширення не надсилає аналітику розробнику або сторонньому сервісу аналітики. У типовому **2.0.0** озвучування залишається на пристрої (System TTS або bundled Local Neural). Зовнішня передача можлива лише в необов’язковому Advanced helper-шляху — обраний текст і параметри синтезу Microsoft після явної згоди на online Neural Voices.
 
 ### Chrome Web Store Limited Use
 
@@ -94,8 +123,9 @@ AI Neural Reader не містить реклами й не продає дан�
 
 - `storage` зберігає налаштування, токен підключення, необов’язковий Premium-ключ і локальні лічильники.
 - `contextMenus` додає команду читання виділеного тексту.
-- `offscreen` відтворює створене аудіо у Manifest V3.
-- доступ до `http://127.0.0.1:8765/*` потрібний лише для локальної служби.
+- `offscreen` відтворює аудіо у Manifest V3 (у т.ч. Local Neural WASM у 2.0.0).
+- `tts` (2.0.0) використовує системні голоси Chrome, коли вони доступні.
+- доступ до `http://127.0.0.1:8765/*` потрібний лише для локальної helper-служби в режимі Advanced Legacy.
 - site-specific content scripts додають кнопки озвучування на домени AI-чатів, зазначені у маніфесті.
 
 ### Керування користувачем

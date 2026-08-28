@@ -8,6 +8,15 @@ AI Neural Reader: Sprachausgabe für KI-Chats
 
 KI-Chats mit natürlichen Neural Voices auf Ukrainisch, Russisch, Englisch, Spanisch, Deutsch, Französisch und Polnisch hören.
 
+## Zero Setup 2.0.0 upload note
+
+Für Store-Listing **2.0.0** (Package name/summary oben unverändert lassen):
+
+- **Zero Setup:** 🔊 ohne Helper-Installation.
+- **UK/RU:** gebündeltes Local Neural, Synthese auf dem Gerät.
+- **Andere Sprachen:** Chrome-Systemstimmen; Premium blockiert Standard-Wiedergabe nicht.
+- **Legacy Helper:** nur optionaler Advanced-Modus.
+
 ## Detailed description
 
 AI Neural Reader verwandelt geschriebene Antworten aus KI-Chats in natürliche Sprache. Klicken Sie neben einer Antwort auf die Wiedergabetaste und arbeiten, lernen oder entspannen Sie weiter, während die Erweiterung den Text vorliest.

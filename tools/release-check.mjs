@@ -9,8 +9,10 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const extensionDir = join(root, "extension-1.1.2");
+const extensionDir = join(root, "extension-1.1.4");
+const extensionDir20 = join(root, "extension-2.0.0");
 const storeZip = join(root, "AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip");
+const storeZip20 = join(root, "AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip");
 const helperArchive = join(root, "AI-Neural-Reader-Helper-1.1.0.tar.gz");
 const languages = ["uk", "ru", "en", "es", "de", "fr", "pl"];
 
@@ -221,6 +223,129 @@ for (const [file, width, height] of [
   assert(info.colorType === 2, `${file} must be opaque RGB PNG`);
 }
 
+function checkExtensionZip({ label, extensionDirectory, zipPath, version, permissions, extraRuntimeFiles = [], backgroundImportSnippets = [] }) {
+  const manifest = json(join(extensionDirectory, "manifest.json"));
+  assert(manifest.manifest_version === 3, `${label} manifest_version must be 3`);
+  assert(manifest.version === version, `${label} extension version must be ${version}`);
+  assert(manifest.minimum_chrome_version === "116", `${label} minimum Chrome version must be 116`);
+  assert(manifest.default_locale === "en", `${label} default locale must be en`);
+  assert(JSON.stringify([...manifest.permissions].sort()) === JSON.stringify([...permissions].sort()), `${label} permission set changed`);
+  assert(JSON.stringify(manifest.host_permissions) === JSON.stringify(["http://127.0.0.1:8765/*"]), `${label} host permissions are not loopback-only`);
+
+  const requiredRuntimeFiles = [
+    "background.js", "config.js", "content.css", "content.js", "manifest.json",
+    "offscreen.html", "offscreen.js", "options.css", "options.html", "options.js", "platform.js", "shared.js",
+    ...extraRuntimeFiles
+  ];
+  for (const file of requiredRuntimeFiles) {
+    assert(statSync(join(extensionDirectory, file)).isFile(), `${label} missing ${file}`);
+  }
+
+  for (const script of recursiveFiles(extensionDirectory).filter((file) => file.endsWith(".js"))) {
+    checkCommand("node", ["--check", join(extensionDirectory, script)]);
+    const code = readFileSync(join(extensionDirectory, script), "utf8");
+    assert(!/\beval\s*\(/.test(code), `${label} ${script} uses eval()`);
+    assert(!/\bnew\s+Function\s*\(/.test(code), `${label} ${script} uses new Function()`);
+  }
+  for (const html of recursiveFiles(extensionDirectory).filter((file) => file.endsWith(".html"))) {
+    const code = readFileSync(join(extensionDirectory, html), "utf8");
+    assert(!/<script[^>]+src=["']https?:/i.test(code), `${label} ${html} loads remote code`);
+  }
+
+  const backgroundSource = readFileSync(join(extensionDirectory, "background.js"), "utf8");
+  for (const snippet of backgroundImportSnippets) {
+    assert(backgroundSource.includes(snippet), `${label} background must include ${snippet}`);
+  }
+
+  checkCommand("unzip", ["-t", zipPath]);
+  assert(statSync(zipPath).size < 2 * 1024 * 1024 * 1024, `${label} Store ZIP exceeds 2 GB`);
+  const zipInfo = execFileSync("zipinfo", ["-v", zipPath], { encoding: "utf8" });
+  assert(/file last modified on \(DOS date\/time\):\s+1980 Jan\s+1 00:00:00/.test(zipInfo), `${label} Store ZIP timestamps are not deterministic`);
+  const zipFiles = execFileSync("unzip", ["-Z1", zipPath], { encoding: "utf8" })
+    .split(/\r?\n/).filter((file) => file && !file.endsWith("/")).sort();
+  const sourceFiles = recursiveFiles(extensionDirectory).sort();
+  assert(JSON.stringify(zipFiles) === JSON.stringify(sourceFiles), `${label} Store ZIP file list differs from extension source`);
+
+  const extractDir = mkdtempSync(join(tmpdir(), `${label}-check-`));
+  try {
+    execFileSync("unzip", ["-qq", zipPath, "-d", extractDir]);
+    for (const file of sourceFiles) {
+      assert(sha256(join(extensionDirectory, file)) === sha256(join(extractDir, file)), `${label} Store ZIP differs at ${file}`);
+    }
+  } finally {
+    rmSync(extractDir, { recursive: true, force: true });
+  }
+}
+
+checkExtensionZip({
+  label: "2.0.0",
+  extensionDirectory: extensionDir20,
+  zipPath: storeZip20,
+  version: "2.0.0",
+  permissions: ["contextMenus", "offscreen", "storage", "tts"],
+  extraRuntimeFiles: [
+    "tts/system-tts.js",
+    "tts/playback-session.js",
+    "tts/local-neural.js",
+    "tts/model-manager.js",
+    "tts/legacy-helper.js",
+    "tts/backend-manager.js",
+    "neural/piper-engine.js",
+    "neural/runtime/ort.wasm.min.js",
+    "neural/runtime/ort-wasm-simd.wasm",
+    "neural/runtime/ru-g2p.js",
+    "neural/models/uk/uk_UA-ukrainian_tts-medium.onnx",
+    "neural/models/uk/uk_UA-ukrainian_tts-medium.onnx.json",
+    "neural/models/ru/ru_RU-denis-medium.onnx",
+    "neural/models/ru/ru_RU-denis-medium.onnx.json",
+    "neural/ASSETS.sha256",
+    "neural/THIRD-PARTY-NOTICES.md",
+    "neural/licenses/onnxruntime-1.18.0-MIT.txt",
+    "neural/licenses/phonemize-2.0.0-MIT.txt",
+    "neural/licenses/piper-voices-MIT.txt",
+    "neural/licenses/uk_UA-ukrainian_tts-medium.MODEL_CARD",
+    "neural/licenses/ru_RU-denis-medium.MODEL_CARD"
+  ],
+  backgroundImportSnippets: [
+    'importScripts(\n  "config.js",',
+    "AI_NTTS_BACKEND_MANAGER",
+    "AI_NTTS_SPEAK"
+  ]
+});
+
+const content20 = readFileSync(join(extensionDir20, "content.js"), "utf8");
+const background20 = readFileSync(join(extensionDir20, "background.js"), "utf8");
+const offscreen20 = readFileSync(join(extensionDir20, "offscreen.js"), "utf8");
+const offscreenHtml20 = readFileSync(join(extensionDir20, "offscreen.html"), "utf8");
+const playback20 = readFileSync(join(extensionDir20, "tts", "playback-session.js"), "utf8");
+const piper20 = readFileSync(join(extensionDir20, "neural", "piper-engine.js"), "utf8");
+const manifest20 = json(join(extensionDir20, "manifest.json"));
+assert(!content20.includes("ensureHelperReady"), "2.0 content must not gate playback on helper setup");
+assert(!`${content20}\n${background20}\n${offscreen20}`.includes("dataUrl"), "2.0 must not pass audio dataUrl through runtime messaging");
+assert(!`${content20}\n${background20}\n${offscreen20}`.includes("AI_NTTS_PLAY_AUDIO"), "2.0 legacy audio message path must be absent");
+assert(!`${content20}\n${background20}\n${offscreen20}`.includes("AI_NTTS_SYNTHESIZE"), "2.0 synthesis must remain inside offscreen");
+assert(!playback20.includes("chrome.tts.onEvent"), "2.0 must use per-utterance chrome.tts onEvent callbacks");
+assert(piper20.includes("ort.InferenceSession.create") && piper20.includes("session.run"), "2.0 Local Neural inference is missing");
+assert(offscreen20.includes("AI_NTTS_PIPER.synthesize") && offscreen20.includes("new Audio"), "2.0 offscreen synthesis/playback path is incomplete");
+assert(offscreenHtml20.includes("neural/runtime/ort.wasm.min.js") && offscreenHtml20.includes("neural/runtime/ru-g2p.js"), "2.0 offscreen runtime order is incomplete");
+assert(!offscreenHtml20.includes("piper_phonemize"), "2.0 still bundles the removed GPL-risk phonemizer path");
+assert(manifest20.content_security_policy?.extension_pages === "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';", "2.0 WASM CSP is incorrect");
+
+const neuralDir = join(extensionDir20, "neural");
+checkCommand("sha256sum", ["-c", "ASSETS.sha256"], neuralDir);
+assert(statSync(join(neuralDir, "models", "uk", "uk_UA-ukrainian_tts-medium.onnx")).size === 76735663, "2.0 Ukrainian model size differs");
+assert(statSync(join(neuralDir, "models", "ru", "ru_RU-denis-medium.onnx")).size === 63201294, "2.0 Russian model size differs");
+assert(sha256(join(neuralDir, "models", "uk", "uk_UA-ukrainian_tts-medium.onnx")) === "7920419ac5f6fd8b6450520f24b52ed5a319cb53dd018fbcd71c9e079cbac84f", "2.0 Ukrainian model hash differs");
+assert(sha256(join(neuralDir, "models", "ru", "ru_RU-denis-medium.onnx")) === "15fab56e11a097858ee115545d0f697fc2a316c41a291a5362349fb870411b0a", "2.0 Russian model hash differs");
+assert(sha256(join(neuralDir, "runtime", "ort.wasm.min.js")) === "90533a3fd7006df7f897c0d63c468996da5c8e430e39964d92ebe586c4996614", "2.0 ONNX Runtime JS hash differs");
+assert(sha256(join(neuralDir, "runtime", "ort-wasm-simd.wasm")) === "f533b5f21790563d7556c611c3835ac65848ee326da2689aac54ed7d9cc8c6a4", "2.0 ONNX Runtime WASM hash differs");
+assert(!recursiveFiles(neuralDir).some((file) => /piper_phonemize|ort-wasm-simd-threaded/.test(file)), "2.0 contains an unused neural runtime asset");
+
+checkCommand("node", ["--check", join(root, "tools", "tts-contract-check.mjs")]);
+checkCommand("node", ["--check", join(root, "tools", "neural-smoke.mjs")]);
+checkCommand("node", [join(root, "tools", "tts-contract-check.mjs")]);
+
 console.log("Release check PASS");
 console.log(`Store ZIP SHA-256: ${sha256(storeZip)}`);
+console.log(`Store 2.0 ZIP SHA-256: ${sha256(storeZip20)}`);
 console.log(`Helper archive SHA-256: ${sha256(helperArchive)}`);
