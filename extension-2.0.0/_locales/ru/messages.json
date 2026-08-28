@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "AI Neural Reader: озвучка AI-чатов"
+  },
+  "extDescription": {
+    "message": "Естественная озвучка AI-чатов на украинском, русском, английском, испанском, немецком, французском и польском языках."
+  },
+  "menuSpeakSelection": {
+    "message": "Озвучить выделенный текст — Neural TTS"
+  }
+}

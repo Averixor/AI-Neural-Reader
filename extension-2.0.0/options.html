@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI Neural Reader — налаштування</title>
+    <link rel="stylesheet" href="options.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">🔊</div>
+        <div>
+          <h1>AI Neural Reader</h1>
+          <p>Природні голоси для AI-чатів сімома мовами</p>
+        </div>
+      </header>
+
+      <section class="status-card" id="ready-status" aria-live="polite">
+        <span id="ready-dot" class="dot checking"></span>
+        <div>
+          <strong id="ready-title">Перевіряю готовність…</strong>
+          <small id="ready-detail">Zero Setup: озвучування через системний голос Chrome без helper.</small>
+        </div>
+        <button id="refresh-ready" type="button" class="secondary">Оновити</button>
+      </section>
+
+      <section class="model-card" id="local-neural-status">
+        <h2>Local Neural — українська та російська</h2>
+        <p class="disclosure">Обидві моделі вже входять у розширення. Текст не залишає пристрій; під час першого запуску Chrome один раз завантажує вибрану модель у пам’ять.</p>
+        <div class="model-row">
+          <div>
+            <strong>Українська</strong>
+            <small id="model-uk-state">Перевіряю модель…</small>
+          </div>
+          <button id="prepare-uk" type="button" class="secondary">Підготувати зараз</button>
+        </div>
+        <div class="model-row">
+          <div>
+            <strong>Русский</strong>
+            <small id="model-ru-state">Проверяю модель…</small>
+          </div>
+          <button id="prepare-ru" type="button" class="secondary">Подготовить сейчас</button>
+        </div>
+        <p id="model-result" class="hint" aria-live="polite"></p>
+      </section>
+
+      <details class="advanced-section" id="advanced-helper">
+        <summary>Advanced — Legacy Helper (необов’язково)</summary>
+        <label class="consent-row advanced-toggle">
+          <input id="legacyHelperEnabled" type="checkbox">
+          <span><strong>Використовувати Legacy Helper (Advanced)</strong><small>Лише якщо ви самі встановили localhost helper і під’єднали token. За замовчуванням Zero Setup працює без helper.</small></span>
+        </label>
+
+      <section class="pairing-card" id="helper-setup">
+        <h2>Підключення локальної служби</h2>
+        <p class="platform-badge-row">Визначена платформа: <strong id="platform-badge">…</strong></p>
+        <p class="disclosure" id="setup-disclosure">Chrome не дозволяє розширенню самому ставити програми на комп’ютер. Розширення автоматично визначає вашу ОС і показує команди саме для неї.</p>
+        <p id="unsupported-note" class="hint error" hidden>На цій платформі локальний helper недоступний. Використовуйте desktop Chrome на Linux, Windows або macOS.</p>
+        <p class="hint setup-prereq">Потрібно: <span id="setup-prerequisites">…</span></p>
+        <ol class="setup-steps" id="setup-steps-list"></ol>
+        <div class="setup-command-row" id="install-row">
+          <p class="install-label"><strong id="install-label">Команда встановлення:</strong></p>
+          <code id="install-command"></code>
+          <button id="copy-install" type="button" class="secondary">Копіювати команду</button>
+        </div>
+        <p class="hint setup-links"><a id="helper-setup-link" href="https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d" target="_blank" rel="noopener">Повна інструкція та перевірка файлів (Gist)</a></p>
+        <div class="token-row">
+          <label>
+            Helper token
+            <input id="helperToken" type="password" autocomplete="new-password" spellcheck="false" placeholder="Вставте токен із локального інсталятора">
+          </label>
+          <button id="save-token" type="button">Під’єднати</button>
+          <button id="clear-token" type="button" class="secondary">Від’єднати</button>
+        </div>
+        <p class="hint">Token-файл: <code id="token-path-label">~/.config/ai-tts-helper/token</code> · прочитати: <code id="token-read-command">cat ~/.config/ai-tts-helper/token</code></p>
+        <label class="consent-row">
+          <input id="onlineConsent" type="checkbox">
+          <span><strong>Використовувати онлайн Neural Voices</strong><small>Я розумію, що озвучуваний текст і потрібні параметри синтезу буде передано Microsoft. Без цієї згоди працює лише локальний Piper для встановлених моделей (у комплекті — українська та російська). Налаштування можна вимкнути будь-коли.</small></span>
+        </label>
+        <p id="pairing-result" class="hint" aria-live="polite"></p>
+      </section>
+
+      <section class="pairing-card">
+        <h2>Premium</h2>
+        <p class="disclosure">Цей ключ стосується лише необов’язкового Legacy Helper. Системні голоси Chrome та Local Neural UA/RU не блокуються Premium.</p>
+        <p class="hint"><a id="premium-contact" href="mailto:averixor@outlook.com?subject=AI%20Neural%20Reader%20Premium">Написати для Premium-ліцензії</a></p>
+        <div class="token-row">
+          <label>
+            Premium license
+            <input id="premiumLicense" type="password" autocomplete="new-password" spellcheck="false" placeholder="Вставте Premium-ключ">
+          </label>
+          <button id="save-premium" type="button">Активувати</button>
+          <button id="clear-premium" type="button" class="secondary">Вимкнути</button>
+        </div>
+        <p id="premium-result" class="hint" aria-live="polite"></p>
+      </section>
+
+      <section class="status-card" aria-live="polite">
+        <span id="status-dot" class="dot checking"></span>
+        <div>
+          <strong id="status-title">Перевіряю локальний сервіс…</strong>
+          <small id="status-detail">Розширення само перевіряє 127.0.0.1:8765. Якщо служба ще не встановлена — виконайте три кроки вище.</small>
+        </div>
+        <button id="check-service" type="button" class="secondary">Перевірити helper</button>
+      </section>
+
+      <section class="pairing-card" id="helper-troubleshoot">
+        <h2>Якщо озвучування не працює</h2>
+        <p class="disclosure">Розширення не може само встановити helper. Якщо на сторінці чату з’явилась помилка — виконайте кроки нижче або натисніть 🔊 ще раз: з’явиться інструкція для вашої ОС.</p>
+        <ol class="setup-steps">
+          <li><strong>Службу не знайдено</strong> — виконайте команду встановлення вище у вашому терміналі (<span id="platform-badge-troubleshoot">ваша ОС</span>).</li>
+          <li><strong>Потрібен token</strong> — скопіюйте рядок з інсталятора або з token-файлу (див. вище).</li>
+          <li><strong>Token не підходить</strong> — перечитайте token-файл і натисніть «Під’єднати» знову.</li>
+          <li><strong>Служба встановлена, але мовчить</strong> — перезапустіть службу (команда нижче).</li>
+        </ol>
+        <p class="install-label"><strong id="restart-label">Перезапуск служби:</strong></p>
+        <div class="setup-command-row">
+          <code id="restart-command"></code>
+          <button id="copy-restart" type="button" class="secondary">Копіювати restart</button>
+        </div>
+        <p class="hint">Перевірка здоров’я: <code id="health-check-command">curl -s http://127.0.0.1:8765/health</code> · діагностика: <code id="log-hint">journalctl --user -u ai-tts-helper.service -n 30</code></p>
+      </section>
+
+      </details>
+
+      <section>
+        <h2>Озвучування</h2>
+        <label class="toggle-row">
+          <span>
+            <strong>Автоматично читати нові відповіді</strong>
+            <small>Текст починає звучати, коли AI формує завершені речення.</small>
+          </span>
+          <input id="autoRead" type="checkbox">
+        </label>
+
+        <div class="grid two">
+          <label>
+            Мова тексту
+            <select id="languageMode">
+              <option value="auto">Визначати автоматично</option>
+              <option value="uk">Завжди українська</option>
+              <option value="ru">Всегда русский</option>
+              <option value="en">Always English</option>
+              <option value="es">Siempre español</option>
+              <option value="de">Immer Deutsch</option>
+              <option value="fr">Toujours français</option>
+              <option value="pl">Zawsze polski</option>
+            </select>
+          </label>
+          <label>
+            Мова за замовчуванням
+            <select id="defaultLanguage">
+              <option value="uk">Українська</option>
+              <option value="ru">Русский</option>
+              <option value="en">English</option>
+              <option value="es">Español</option>
+              <option value="de">Deutsch</option>
+              <option value="fr">Français</option>
+              <option value="pl">Polski</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h2>Голоси</h2>
+        <div class="voice-row">
+          <label>
+            Українська
+            <select id="voiceUk"></select>
+          </label>
+          <button id="test-uk" type="button">▶ Прослухати</button>
+        </div>
+        <div class="voice-row">
+          <label>
+            Русский
+            <select id="voiceRu"></select>
+          </label>
+          <button id="test-ru" type="button">▶ Прослушать</button>
+        </div>
+        <div class="voice-row">
+          <label>
+            English <small>Premium</small>
+            <select id="voiceEn"></select>
+          </label>
+          <button id="test-en" type="button">▶ Listen</button>
+        </div>
+        <div class="voice-row">
+          <label>
+            Español <small>Premium</small>
+            <select id="voiceEs"></select>
+          </label>
+          <button id="test-es" type="button">▶ Escuchar</button>
+        </div>
+        <div class="voice-row">
+          <label>
+            Deutsch <small>Premium</small>
+            <select id="voiceDe"></select>
+          </label>
+          <button id="test-de" type="button">▶ Anhören</button>
+        </div>
+        <div class="voice-row">
+          <label>
+            Français <small>Premium</small>
+            <select id="voiceFr"></select>
+          </label>
+          <button id="test-fr" type="button">▶ Écouter</button>
+        </div>
+        <div class="voice-row">
+          <label>
+            Polski <small>Premium</small>
+            <select id="voicePl"></select>
+          </label>
+          <button id="test-pl" type="button">▶ Posłuchaj</button>
+        </div>
+        <p class="disclosure">Zero Setup 2.0: Local Neural UA/RU працює всередині розширення; за наявності Chrome може одразу використати системний голос. Legacy Helper залишається лише необов’язковим Advanced-режимом.</p>
+        <p id="test-result" class="hint" aria-live="polite"></p>
+      </section>
+
+      <section>
+        <h2>Звучання</h2>
+        <div class="grid three">
+          <label>
+            Швидкість
+            <select id="speed">
+              <option value="0.75">0.75×</option>
+              <option value="1">1.00×</option>
+              <option value="1.05">1.05×</option>
+              <option value="1.1">1.10×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.50×</option>
+              <option value="1.75">1.75×</option>
+              <option value="2">2.00×</option>
+            </select>
+          </label>
+          <label>
+            Висота системного/Legacy голосу: <span id="pitch-value">0 Hz</span>
+            <input id="pitch" type="range" min="-50" max="50" step="5">
+          </label>
+          <label>
+            Гучність: <span id="volume-value">100%</span>
+            <input id="volume" type="range" min="0" max="1" step="0.05">
+          </label>
+        </div>
+        <p class="hint">Local Neural використовує природну висоту вбудованої моделі; швидкість і гучність застосовуються до всіх backend.</p>
+      </section>
+
+      <section>
+        <h2>Обробка тексту</h2>
+        <div class="checks">
+          <label><input id="readCode" type="checkbox"> Читати блоки коду</label>
+          <label><input id="readLinks" type="checkbox"> Читати веб-адреси</label>
+          <label><input id="stripMarkdown" type="checkbox"> Прибирати Markdown і службові позначки</label>
+        </div>
+      </section>
+
+      <section class="sites">
+        <h2>Де працює</h2>
+        <p>Кнопки <b>🔊 ⏸ ⏹ ⚙</b> з’являються біля відповідей на підтримуваних сторінках AI-чатів. На інших сайтах можна виділити текст і вибрати в контекстному меню «Озвучити виділений текст».</p>
+      </section>
+
+      <section>
+        <h2>Локальна діагностика надійності</h2>
+        <p class="hint">Зберігаються лише сумарні лічильники запитів, успіхів, помилок і влучань у кеш. Час використання, відвідані AI-сайти, тексти, URL, голоси, backend та ідентифікатори не записуються й не передаються.</p>
+        <div id="usage-grid" class="usage-grid"></div>
+        <p id="helper-stats" class="hint"></p>
+        <button id="reset-usage" type="button" class="secondary">Очистити діагностичні лічильники</button>
+      </section>
+
+      <footer>
+        <span id="save-state">Налаштування зберігаються автоматично</span>
+        <button id="reset" type="button" class="link-button">Скинути налаштування</button>
+      </footer>
+    </main>
+    <script src="config.js"></script>
+    <script src="platform.js"></script>
+    <script src="shared.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

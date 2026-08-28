@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "AI Neural Reader: głos dla czatów AI"
+  },
+  "extDescription": {
+    "message": "Słuchaj czatów AI naturalnymi głosami po ukraińsku, rosyjsku, angielsku, hiszpańsku, niemiecku, francusku i polsku."
+  },
+  "menuSpeakSelection": {
+    "message": "Czytaj zaznaczony tekst — Neural TTS"
+  }
+}
