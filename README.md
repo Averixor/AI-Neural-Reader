@@ -1,4 +1,8 @@
-# AI Neural Reader 1.1.4 — Chrome Web Store launch kit
+# AI Neural Reader — Chrome Web Store launch kit
+
+**Active development:** [Zero Setup 2.0](ARCHITECTURE-2.0.0.md) in `extension-2.0.0/` (manifest `2.0.0`).
+
+**Stable legacy line:** `extension-1.1.4/` (manifest `1.1.4`, Advanced Helper).
 
 Цей каталог містить готові матеріали для сторінки AI Neural Reader у Chrome Web Store.
 
@@ -18,9 +22,12 @@
 - `AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip` — пакет для Chrome Web Store (SHA-256 у `CHECKSUMS.txt`).
 - `AI-Neural-Reader-Helper-1.1.0.tar.gz` — companion-пакет helper (Linux + Windows + macOS installers); **не** входить у Store ZIP.
 - Public installer/support Gist: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`.
-- `extension-1.1.2/` — джерело розширення (manifest version **1.1.4**).
+- `extension-1.1.4/` — джерело розширення (manifest version **1.1.4**).
+- `extension-2.0.0/` — Zero Setup розробка (manifest **2.0.0**); див. [ARCHITECTURE-2.0.0.md](ARCHITECTURE-2.0.0.md).
+- `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` — dev/build пакет 2.0 (SHA-256 у `CHECKSUMS.txt` після збірки).
 - `helper-service-1.1.0/` — джерело helper.
-- `HELPER-SETUP.md` — інструкції для кожної платформи.
+- `HELPER-SETUP.md` — інструкції для кожної платформи (Legacy 1.1.4).
+- `SMOKE-2.0.0.md` — cross-platform Zero Setup smoke checklist перед Store `2.0.0`.
 - `tools/sync-gist.sh` — синхронізація helper Gist з локального дерева.
 
 ## Важлива межа
@@ -29,4 +36,13 @@ Chrome-розширення **не може** саме встановлюват�
 
 Версія **1.1.4** додає cross-platform guided setup поверх 1.1.2 (7 мов, Premium-гейт, 4 стани підключення). Helper лишається **1.1.0** функціонально.
 
-Збірка: `sh tools/build-release.sh` → `node tools/release-check.mjs`. Gist: `sh tools/sync-gist.sh`.
+Збірка: `sh tools/build-release.sh` → `node tools/release-check.mjs` → `node tools/tts-contract-check.mjs`. Gist: `sh tools/sync-gist.sh`.
+
+Optional Local Neural browser smoke (Playwright, not in release-check):
+
+```bash
+npx playwright install chromium
+node tools/neural-smoke.mjs
+```
+
+Див. [SMOKE-2.0.0.md](SMOKE-2.0.0.md) для Phase 4 manual gate перед Store `2.0.0`.
