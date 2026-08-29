@@ -9,8 +9,9 @@ Companion для Chrome-розширення **AI Neural Reader**. Helper слу
 ## Linux
 
 ```bash
-curl -fL -o /tmp/ai-neural-reader-install-helper.sh \
-  https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper.sh \
+ver=$(curl -sf https://api.github.com/gists/e5b5ce0cd67d6480cd79d481f0f6de4d/commits | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4) \
+  && curl -fL -o /tmp/ai-neural-reader-install-helper.sh \
+  "https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/$ver/install-helper.sh" \
   && sh /tmp/ai-neural-reader-install-helper.sh
 ```
 
@@ -22,16 +23,17 @@ Bootstrap перевіряє `MANIFEST.sha256`, потім запускає `ins
 ## Windows (PowerShell)
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=$env:TEMP\ai-neural-reader-install-helper.ps1; Invoke-WebRequest -Uri 'https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper.ps1' -OutFile $p; & $p"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ver=(Invoke-RestMethod 'https://api.github.com/gists/e5b5ce0cd67d6480cd79d481f0f6de4d/commits')[0].version; $p=$env:TEMP\ai-neural-reader-install-helper.ps1; Invoke-WebRequest -Uri \"https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/$ver/install-helper.ps1\" -OutFile $p; & $p"
 ```
 
-Потрібні Python 3.10+ і PowerShell 5.1+. Scheduled Task `AI-Neural-Reader-Helper`, token у `%USERPROFILE%\.config\ai-tts-helper\token`.
+Потрібні Python 3.10+ і PowerShell 5.1+. Scheduled Task `AI-Neural-Reader-Helper`, token у `%USERPROFILE%` → `.config\ai-tts-helper\token`.
 
 ## macOS (Terminal)
 
 ```bash
-curl -fL -o /tmp/ai-neural-reader-install-helper-macos.sh \
-  https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper-macos.sh \
+ver=$(curl -sf https://api.github.com/gists/e5b5ce0cd67d6480cd79d481f0f6de4d/commits | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4) \
+  && curl -fL -o /tmp/ai-neural-reader-install-helper-macos.sh \
+  "https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/$ver/install-helper-macos.sh" \
   && bash /tmp/ai-neural-reader-install-helper-macos.sh
 ```
 
@@ -46,7 +48,7 @@ LaunchAgent `com.ainr.tts-helper`, token у `~/.config/ai-tts-helper/token`.
 ## Файли в цьому Gist
 
 | Файл | Призначення |
-|------|-------------|
+| --- | --- |
 | `install-helper.sh` / `.ps1` / `-macos.sh` | Bootstrap з перевіркою SHA-256 |
 | `install.sh` / `install.ps1` / `install-macos.sh` | Основний інсталятор |
 | `uninstall.sh` / `.ps1` / `-macos.sh` | Видалення |

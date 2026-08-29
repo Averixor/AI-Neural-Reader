@@ -15,10 +15,11 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
-import edge_tts
-from aiohttp import web
+import edge_tts  # pyright: ignore[reportMissingImports]
+from aiohttp import web  # pyright: ignore[reportMissingImports]
 
 VERSION = "1.1.0"
+LOGGER = logging.getLogger(__name__)
 FREE_LANGUAGES = ("uk", "ru")
 VOICE_CATALOG = {
     "uk": ["uk-UA-PolinaNeural", "uk-UA-OstapNeural"],
@@ -240,11 +241,12 @@ def has_premium(request: web.Request) -> bool:
     if len(supplied) < 32:
         return False
     expected = str(request.app["config"].get("premium_token") or "")
-    if len(expected) >= 32:
-        if len(supplied.encode("utf-8")) == len(expected.encode("utf-8")) and hmac.compare_digest(
-            supplied.encode("utf-8"), expected.encode("utf-8")
-        ):
-            return True
+    if (
+        len(expected) >= 32
+        and len(supplied.encode("utf-8")) == len(expected.encode("utf-8"))
+        and hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
+    ):
+        return True
     return _sha256_hex(supplied) in _allowlist_hashes(request.app["config"])
 
 
@@ -327,10 +329,10 @@ async def synthesize_edge(options: dict[str, Any], config: dict[str, Any]) -> by
             return await asyncio.wait_for(collect_audio(), timeout=timeout)
         except asyncio.CancelledError:
             raise
-        except Exception as error:  # network/service errors are expected fallback inputs
+        except Exception as error:  # noqa: BLE001 — network/vendor errors feed Piper fallback
             last_error = error
             detail = str(error).strip() or type(error).__name__
-            logging.warning("Edge TTS attempt %d failed: %s", attempt + 1, detail)
+            LOGGER.warning("Edge TTS attempt %d failed: %s", attempt + 1, detail)
             if attempt + 1 < attempts:
                 await asyncio.sleep(0.5 * (attempt + 1))
     raise RuntimeError("Microsoft Neural TTS is unavailable") from last_error
@@ -487,7 +489,7 @@ async def synthesize(request: web.Request) -> web.Response:
     try:
         payload = await request.json()
         if not isinstance(payload, dict):
-            raise ValueError("JSON body must be an object")
+            raise TypeError("JSON body must be an object")
         options = normalize_request(payload, request.app["config"])
     except (json.JSONDecodeError, TypeError, ValueError) as error:
         return json_error(str(error), 400)
@@ -520,11 +522,11 @@ async def synthesize(request: web.Request) -> web.Response:
         raise
     except asyncio.TimeoutError:
         request.app["stats"].record_failure()
-        logging.warning("Synthesis exceeded the bounded request deadline")
+        LOGGER.warning("Synthesis exceeded the bounded request deadline")
         return json_error("speech synthesis timed out", 504)
     except Exception as error:
         request.app["stats"].record_failure()
-        logging.exception("Synthesis failed")
+        LOGGER.exception("Synthesis failed")
         return json_error(str(error), 502)
 
     value = (audio, mime, backend)

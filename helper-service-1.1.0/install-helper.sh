@@ -10,7 +10,14 @@ for command_name in curl sha256sum; do
   fi
 done
 
-release_base="https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw"
+gist_id="e5b5ce0cd67d6480cd79d481f0f6de4d"
+gist_version=$(curl -sf "https://api.github.com/gists/$gist_id/commits" | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4)
+if [ -z "$gist_version" ]; then
+  printf 'Failed to resolve helper Gist revision.\n' >&2
+  exit 1
+fi
+
+release_base="https://gist.githubusercontent.com/Averixor/$gist_id/raw/$gist_version"
 download_dir=$(mktemp -d /tmp/ai-neural-reader-helper-XXXXXX)
 
 cleanup() {
@@ -18,24 +25,25 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-for release_file in \
-  MANIFEST.sha256 \
-  README.md \
-  THIRD-PARTY-NOTICES.md \
-  config.example.json \
-  install.sh \
-  requirements-edge.txt \
-  requirements-piper.txt \
-  server.py \
-  uninstall.sh
-do
+curl --fail --location --retry 3 --silent --show-error \
+  --output "$download_dir/MANIFEST.sha256" "$release_base/MANIFEST.sha256"
+
+while IFS= read -r line || [ -n "$line" ]; do
+  case "$line" in
+    ''|\#*) continue ;;
+  esac
+  release_file=${line#*  }
+  if [ -z "$release_file" ] || [ -f "$download_dir/$release_file" ]; then
+    continue
+  fi
   curl --fail --location --retry 3 --silent --show-error \
     --output "$download_dir/$release_file" "$release_base/$release_file"
-done
+done < "$download_dir/MANIFEST.sha256"
 
 (
   cd "$download_dir"
   sha256sum --check MANIFEST.sha256
 )
+
 chmod 700 "$download_dir/install.sh" "$download_dir/uninstall.sh" "$download_dir/server.py"
 "$download_dir/install.sh" "$@"

@@ -13,7 +13,7 @@ When Piper support is enabled, the installer downloads these voice models direct
 
 The models are not embedded in this archive. Their upstream metadata and applicable notices are available at:
 
-- https://huggingface.co/rhasspy/piper-voices
-- https://github.com/OHF-Voice/piper1-gpl
+- [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)
+- [github.com/OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl)
 
 Microsoft Neural speech is accessed through the `edge-tts` client only after the user enables online Neural Voices in the extension settings.

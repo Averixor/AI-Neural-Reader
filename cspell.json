@@ -1,6 +1,6 @@
 {
   "version": "0.2",
-  "language": "en,uk",
+  "language": "en,uk,ru",
   "words": [
     "aiohttp",
     "ainr",
@@ -10,6 +10,7 @@
     "Averixor",
     "CDPATH",
     "CancelledError",
+    "casefold",
     "ChatGPT",
     "Chromium",
     "Claude",
@@ -21,6 +22,7 @@
     "Deutsch",
     "Dmitry",
     "Elvira",
+    "ffplay",
     "ffprobe",
     "Gemini",
     "gist",
@@ -37,11 +39,15 @@
     "NTTS",
     "ntts",
     "offscreen",
+    "oleksa",
     "onnx",
+    "onnxruntime",
     "openai",
     "Ostap",
     "Piper",
     "Perplexity",
+    "phonemization",
+    "phonemize",
     "phonemizer",
     "playbackId",
     "Poe",
@@ -59,6 +65,7 @@
     "systemctl",
     "testid",
     "tetiana",
+    "tobytes",
     "Toujours",
     "uninstaller",
     "WebVTT",
@@ -94,11 +101,21 @@
     "**/_locales/**",
     "**/listings/**",
     "**/manifest-locales/**",
-    "**/node_modules/**"
+    "**/node_modules/**",
+    "**/cspell.json",
+    "**/neural/runtime/ru-g2p.js"
   ],
   "overrides": [
     {
       "filename": "**/shared.js",
+      "enabled": false
+    },
+    {
+      "filename": "**/voice-catalog.js",
+      "enabled": false
+    },
+    {
+      "filename": "**/neural/runtime/ru-g2p.js",
       "enabled": false
     },
     {

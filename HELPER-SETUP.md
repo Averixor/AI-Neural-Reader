@@ -9,8 +9,9 @@ AI Neural Reader **1.1.4** очікує локальну службу **1.1.0** 
 У Settings натисніть «Копіювати команду». Еквівалент:
 
 ```bash
-curl -fL -o /tmp/ai-neural-reader-install-helper.sh \
-  https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper.sh \
+ver=$(curl -sf https://api.github.com/gists/e5b5ce0cd67d6480cd79d481f0f6de4d/commits | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4) \
+  && curl -fL -o /tmp/ai-neural-reader-install-helper.sh \
+  "https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/$ver/install-helper.sh" \
   && sh /tmp/ai-neural-reader-install-helper.sh
 ```
 
@@ -35,7 +36,7 @@ systemctl --user restart ai-tts-helper.service
 У Settings скопіюйте PowerShell-команду або виконайте:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=$env:TEMP\ai-neural-reader-install-helper.ps1; Invoke-WebRequest -Uri 'https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper.ps1' -OutFile $p; & $p"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ver=(Invoke-RestMethod 'https://api.github.com/gists/e5b5ce0cd67d6480cd79d481f0f6de4d/commits')[0].version; $p=$env:TEMP\ai-neural-reader-install-helper.ps1; Invoke-WebRequest -Uri \"https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/$ver/install-helper.ps1\" -OutFile $p; & $p"
 ```
 
 Потрібні **Python 3.10+** і **PowerShell 5.1+**. Інсталятор:
@@ -58,8 +59,9 @@ Start-ScheduledTask -TaskName 'AI-Neural-Reader-Helper'
 У Settings скопіюйте команду для Terminal або виконайте:
 
 ```bash
-curl -fL -o /tmp/ai-neural-reader-install-helper-macos.sh \
-  https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/install-helper-macos.sh \
+ver=$(curl -sf https://api.github.com/gists/e5b5ce0cd67d6480cd79d481f0f6de4d/commits | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4) \
+  && curl -fL -o /tmp/ai-neural-reader-install-helper-macos.sh \
+  "https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw/$ver/install-helper-macos.sh" \
   && bash /tmp/ai-neural-reader-install-helper-macos.sh
 ```
 

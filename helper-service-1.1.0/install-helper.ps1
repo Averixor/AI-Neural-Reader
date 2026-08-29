@@ -7,21 +7,32 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
-$ReleaseBase = "https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw"
+$GistId = "e5b5ce0cd67d6480cd79d481f0f6de4d"
+$commitsJson = curl.exe -sf "https://api.github.com/gists/$GistId/commits"
+if (-not $commitsJson) { throw "Failed to fetch helper Gist commits." }
+if ($commitsJson -notmatch '"version":\s*"([^"]+)"') { throw "Failed to resolve helper Gist revision." }
+$GistVersion = $Matches[1]
+$ReleaseBase = "https://gist.githubusercontent.com/Averixor/$GistId/raw/$GistVersion"
 $DownloadDir = Join-Path $env:TEMP ("ai-neural-reader-helper-" + [guid]::NewGuid().ToString("n"))
 
 New-Item -ItemType Directory -Force -Path $DownloadDir | Out-Null
 try {
-  foreach ($file in @(
-    "MANIFEST.sha256", "README.md", "THIRD-PARTY-NOTICES.md", "config.example.json",
-    "install.ps1", "uninstall.ps1", "requirements-edge.txt", "requirements-piper.txt", "server.py"
-  )) {
-    curl.exe -fL --retry 3 -o (Join-Path $DownloadDir $file) "$ReleaseBase/$file"
+  curl.exe -fL --retry 3 -o (Join-Path $DownloadDir "MANIFEST.sha256") "$ReleaseBase/MANIFEST.sha256"
+
+  foreach ($line in Get-Content (Join-Path $DownloadDir "MANIFEST.sha256")) {
+    if ($line -match '^\s*$' -or $line -match '^\s*#') { continue }
+    $parts = $line -split '\s+', 2
+    if ($parts.Count -lt 2) { continue }
+    $file = $parts[1].Trim()
+    $dest = Join-Path $DownloadDir $file
+    if (-not (Test-Path $dest)) {
+      curl.exe -fL --retry 3 -o $dest "$ReleaseBase/$file"
+    }
   }
+
   Push-Location $DownloadDir
-  $manifest = Get-Content "MANIFEST.sha256"
-  foreach ($line in $manifest) {
-    if ($line -match '^\s*$') { continue }
+  foreach ($line in Get-Content "MANIFEST.sha256") {
+    if ($line -match '^\s*$' -or $line -match '^\s*#') { continue }
     $parts = $line -split '\s+', 2
     if ($parts.Count -lt 2) { continue }
     $hash = $parts[0].ToLower()
