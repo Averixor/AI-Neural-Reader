@@ -233,8 +233,16 @@
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.target !== "ai-ntts-offscreen") return false;
     if (message.command === "model-status") {
-      sendResponse(AI_NTTS_PIPER.status(message.language));
-      return false;
+      Promise.resolve(AI_NTTS_PIPER.status(message.language))
+        .then(sendResponse)
+        .catch((error) => sendResponse({
+          ok: false,
+          supported: AI_NTTS_PIPER.isSupported(message.language),
+          state: "error",
+          language: String(message.language || ""),
+          error: errorText(error)
+        }));
+      return true;
     }
     if (message.command === "prepare-model") {
       AI_NTTS_PIPER.prepare(message.language)

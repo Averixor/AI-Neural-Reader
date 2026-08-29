@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "packageId": "en-male-hq",
+  "voiceId": "en-US-GuyNeural",
+  "language": "en",
+  "gender": "male",
+  "piperModelId": "en_US-ryan-high",
+  "license": "CC0/MIT",
+  "approxMb": 109,
+  "numSpeakers": 1,
+  "files": [
+    {
+      "path": "en_US-ryan-high.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/high/en_US-ryan-high.onnx",
+      "sha256": "b3990d7606e183ec8dbfba70a4607074f162de1a0c412e0180d1ff60bb154eca"
+    },
+    {
+      "path": "en_US-ryan-high.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/high/en_US-ryan-high.onnx.json",
+      "sha256": "c6d3b98f08315cb4bebf0d49d50fc4ff491b503c64b940cd3d5ca28543b48011"
+    }
+  ]
+}

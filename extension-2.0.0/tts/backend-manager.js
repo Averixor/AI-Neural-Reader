@@ -6,7 +6,9 @@
     let neuralStatus = null;
     if (neuralSupported) {
       neuralStatus = await AI_NTTS_MODEL_MANAGER.status(language);
-      if (neuralStatus?.state === "ready") return { backend: "local-neural", neuralStatus };
+      if (neuralStatus?.state === "ready") {
+        return { backend: "local-neural", neuralStatus };
+      }
     }
 
     if (await AI_NTTS_SYSTEM_TTS.hasVoiceForLanguage(language)) {
@@ -14,12 +16,12 @@
       return { backend: "system", neuralStatus };
     }
 
-    if (neuralSupported && neuralStatus?.state !== "error") {
-      return { backend: "local-neural", neuralStatus };
-    }
-
     if (await AI_NTTS_LEGACY_HELPER.isAvailable()) {
       return { backend: "legacy", neuralStatus };
+    }
+
+    if (neuralSupported && neuralStatus?.state !== "error") {
+      return { backend: "local-neural", neuralStatus };
     }
     return { backend: "none", neuralStatus };
   }

@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "packageId": "de-male-hq",
+  "voiceId": "de-DE-ConradNeural",
+  "language": "de",
+  "gender": "male",
+  "piperModelId": "de_DE-thorsten-high",
+  "license": "CC0/MIT",
+  "approxMb": 109,
+  "numSpeakers": 1,
+  "files": [
+    {
+      "path": "de_DE-thorsten-high.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/high/de_DE-thorsten-high.onnx",
+      "sha256": "9df1c43c61149ef9b39e618e2b861fbe41e1fcea9390b2dac62e8761573ea4f1"
+    },
+    {
+      "path": "de_DE-thorsten-high.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/high/de_DE-thorsten-high.onnx.json",
+      "sha256": "6de734444e4c3f9e33b7ebe2746dbc19b71e85f613e79c65acf623200b99a76a"
+    }
+  ]
+}

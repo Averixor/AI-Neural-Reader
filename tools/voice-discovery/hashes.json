@@ -1,0 +1,142 @@
+[
+  {
+    "modelId": "uk_UA-tetiana-high",
+    "path": "uk/uk_UA/tetiana/high",
+    "approxMb": 109,
+    "onnxSha": "1206d8447b99632badeb63d6132241f76cf551874e5254eb8836db36aed7c85c",
+    "jsonSha": "c96a051028976afc74269f73470651384deb6872431f890cad3b6424d09e812b",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/tetiana/high/uk_UA-tetiana-high.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/tetiana/high/uk_UA-tetiana-high.onnx.json"
+  },
+  {
+    "modelId": "uk_UA-mykyta-high",
+    "path": "uk/uk_UA/mykyta/high",
+    "approxMb": 109,
+    "onnxSha": "081d253cd246d7d4d698c6dd147b74cad498dafd213527887a3a490519138243",
+    "jsonSha": "b5db6b4efb02d4a0e8f128253fd64e82dfa72d1105e9060b0c6fd9610eec6a4f",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/mykyta/high/uk_UA-mykyta-high.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/mykyta/high/uk_UA-mykyta-high.onnx.json"
+  },
+  {
+    "modelId": "ru_RU-irina-medium",
+    "path": "ru/ru_RU/irina/medium",
+    "approxMb": 60,
+    "onnxSha": "8ff38212d23da300bbe3705c645e6e5b9475f0bfde01558eb17813e22acaaaaa",
+    "jsonSha": "c2ec28bb38e2b59e93b959b3e40348c1afebbd272f30fed5d41205d08e98a9d7",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx.json"
+  },
+  {
+    "modelId": "ru_RU-dmitri-medium",
+    "path": "ru/ru_RU/dmitri/medium",
+    "approxMb": 63,
+    "onnxSha": "f073356ebc4bd0f80c5af58df2953a5988bd5bdab1eb38635ce960b071fbefcb",
+    "jsonSha": "667ef3117bc642c2892dff7690d8bdc8ca4228aeaa783b2dc1416df632855e0d",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx.json"
+  },
+  {
+    "modelId": "en_US-lessac-high",
+    "path": "en/en_US/lessac/high",
+    "approxMb": 109,
+    "onnxSha": "4cabf7c3a638017137f34a1516522032d4fe3f38228a843cc9b764ddcbcd9e09",
+    "jsonSha": "db42b97d9859f257bc1561b8ed980e7fb2398402050a74ddd6cbec931a92412f",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/high/en_US-lessac-high.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/high/en_US-lessac-high.onnx.json"
+  },
+  {
+    "modelId": "en_US-ryan-high",
+    "path": "en/en_US/ryan/high",
+    "approxMb": 109,
+    "onnxSha": "b3990d7606e183ec8dbfba70a4607074f162de1a0c412e0180d1ff60bb154eca",
+    "jsonSha": "c6d3b98f08315cb4bebf0d49d50fc4ff491b503c64b940cd3d5ca28543b48011",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/high/en_US-ryan-high.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/high/en_US-ryan-high.onnx.json"
+  },
+  {
+    "modelId": "es_ES-mls_10246-low",
+    "path": "es/es_ES/mls_10246/low",
+    "approxMb": 28,
+    "onnxSha": "3f9d76d2778778942297aab052aa7b2e67248d3f43614c889ee82901a230e197",
+    "jsonSha": "a865944d7f6972af347263b0b8152466dabba3b78b8fe5a6985f7d3b19fd06a1",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/mls_10246/low/es_ES-mls_10246-low.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/mls_10246/low/es_ES-mls_10246-low.onnx.json"
+  },
+  {
+    "modelId": "es_ES-davefx-medium",
+    "path": "es/es_ES/davefx/medium",
+    "approxMb": 63,
+    "onnxSha": "6658b03b1a6c316ee4c265a9896abc1393353c2d9e1bca7d66c2c442e222a917",
+    "jsonSha": "0e0dda87c732f6f38771ff274a6380d9252f327dca77aa2963d5fbdf9ec54842",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json"
+  },
+  {
+    "modelId": "de_DE-kerstin-low",
+    "path": "de/de_DE/kerstin/low",
+    "approxMb": 28,
+    "onnxSha": "d352a7641892cebf2903859af94e9ba81a141110215fe3943bcda7f7da401b7a",
+    "jsonSha": "56e708556b7b9b7a53c4f8957e021421e69f11a600962bba554cffbe72cf2d47",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/low/de_DE-kerstin-low.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/low/de_DE-kerstin-low.onnx.json"
+  },
+  {
+    "modelId": "de_DE-thorsten-high",
+    "path": "de/de_DE/thorsten/high",
+    "approxMb": 109,
+    "onnxSha": "9df1c43c61149ef9b39e618e2b861fbe41e1fcea9390b2dac62e8761573ea4f1",
+    "jsonSha": "6de734444e4c3f9e33b7ebe2746dbc19b71e85f613e79c65acf623200b99a76a",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/high/de_DE-thorsten-high.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/high/de_DE-thorsten-high.onnx.json"
+  },
+  {
+    "modelId": "fr_FR-siwis-medium",
+    "path": "fr/fr_FR/siwis/medium",
+    "approxMb": 63,
+    "onnxSha": "641d1ab097da2b81128c076810edb052b385decc8be3381814802a64a73baf99",
+    "jsonSha": "39479916c2db192b5ac9764daddd0c744d83e023ad890c6976c0633ae4df8959",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json"
+  },
+  {
+    "modelId": "fr_FR-tom-medium",
+    "path": "fr/fr_FR/tom/medium",
+    "approxMb": 63,
+    "onnxSha": "bf65074ccdeeeeaa832e75edb1c0a513c01c9a972bdf085ff8a6e71ea234fd41",
+    "jsonSha": "2f7f885ad5a0aad802e3cc24e4f57239febdcb142b4876de5d238094674361cc",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/tom/medium/fr_FR-tom-medium.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/tom/medium/fr_FR-tom-medium.onnx.json"
+  },
+  {
+    "modelId": "pl_PL-gosia-medium",
+    "path": "pl/pl_PL/gosia/medium",
+    "approxMb": 63,
+    "onnxSha": "38f66464240ed74f186e6b7dc13c6e3b22e023426299f25c2b3cc9dfa9373fbc",
+    "jsonSha": "1aefb31a9d53ffe44a8163ff73ec833acb7a6253848f6bb0403d8a66f9c7510d",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/gosia/medium/pl_PL-gosia-medium.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/gosia/medium/pl_PL-gosia-medium.onnx.json"
+  },
+  {
+    "modelId": "pl_PL-darkman-medium",
+    "path": "pl/pl_PL/darkman/medium",
+    "approxMb": 63,
+    "onnxSha": "db505438a5364e8e2e0242c4324130a873ed660dfbe8d9689cef428ffb1b645f",
+    "jsonSha": "70f999f11fa8ad13d3ef779041ee93c9f38be5abdbacdfad42449712fe91c81b",
+    "numSpeakers": 1,
+    "onnxUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/darkman/medium/pl_PL-darkman-medium.onnx",
+    "jsonUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/darkman/medium/pl_PL-darkman-medium.onnx.json"
+  }
+]

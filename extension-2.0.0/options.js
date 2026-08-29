@@ -4,10 +4,21 @@
   const shared = AI_NTTS_SHARED;
   const fieldIds = [
     "autoRead", "onlineConsent", "legacyHelperEnabled", "languageMode", "defaultLanguage",
-    "voiceUk", "voiceRu", "voiceEn", "voiceEs", "voiceDe", "voiceFr", "voicePl",
     "speed", "pitch", "volume", "readCode", "readLinks", "stripMarkdown"
   ];
+  const voiceFieldIds = [
+    "voiceUk", "voiceRu", "voiceEn", "voiceEs", "voiceDe", "voiceFr", "voicePl"
+  ];
   const elements = Object.fromEntries(fieldIds.map((id) => [id, document.getElementById(id)]));
+
+  function readVoiceField(name) {
+    return document.querySelector(`input[name="${name}"]:checked`)?.value || "";
+  }
+
+  function setVoiceField(name, value) {
+    const input = document.querySelector(`input[name="${name}"][value="${CSS.escape(String(value))}"]`);
+    if (input) input.checked = true;
+  }
   const tokenStorageKey = AI_NTTS_CONFIG.tokenStorageKey || "helperToken";
   const premiumStorageKey = AI_NTTS_CONFIG.premiumStorageKey || "premiumLicense";
   let saveTimer = null;
@@ -42,27 +53,56 @@
     if (!dot || !title || !detail) return;
     const system = summary?.system || summary || {};
     const localNeural = summary?.localNeural || { byLanguage: {} };
+    const voicePackages = summary?.voicePackages || { byVoiceId: {} };
     const systemLanguages = Object.entries(system.byLanguage || {})
       .filter(([, ok]) => ok)
       .map(([lang]) => lang.toUpperCase());
     const localStates = localNeural.byLanguage || {};
-    const localReady = ["uk", "ru"].every((language) => {
-      const state = localStates[language];
-      return state?.supported && state?.packaged && state?.state !== "error";
-    });
+    const ruReady = ["ready", "packaged"].includes(localStates.ru?.state)
+      || voicePackages.byVoiceId?.["ru-RU-DariyaNeural"]?.state === "ready";
     renderModelStatus(localNeural);
-    if (system.anyVoice || localReady) {
+    renderVoicePackageStates(voicePackages);
+    if (system.anyVoice || ruReady) {
       dot.className = "dot ok";
       title.textContent = "Готово до озвучування";
       const systemText = systemLanguages.length
         ? `Системні голоси: ${systemLanguages.join(", ")}.`
         : "Системних голосів не знайдено.";
-      detail.textContent = `${systemText} Local Neural UA/RU у комплекті — helper не потрібен.`;
+      detail.textContent = `${systemText} RU ♀ у комплекті; інші HQ-пакети — on-demand.`;
       return;
     }
     dot.className = "dot error";
-    title.textContent = "Потрібна перевірка Local Neural";
-    detail.textContent = localNeural.error || "Вбудовані моделі не вдалося відкрити. Натисніть «Підготувати зараз» нижче.";
+    title.textContent = "Потрібна перевірка Local Neural / System TTS";
+    detail.textContent = localNeural.error || "Немає System TTS і bundled RU. Завантажте HQ-пакет або перевірте Chrome voices.";
+  }
+
+  function renderVoicePackageStates(voicePackages = {}) {
+    const byVoiceId = voicePackages.byVoiceId || {};
+    for (const el of document.querySelectorAll(".pkg-state[data-voice]")) {
+      const voiceId = el.getAttribute("data-voice");
+      const state = byVoiceId[voiceId] || { state: "download", approxMb: null };
+      el.dataset.state = state.state;
+      if (state.state === "ready") {
+        el.textContent = state.source === "bootstrap" ? "Ready (bundled)" : "Ready";
+      } else if (state.state === "downloading") {
+        el.textContent = `Downloading ${state.progress || 0}%`;
+      } else if (state.state === "error") {
+        el.textContent = "Error";
+        el.title = state.error || "";
+      } else {
+        el.textContent = `Download ${state.approxMb || "?"} MB`;
+      }
+    }
+  }
+
+  async function ensureSelectedVoicePackage(voiceId) {
+    if (!voiceId) return;
+    const response = await chrome.runtime.sendMessage({
+      type: "AI_NTTS_VOICE_PACKAGE_ENSURE",
+      voiceId
+    });
+    await refreshReadyStatus();
+    return response;
   }
 
   function renderModelStatus(localNeural = {}) {
@@ -254,15 +294,6 @@
     }
   }
 
-  function populateVoices() {
-    for (const language of shared.LANGUAGES) {
-      const select = elements[shared.VOICE_SETTING_KEYS[language]];
-      for (const voice of shared.VOICES[language]) {
-        select.add(new Option(voice.label, voice.value));
-      }
-    }
-  }
-
   function readForm() {
     return shared.normalizeSettings({
       autoRead: elements.autoRead.checked,
@@ -270,13 +301,13 @@
       legacyHelperEnabled: elements.legacyHelperEnabled.checked,
       languageMode: elements.languageMode.value,
       defaultLanguage: elements.defaultLanguage.value,
-      voiceUk: elements.voiceUk.value,
-      voiceRu: elements.voiceRu.value,
-      voiceEn: elements.voiceEn.value,
-      voiceEs: elements.voiceEs.value,
-      voiceDe: elements.voiceDe.value,
-      voiceFr: elements.voiceFr.value,
-      voicePl: elements.voicePl.value,
+      voiceUk: readVoiceField("voiceUk"),
+      voiceRu: readVoiceField("voiceRu"),
+      voiceEn: readVoiceField("voiceEn"),
+      voiceEs: readVoiceField("voiceEs"),
+      voiceDe: readVoiceField("voiceDe"),
+      voiceFr: readVoiceField("voiceFr"),
+      voicePl: readVoiceField("voicePl"),
       speed: Number(elements.speed.value),
       pitch: Number(elements.pitch.value),
       volume: Number(elements.volume.value),
@@ -292,6 +323,7 @@
       if (input.type === "checkbox") input.checked = Boolean(settings[id]);
       else input.value = String(settings[id]);
     }
+    for (const id of voiceFieldIds) setVoiceField(id, settings[id]);
     updateRangeLabels();
   }
 
@@ -366,11 +398,9 @@
     }
     const previous = await chrome.storage.local.get([tokenStorageKey]);
     const previousToken = previous[tokenStorageKey];
-    elements.legacyHelperEnabled.checked = true;
     await chrome.storage.local.set({
       [tokenStorageKey]: token,
-      helperDisabled: false,
-      legacyHelperEnabled: true
+      helperDisabled: false
     });
     const status = await chrome.runtime.sendMessage({ type: "AI_NTTS_CONNECTION_STATUS" });
     if (status?.state !== "connected") {
@@ -532,7 +562,6 @@
   }
 
   async function initialize() {
-    populateVoices();
     activePlatformGuide = await loadPlatformGuide();
     renderPlatformSetup(activePlatformGuide);
     const stored = await chrome.storage.local.get(shared.DEFAULT_SETTINGS);
@@ -549,6 +578,18 @@
     const copyRestart = document.getElementById("copy-restart");
     if (copyRestart) copyRestart.addEventListener("click", copyRestartCommand);
     for (const input of Object.values(elements)) input.addEventListener("input", scheduleSave);
+    for (const name of voiceFieldIds) {
+      for (const input of document.querySelectorAll(`input[name="${name}"]`)) {
+        input.addEventListener("change", async () => {
+          scheduleSave();
+          try {
+            await ensureSelectedVoicePackage(input.value);
+          } catch (_) {
+            // status refresh still runs below
+          }
+        });
+      }
+    }
     document.getElementById("save-token").addEventListener("click", saveToken);
     document.getElementById("clear-token").addEventListener("click", clearToken);
     document.getElementById("save-premium").addEventListener("click", savePremium);
@@ -562,10 +603,15 @@
         const result = document.getElementById("model-result");
         button.disabled = true;
         result.className = "hint";
+        const voiceId = language === "uk" ? "uk-UA-PolinaNeural" : "ru-RU-DariyaNeural";
         result.textContent = language === "uk"
-          ? "Завантажую українську модель у пам’ять…"
-          : "Загружаю русскую модель в память…";
+          ? "Завантажую / готую український HQ-пакет…"
+          : "Готовлю русскую Local Neural…";
         try {
+          if (language === "uk") {
+            const pkg = await ensureSelectedVoicePackage(voiceId);
+            if (!pkg?.ok && pkg?.state !== "ready") throw new Error(pkg?.error || "UA package download failed");
+          }
           const response = await chrome.runtime.sendMessage({
             type: "AI_NTTS_PREPARE_LOCAL_NEURAL",
             language

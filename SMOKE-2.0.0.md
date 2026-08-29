@@ -9,6 +9,13 @@ Manual verification before Store submit (`2.0.0`). Run on **each** supported des
 - **Do not** open terminal / run install scripts.
 - Load unpacked `extension-2.0.0/` or install dev ZIP.
 
+## Voice architecture (2.0 canon)
+
+- **14 independent voices:** 7 languages × Female/Male — each with its own `voiceId` and `packageId` (see `extension-2.0.0/voice-catalog.js`).
+- Settings UI: localized gender choice only — no Piper/ONNX names; each option shows `Ready` or `Download N MB`.
+- Store ZIP includes runtime + RU ♀ bootstrap only; other HQ packages download on first select/use.
+- Product gate: `node tools/voice-product-gate.mjs` must PASS before calling the 14-voice release complete.
+
 ## Backend selection (2.0 canon)
 
 Smoke records the **actual** backend used — not a platform-specific expectation:
@@ -93,8 +100,8 @@ Use Playwright’s bundled Chromium if system Chrome blocks `--load-extension` i
 
 **Automated (Linux dev host, 2026-08-28):** `node tools/neural-smoke.mjs` — **PASS**
 
-- UK: `uk_UA-ukrainian_tts-medium`, 22050 Hz, controls OK
-- RU: `ru_RU-denis-medium`, 22050 Hz, controls OK
+- UK: `uk-UA-PolinaNeural` → bootstrap `uk_UA-ukrainian_tts-medium`, 22050 Hz, controls OK
+- RU: `ru-RU-DariyaNeural` → bootstrap `ru_RU-irina-medium`, 22050 Hz, controls OK
 - No `dataUrl` in runtime messages
 
 Prerequisite: `npm install --no-save playwright && npx playwright install chromium` (optional; not bundled in repo).

@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "packageId": "pl-male-hq",
+  "voiceId": "pl-PL-MarekNeural",
+  "language": "pl",
+  "gender": "male",
+  "piperModelId": "pl_PL-darkman-medium",
+  "license": "CC0/MIT",
+  "approxMb": 63,
+  "numSpeakers": 1,
+  "files": [
+    {
+      "path": "pl_PL-darkman-medium.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/darkman/medium/pl_PL-darkman-medium.onnx",
+      "sha256": "db505438a5364e8e2e0242c4324130a873ed660dfbe8d9689cef428ffb1b645f"
+    },
+    {
+      "path": "pl_PL-darkman-medium.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/darkman/medium/pl_PL-darkman-medium.onnx.json",
+      "sha256": "70f999f11fa8ad13d3ef779041ee93c9f38be5abdbacdfad42449712fe91c81b"
+    }
+  ]
+}

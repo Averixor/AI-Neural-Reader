@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "packageId": "uk-male-hq",
+  "voiceId": "uk-UA-OstapNeural",
+  "language": "uk",
+  "gender": "male",
+  "piperModelId": "uk_UA-mykyta-high",
+  "license": "CC0/MIT",
+  "approxMb": 109,
+  "numSpeakers": 1,
+  "files": [
+    {
+      "path": "uk_UA-mykyta-high.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/mykyta/high/uk_UA-mykyta-high.onnx",
+      "sha256": "081d253cd246d7d4d698c6dd147b74cad498dafd213527887a3a490519138243"
+    },
+    {
+      "path": "uk_UA-mykyta-high.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/mykyta/high/uk_UA-mykyta-high.onnx.json",
+      "sha256": "b5db6b4efb02d4a0e8f128253fd64e82dfa72d1105e9060b0c6fd9610eec6a4f"
+    }
+  ]
+}

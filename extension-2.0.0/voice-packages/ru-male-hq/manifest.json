@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "packageId": "ru-male-hq",
+  "voiceId": "ru-RU-DmitryNeural",
+  "language": "ru",
+  "gender": "male",
+  "piperModelId": "ru_RU-dmitri-medium",
+  "license": "CC0/MIT",
+  "approxMb": 63,
+  "numSpeakers": 1,
+  "files": [
+    {
+      "path": "ru_RU-dmitri-medium.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx",
+      "sha256": "f073356ebc4bd0f80c5af58df2953a5988bd5bdab1eb38635ce960b071fbefcb"
+    },
+    {
+      "path": "ru_RU-dmitri-medium.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx.json",
+      "sha256": "667ef3117bc642c2892dff7690d8bdc8ca4228aeaa783b2dc1416df632855e0d"
+    }
+  ]
+}

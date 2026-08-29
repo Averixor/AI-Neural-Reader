@@ -176,12 +176,36 @@ async function testBackendSelection() {
   state.systemVoice = true;
   assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend, "local-neural");
 
+  state.localState = "ready";
+  state.helper = true;
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend,
+    "local-neural",
+    "paired Legacy Helper must not override ready Local Neural"
+  );
+  state.helper = false;
+
   state.localState = "packaged";
   assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend, "system");
   assert.equal(state.prepCalls, 1, "system TTS should trigger background Local Neural preparation");
 
   state.systemVoice = false;
   assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend, "local-neural");
+
+  state.localState = "preparing";
+  state.helper = true;
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
+    "legacy",
+    "Legacy Helper must win when Local Neural is still preparing and System TTS is unavailable"
+  );
+
+  state.helper = false;
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
+    "local-neural",
+    "paired-but-disabled helper must not override Local Neural preparation path"
+  );
 
   state.localState = "error";
   state.helper = true;
@@ -224,7 +248,7 @@ async function testConcurrentModelState() {
 function testRussianG2P() {
   const context = makeContext();
   load("neural/runtime/ru-g2p.js", context);
-  const config = JSON.parse(source("neural/models/ru/ru_RU-denis-medium.onnx.json"));
+  const config = JSON.parse(source("neural/models/ru/ru_RU-irina-medium.onnx.json"));
   const samples = [
     "Привет, мир!",
     "Сегодня 28 августа 2026 года.",
@@ -256,6 +280,19 @@ function testStaticContracts() {
   const playback = source("tts/playback-session.js");
   const shared = source("shared.js");
   const messageCode = `${background}\n${content}\n${offscreen}`;
+  const catalogContext = makeContext();
+  load("voice-catalog.js", catalogContext);
+  assert(catalogContext.AI_NTTS_VOICE_CATALOG?.ENTRIES?.length === 14, "voice-catalog must define 14 voices");
+  assert(shared.includes("AI_NTTS_VOICE_CATALOG"), "shared.js must consume voice-catalog.js");
+  for (const entry of catalogContext.AI_NTTS_VOICE_CATALOG.ENTRIES) {
+    assert(entry.piper?.status === "locked", `${entry.voiceId} must be locked`);
+    assert(entry.piper?.modelId, `${entry.voiceId} must have piper.modelId`);
+    assert(entry.piper?.numSpeakers === 1, `${entry.voiceId} must be single-speaker`);
+    assert(!entry.bootstrap || entry.bootstrap.speakerId == null, `${entry.voiceId} bootstrap must not use speakerId`);
+  }
+  const modelIds = catalogContext.AI_NTTS_VOICE_CATALOG.ENTRIES.map((e) => e.piper.modelId);
+  assert.equal(new Set(modelIds).size, 14, "each voice must map to a unique piper modelId");
+  assert(background.includes("voice-package-manager.js"), "background must load voice-package-manager");
   assert(!messageCode.includes("dataUrl"), "audio dataUrl must not cross extension messages");
   assert(!messageCode.includes("AI_NTTS_PLAY_AUDIO"), "legacy audio message path must be removed");
   assert(!messageCode.includes("AI_NTTS_SYNTHESIZE"), "synthesis must remain inside offscreen");

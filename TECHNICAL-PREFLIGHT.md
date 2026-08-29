@@ -57,28 +57,30 @@ See `UPLOAD-MAP.md` and `HELPER-SETUP.md` for Dashboard fields and per-OS comman
 ### Package integrity — PASS (2.0.0)
 
 - Manifest V3; version `2.0.0`; minimum Chrome `116`; default locale `en`.
-- Permissions: `storage`, `contextMenus`, `offscreen`, `tts`; loopback host permission for optional Legacy Helper only.
+- Permissions: `storage`, `contextMenus`, `offscreen`, `tts`, `unlimitedStorage`; loopback + Hugging Face host permissions for optional Legacy Helper and HQ package download.
 - CSP: `script-src 'self' 'wasm-unsafe-eval'` for bundled ONNX Runtime Web.
-- Store ZIP: `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (build locally with `sh tools/build-release.sh`; ~127 MB — **not** in git; GitHub limit 100 MB)
-- Store ZIP SHA-256: `b3c7225d412aa897d8f21246a59b5fc1bed8821f2860aad5d8ce8be45e2d78bd`
-- Source tree: `extension-2.0.0/` (includes bundled neural assets under `neural/`).
-- ZIP size class ~127 MB (under 2 GB Store limit).
-- `node tools/release-check.mjs` — PASS (includes `tts-contract-check.mjs`, neural asset hash verification).
+- Store ZIP: `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (build locally; RU ♀ bootstrap only — multi-speaker UA removed).
+- Source tree: `extension-2.0.0/` + `voice-packages/*/manifest.json`.
+- `node tools/tts-contract-check.mjs` — Zero Setup engine gate.
+- `node tools/voice-product-gate.mjs` — **14 Voice Product Gate** (required).
+- `node tools/release-check.mjs` — PASS when both gates + ZIP integrity hold.
 
 ### Zero Setup architecture — PASS
 
 - Default path: no helper required. User 🔊 does not gate on helper setup.
-- Backend order: Local Neural (UK/RU when ready) → System TTS → Legacy Helper (explicit Advanced) → error/model prep UI.
-- System TTS: per-utterance `chrome.tts` events; single active system session; previous utterance marked interrupted.
-- Local Neural: Piper ONNX in offscreen; MIT RU G2P; no audio dataUrl through runtime messages.
-- Premium does not block System TTS or bundled Local Neural UK/RU.
+- Backend order: Local Neural (when package ready) → System TTS → Legacy Helper (explicit Advanced) → error/model prep UI.
+- Voice catalog SSOT: 14 independent locked `voiceId`s; Female/Male UI with per-voice Download/Ready state.
+- Download manager: `tts/voice-package-manager.js` (manifest → SHA-256 → IndexedDB).
+- System TTS: per-utterance `chrome.tts` events; single active system session.
+- Local Neural: Piper ONNX in offscreen; resolves by `voiceId`; MIT RU G2P for RU; no audio dataUrl through runtime messages.
 
-### Bundled neural assets — PASS
+### Bundled neural assets — PASS (slim bootstrap)
 
-- UK: `uk_UA-ukrainian_tts-medium` (direct text, CC0 dataset per model card).
-- RU: `ru_RU-denis-medium` + MIT `ru-g2p.js` (no GPL phonemizer bundle).
+- RU female (`ru-RU-DariyaNeural`): bundled `ru_RU-irina-medium` + MIT `ru-g2p.js`.
+- All other 13 voices: on-demand HQ packages (see `tools/voice-discovery/MODELS-LOCKED.md`).
+- Multi-speaker `uk_UA-ukrainian_tts-medium` **removed** from Store ZIP.
 - Runtime: ONNX Runtime Web 1.18; hashes in `extension-2.0.0/neural/ASSETS.sha256`.
-- Optional browser smoke: `npx playwright install chromium && node tools/neural-smoke.mjs` (not in release-check).
+- Optional browser smoke: `npx playwright install chromium && node tools/neural-smoke.mjs` (bundled RU ♀).
 
 ### Owner-only 2.0.0 publication steps
 

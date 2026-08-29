@@ -1,6 +1,9 @@
 (() => {
   "use strict";
 
+  const catalog = globalThis.AI_NTTS_VOICE_CATALOG;
+  if (!catalog) throw new Error("AI_NTTS_VOICE_CATALOG must load before shared.js");
+
   const LANGUAGES = Object.freeze(["uk", "ru", "en", "es", "de", "fr", "pl"]);
   const LANGUAGE_NAMES = Object.freeze({
     uk: "Українська",
@@ -21,36 +24,9 @@
     pl: "voicePl"
   });
 
-  const VOICES = Object.freeze({
-    uk: Object.freeze([
-      Object.freeze({ value: "uk-UA-PolinaNeural", label: "Tetiana Local / Polina System — жіночий" }),
-      Object.freeze({ value: "uk-UA-OstapNeural", label: "Mykyta Local / Ostap System — чоловічий" })
-    ]),
-    ru: Object.freeze([
-      Object.freeze({ value: "ru-RU-SvetlanaNeural", label: "Denis Local / Svetlana System" }),
-      Object.freeze({ value: "ru-RU-DmitryNeural", label: "Denis Local / Dmitry System" })
-    ]),
-    en: Object.freeze([
-      Object.freeze({ value: "en-US-AvaNeural", label: "Ava Neural — female" }),
-      Object.freeze({ value: "en-US-AndrewNeural", label: "Andrew Neural — male" })
-    ]),
-    es: Object.freeze([
-      Object.freeze({ value: "es-ES-ElviraNeural", label: "Elvira Neural — femenino" }),
-      Object.freeze({ value: "es-ES-AlvaroNeural", label: "Álvaro Neural — masculino" })
-    ]),
-    de: Object.freeze([
-      Object.freeze({ value: "de-DE-KatjaNeural", label: "Katja Neural — weiblich" }),
-      Object.freeze({ value: "de-DE-ConradNeural", label: "Conrad Neural — männlich" })
-    ]),
-    fr: Object.freeze([
-      Object.freeze({ value: "fr-FR-DeniseNeural", label: "Denise Neural — féminin" }),
-      Object.freeze({ value: "fr-FR-HenriNeural", label: "Henri Neural — masculin" })
-    ]),
-    pl: Object.freeze([
-      Object.freeze({ value: "pl-PL-ZofiaNeural", label: "Zofia Neural — żeński" }),
-      Object.freeze({ value: "pl-PL-MarekNeural", label: "Marek Neural — męski" })
-    ])
-  });
+  const VOICES = Object.freeze(Object.fromEntries(
+    LANGUAGES.map((language) => [language, Object.freeze(catalog.voicesForLanguage(language))])
+  ));
 
   const DEFAULT_SETTINGS = Object.freeze({
     autoRead: false,
@@ -58,13 +34,13 @@
     legacyHelperEnabled: false,
     languageMode: "auto",
     defaultLanguage: "uk",
-    voiceUk: "uk-UA-PolinaNeural",
-    voiceRu: "ru-RU-SvetlanaNeural",
-    voiceEn: "en-US-AvaNeural",
-    voiceEs: "es-ES-ElviraNeural",
-    voiceDe: "de-DE-KatjaNeural",
-    voiceFr: "fr-FR-DeniseNeural",
-    voicePl: "pl-PL-ZofiaNeural",
+    voiceUk: catalog.DEFAULT_VOICE_BY_LANGUAGE.uk,
+    voiceRu: catalog.DEFAULT_VOICE_BY_LANGUAGE.ru,
+    voiceEn: catalog.DEFAULT_VOICE_BY_LANGUAGE.en,
+    voiceEs: catalog.DEFAULT_VOICE_BY_LANGUAGE.es,
+    voiceDe: catalog.DEFAULT_VOICE_BY_LANGUAGE.de,
+    voiceFr: catalog.DEFAULT_VOICE_BY_LANGUAGE.fr,
+    voicePl: catalog.DEFAULT_VOICE_BY_LANGUAGE.pl,
     speed: 1.05,
     pitch: 0,
     volume: 1,
@@ -197,6 +173,7 @@
     const settings = { ...DEFAULT_SETTINGS, ...raw };
     for (const language of LANGUAGES) {
       const key = VOICE_SETTING_KEYS[language];
+      settings[key] = catalog.normalizeVoiceId(settings[key], language);
       if (!VOICES[language].some((voice) => voice.value === settings[key])) {
         settings[key] = DEFAULT_SETTINGS[key];
       }
@@ -307,6 +284,7 @@
     FREE_LANGUAGES,
     VOICE_SETTING_KEYS,
     VOICES,
+    VOICE_CATALOG: catalog,
     DEFAULT_SETTINGS,
     hasOfflineVoice,
     isFreeLanguage,

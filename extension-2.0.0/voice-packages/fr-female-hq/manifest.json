@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "packageId": "fr-female-hq",
+  "voiceId": "fr-FR-DeniseNeural",
+  "language": "fr",
+  "gender": "female",
+  "piperModelId": "fr_FR-siwis-medium",
+  "license": "CC0/MIT",
+  "approxMb": 63,
+  "numSpeakers": 1,
+  "files": [
+    {
+      "path": "fr_FR-siwis-medium.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx",
+      "sha256": "641d1ab097da2b81128c076810edb052b385decc8be3381814802a64a73baf99"
+    },
+    {
+      "path": "fr_FR-siwis-medium.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json",
+      "sha256": "39479916c2db192b5ac9764daddd0c744d83e023ad890c6976c0633ae4df8959"
+    }
+  ]
+}

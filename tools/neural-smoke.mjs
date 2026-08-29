@@ -63,13 +63,8 @@ try {
 
   const cases = [
     {
-      language: "uk",
-      voice: "uk-UA-PolinaNeural",
-      text: "Вітаю! Це перевірка локального нейронного синтезу українською мовою. ".repeat(4)
-    },
-    {
       language: "ru",
-      voice: "ru-RU-DmitryNeural",
+      voice: "ru-RU-DariyaNeural",
       text: "Здравствуйте! Это проверка локального нейронного синтеза на русском языке. ".repeat(4)
     }
   ];

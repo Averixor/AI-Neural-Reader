@@ -230,7 +230,19 @@ function checkExtensionZip({ label, extensionDirectory, zipPath, version, permis
   assert(manifest.minimum_chrome_version === "116", `${label} minimum Chrome version must be 116`);
   assert(manifest.default_locale === "en", `${label} default locale must be en`);
   assert(JSON.stringify([...manifest.permissions].sort()) === JSON.stringify([...permissions].sort()), `${label} permission set changed`);
-  assert(JSON.stringify(manifest.host_permissions) === JSON.stringify(["http://127.0.0.1:8765/*"]), `${label} host permissions are not loopback-only`);
+  if (label === "2.0.0") {
+    assert(
+      JSON.stringify([...manifest.host_permissions].sort()) === JSON.stringify([
+        "http://127.0.0.1:8765/*",
+        "https://cdn-lfs-us-1.huggingface.co/*",
+        "https://cdn-lfs.huggingface.co/*",
+        "https://huggingface.co/*"
+      ].sort()),
+      `${label} host permissions must allow loopback helper + Hugging Face model downloads`
+    );
+  } else {
+    assert(JSON.stringify(manifest.host_permissions) === JSON.stringify(["http://127.0.0.1:8765/*"]), `${label} host permissions are not loopback-only`);
+  }
 
   const requiredRuntimeFiles = [
     "background.js", "config.js", "content.css", "content.js", "manifest.json",
@@ -282,29 +294,42 @@ checkExtensionZip({
   extensionDirectory: extensionDir20,
   zipPath: storeZip20,
   version: "2.0.0",
-  permissions: ["contextMenus", "offscreen", "storage", "tts"],
+  permissions: ["contextMenus", "offscreen", "storage", "tts", "unlimitedStorage"],
   extraRuntimeFiles: [
     "tts/system-tts.js",
     "tts/playback-session.js",
     "tts/local-neural.js",
     "tts/model-manager.js",
+    "tts/voice-package-manager.js",
     "tts/legacy-helper.js",
     "tts/backend-manager.js",
+    "voice-catalog.js",
+    "voice-packages/uk-female-hq/manifest.json",
+    "voice-packages/uk-male-hq/manifest.json",
+    "voice-packages/ru-female-hq/manifest.json",
+    "voice-packages/ru-male-hq/manifest.json",
+    "voice-packages/en-female-hq/manifest.json",
+    "voice-packages/en-male-hq/manifest.json",
+    "voice-packages/es-female-hq/manifest.json",
+    "voice-packages/es-male-hq/manifest.json",
+    "voice-packages/de-female-hq/manifest.json",
+    "voice-packages/de-male-hq/manifest.json",
+    "voice-packages/fr-female-hq/manifest.json",
+    "voice-packages/fr-male-hq/manifest.json",
+    "voice-packages/pl-female-hq/manifest.json",
+    "voice-packages/pl-male-hq/manifest.json",
     "neural/piper-engine.js",
     "neural/runtime/ort.wasm.min.js",
     "neural/runtime/ort-wasm-simd.wasm",
     "neural/runtime/ru-g2p.js",
-    "neural/models/uk/uk_UA-ukrainian_tts-medium.onnx",
-    "neural/models/uk/uk_UA-ukrainian_tts-medium.onnx.json",
-    "neural/models/ru/ru_RU-denis-medium.onnx",
-    "neural/models/ru/ru_RU-denis-medium.onnx.json",
+    "neural/models/ru/ru_RU-irina-medium.onnx",
+    "neural/models/ru/ru_RU-irina-medium.onnx.json",
     "neural/ASSETS.sha256",
     "neural/THIRD-PARTY-NOTICES.md",
     "neural/licenses/onnxruntime-1.18.0-MIT.txt",
     "neural/licenses/phonemize-2.0.0-MIT.txt",
     "neural/licenses/piper-voices-MIT.txt",
-    "neural/licenses/uk_UA-ukrainian_tts-medium.MODEL_CARD",
-    "neural/licenses/ru_RU-denis-medium.MODEL_CARD"
+    "neural/licenses/ru_RU-irina-medium.MODEL_CARD"
   ],
   backgroundImportSnippets: [
     'importScripts(\n  "config.js",',
@@ -327,23 +352,23 @@ assert(!`${content20}\n${background20}\n${offscreen20}`.includes("AI_NTTS_SYNTHE
 assert(!playback20.includes("chrome.tts.onEvent"), "2.0 must use per-utterance chrome.tts onEvent callbacks");
 assert(piper20.includes("ort.InferenceSession.create") && piper20.includes("session.run"), "2.0 Local Neural inference is missing");
 assert(offscreen20.includes("AI_NTTS_PIPER.synthesize") && offscreen20.includes("new Audio"), "2.0 offscreen synthesis/playback path is incomplete");
-assert(offscreenHtml20.includes("neural/runtime/ort.wasm.min.js") && offscreenHtml20.includes("neural/runtime/ru-g2p.js"), "2.0 offscreen runtime order is incomplete");
+  assert(offscreenHtml20.includes("voice-catalog.js") && offscreenHtml20.includes("neural/runtime/ort.wasm.min.js") && offscreenHtml20.includes("neural/runtime/ru-g2p.js"), "2.0 offscreen runtime order is incomplete");
 assert(!offscreenHtml20.includes("piper_phonemize"), "2.0 still bundles the removed GPL-risk phonemizer path");
 assert(manifest20.content_security_policy?.extension_pages === "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';", "2.0 WASM CSP is incorrect");
 
 const neuralDir = join(extensionDir20, "neural");
 checkCommand("sha256sum", ["-c", "ASSETS.sha256"], neuralDir);
-assert(statSync(join(neuralDir, "models", "uk", "uk_UA-ukrainian_tts-medium.onnx")).size === 76735663, "2.0 Ukrainian model size differs");
-assert(statSync(join(neuralDir, "models", "ru", "ru_RU-denis-medium.onnx")).size === 63201294, "2.0 Russian model size differs");
-assert(sha256(join(neuralDir, "models", "uk", "uk_UA-ukrainian_tts-medium.onnx")) === "7920419ac5f6fd8b6450520f24b52ed5a319cb53dd018fbcd71c9e079cbac84f", "2.0 Ukrainian model hash differs");
-assert(sha256(join(neuralDir, "models", "ru", "ru_RU-denis-medium.onnx")) === "15fab56e11a097858ee115545d0f697fc2a316c41a291a5362349fb870411b0a", "2.0 Russian model hash differs");
+assert(statSync(join(neuralDir, "models", "ru", "ru_RU-irina-medium.onnx")).size === 63201294, "2.0 Russian model size differs");
+assert(sha256(join(neuralDir, "models", "ru", "ru_RU-irina-medium.onnx")) === "8ff38212d23da300bbe3705c645e6e5b9475f0bfde01558eb17813e22acaaaaa", "2.0 Russian model hash differs");
 assert(sha256(join(neuralDir, "runtime", "ort.wasm.min.js")) === "90533a3fd7006df7f897c0d63c468996da5c8e430e39964d92ebe586c4996614", "2.0 ONNX Runtime JS hash differs");
 assert(sha256(join(neuralDir, "runtime", "ort-wasm-simd.wasm")) === "f533b5f21790563d7556c611c3835ac65848ee326da2689aac54ed7d9cc8c6a4", "2.0 ONNX Runtime WASM hash differs");
-assert(!recursiveFiles(neuralDir).some((file) => /piper_phonemize|ort-wasm-simd-threaded/.test(file)), "2.0 contains an unused neural runtime asset");
+assert(!recursiveFiles(neuralDir).some((file) => /piper_phonemize|ort-wasm-simd-threaded|ukrainian_tts-medium/.test(file)), "2.0 contains forbidden neural asset");
 
 checkCommand("node", ["--check", join(root, "tools", "tts-contract-check.mjs")]);
 checkCommand("node", ["--check", join(root, "tools", "neural-smoke.mjs")]);
+checkCommand("node", ["--check", join(root, "tools", "voice-product-gate.mjs")]);
 checkCommand("node", [join(root, "tools", "tts-contract-check.mjs")]);
+checkCommand("node", [join(root, "tools", "voice-product-gate.mjs")]);
 
 console.log("Release check PASS");
 console.log(`Store ZIP SHA-256: ${sha256(storeZip)}`);

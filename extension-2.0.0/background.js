@@ -1,11 +1,13 @@
 importScripts(
   "config.js",
   "platform.js",
+  "voice-catalog.js",
   "shared.js",
   "tts/system-tts.js",
   "tts/playback-session.js",
   "tts/local-neural.js",
   "tts/model-manager.js",
+  "tts/voice-package-manager.js",
   "tts/legacy-helper.js",
   "tts/backend-manager.js"
 );
@@ -45,9 +47,6 @@ function logError(label, error) {
 async function initialize() {
   const current = await chrome.storage.local.get(Object.keys(AI_NTTS_SHARED.DEFAULT_SETTINGS));
   const normalized = AI_NTTS_SHARED.normalizeSettings(current);
-  if (!Object.hasOwn(current, "onlineConsent") && String(AI_NTTS_CONFIG.token || "").length >= 32) {
-    normalized.onlineConsent = true;
-  }
   await chrome.storage.local.set(normalized);
   await chrome.storage.local.remove(LEGACY_USAGE_KEYS);
 }
@@ -580,15 +579,20 @@ async function playSelection(text) {
 }
 
 async function readinessSummary() {
-  const [system, localNeural] = await Promise.all([
+  const [system, localNeural, voicePackages] = await Promise.all([
     AI_NTTS_SYSTEM_TTS.availabilitySummary(),
     AI_NTTS_MODEL_MANAGER.summary().catch((error) => ({
       ok: false,
       error: String(error?.message || error),
       byLanguage: {}
+    })),
+    AI_NTTS_VOICE_PACKAGE_MANAGER.summary().catch((error) => ({
+      ok: false,
+      error: String(error?.message || error),
+      byVoiceId: {}
     }))
   ]);
-  return { ok: true, system, localNeural };
+  return { ok: true, system, localNeural, voicePackages };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -619,6 +623,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type === "AI_NTTS_PREPARE_LOCAL_NEURAL") {
     AI_NTTS_MODEL_MANAGER.startBackgroundPrep(message.language).then(sendResponse);
+    return true;
+  }
+  if (message?.type === "AI_NTTS_VOICE_PACKAGE_SUMMARY") {
+    AI_NTTS_VOICE_PACKAGE_MANAGER.summary().then(sendResponse);
+    return true;
+  }
+  if (message?.type === "AI_NTTS_VOICE_PACKAGE_ENSURE") {
+    AI_NTTS_VOICE_PACKAGE_MANAGER.ensureReady(message.voiceId, { force: Boolean(message.force) })
+      .then(sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_HEALTH") {

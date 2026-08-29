@@ -195,6 +195,51 @@ input[type="range"] { width: 100%; accent-color: #2ea043; }
 
 .voice-row label { display: block; }
 .voice-row label small { color: #d29922; font-weight: 600; margin-left: 6px; }
+
+.voice-gender {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.voice-gender legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.voice-gender legend small {
+  color: #d29922;
+  font-weight: 600;
+  margin-left: 6px;
+}
+
+.gender-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 16px;
+  margin-bottom: 4px;
+  font-weight: 400;
+  color: #c9d1d9;
+  cursor: pointer;
+}
+
+.gender-option input[type="radio"] {
+  accent-color: #2ea043;
+}
+
+.pkg-state {
+  margin-left: 6px;
+  font-size: 12px;
+  color: #8b949e;
+  font-weight: 500;
+}
+.pkg-state[data-state="ready"] { color: #56d364; }
+.pkg-state[data-state="download"] { color: #58a6ff; }
+.pkg-state[data-state="downloading"] { color: #d29922; }
+.pkg-state[data-state="error"] { color: #ff7b72; }
 .checks { display: grid; gap: 13px; }
 .checks label { display: flex; align-items: center; gap: 9px; }
 .sites p { margin-bottom: 0; color: #b1bac4; line-height: 1.65; }

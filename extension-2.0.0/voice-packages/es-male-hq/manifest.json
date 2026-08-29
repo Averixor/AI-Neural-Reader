@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "packageId": "es-male-hq",
+  "voiceId": "es-ES-AlvaroNeural",
+  "language": "es",
+  "gender": "male",
+  "piperModelId": "es_ES-davefx-medium",
+  "license": "CC0/MIT",
+  "approxMb": 63,
+  "numSpeakers": 1,
+  "files": [
+    {
+      "path": "es_ES-davefx-medium.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx",
+      "sha256": "6658b03b1a6c316ee4c265a9896abc1393353c2d9e1bca7d66c2c442e222a917"
+    },
+    {
+      "path": "es_ES-davefx-medium.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json",
+      "sha256": "0e0dda87c732f6f38771ff274a6380d9252f327dca77aa2963d5fbdf9ec54842"
+    }
+  ]
+}

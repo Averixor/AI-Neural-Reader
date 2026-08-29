@@ -10,9 +10,10 @@
 
 ## Package — Zero Setup line (2.0.0)
 
-- ZIP: `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (**build locally** — ~127 MB, not tracked in git; GitHub file limit 100 MB)
-- SHA-256: `b3c7225d412aa897d8f21246a59b5fc1bed8821f2860aad5d8ce8be45e2d78bd` (after `sh tools/build-release.sh`)
-- Source: `extension-2.0.0/` (manifest `2.0.0`, bundled Local Neural UK/RU ~127 MB ZIP class)
+- ZIP: `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (**build locally** — ~65 MB class with RU ♀ bootstrap only; not tracked in git)
+- SHA-256: rebuild with `sh tools/build-release.sh` then check `CHECKSUMS.txt`
+- Source: `extension-2.0.0/` (manifest `2.0.0`; bundled Local Neural **RU ♀ only**; **14 HQ packages** via `voice-packages/*/manifest.json` + `voice-catalog.js` + download manager)
+- Product gate: `node tools/voice-product-gate.mjs` (required for 14-voice release)
 - Architecture: [ARCHITECTURE-2.0.0.md](ARCHITECTURE-2.0.0.md)
 - Preflight: [TECHNICAL-PREFLIGHT.md](TECHNICAL-PREFLIGHT.md) § 2.0.0
 - Smoke gate: [SMOKE-2.0.0.md](SMOKE-2.0.0.md) (manual Phase 4 required before submit)
@@ -20,7 +21,7 @@
 
 **2.0.0 upload steps (owner):**
 
-1. Run `sh tools/build-release.sh` and `node tools/release-check.mjs`.
+1. Run `sh tools/build-release.sh`, `node tools/voice-product-gate.mjs`, and `node tools/release-check.mjs`.
 2. Optional: `npx playwright install chromium && node tools/neural-smoke.mjs`.
 3. Complete Phase 4 manual smoke on all target platforms.
 4. Upload **`AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip`** (verify SHA-256).

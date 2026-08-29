@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "packageId": "fr-male-hq",
+  "voiceId": "fr-FR-HenriNeural",
+  "language": "fr",
+  "gender": "male",
+  "piperModelId": "fr_FR-tom-medium",
+  "license": "CC0/MIT",
+  "approxMb": 63,
+  "numSpeakers": 1,
+  "files": [
+    {
+      "path": "fr_FR-tom-medium.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/tom/medium/fr_FR-tom-medium.onnx",
+      "sha256": "bf65074ccdeeeeaa832e75edb1c0a513c01c9a972bdf085ff8a6e71ea234fd41"
+    },
+    {
+      "path": "fr_FR-tom-medium.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/tom/medium/fr_FR-tom-medium.onnx.json",
+      "sha256": "2f7f885ad5a0aad802e3cc24e4f57239febdcb142b4876de5d238094674361cc"
+    }
+  ]
+}

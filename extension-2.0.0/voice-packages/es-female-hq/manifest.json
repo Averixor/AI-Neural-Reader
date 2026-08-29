@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "packageId": "es-female-hq",
+  "voiceId": "es-ES-ElviraNeural",
+  "language": "es",
+  "gender": "female",
+  "piperModelId": "es_ES-mls_10246-low",
+  "license": "CC0/MIT",
+  "approxMb": 28,
+  "numSpeakers": 1,
+  "files": [
+    {
+      "path": "es_ES-mls_10246-low.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/mls_10246/low/es_ES-mls_10246-low.onnx",
+      "sha256": "3f9d76d2778778942297aab052aa7b2e67248d3f43614c889ee82901a230e197"
+    },
+    {
+      "path": "es_ES-mls_10246-low.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/mls_10246/low/es_ES-mls_10246-low.onnx.json",
+      "sha256": "a865944d7f6972af347263b0b8152466dabba3b78b8fe5a6985f7d3b19fd06a1"
+    }
+  ]
+}

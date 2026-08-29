@@ -1,0 +1,306 @@
+(() => {
+  "use strict";
+
+  const catalog = globalThis.AI_NTTS_VOICE_CATALOG;
+  if (!catalog) throw new Error("AI_NTTS_VOICE_CATALOG must load before voice-package-manager.js");
+
+  const META_KEY = "voicePackageMeta";
+  const DB_NAME = "ai-ntts-voice-packages";
+  const DB_STORE = "packages";
+  const DB_VERSION = 1;
+
+  const downloadPromises = new Map();
+  let metaWriteQueue = Promise.resolve();
+  let dbPromise = null;
+
+  function openDb() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) {
+          db.createObjectStore(DB_STORE, { keyPath: "packageId" });
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("IndexedDB open failed"));
+    });
+    return dbPromise;
+  }
+
+  async function idbGet(packageId) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, "readonly");
+      const req = tx.objectStore(DB_STORE).get(packageId);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error("IndexedDB get failed"));
+    });
+  }
+
+  async function idbPut(record) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, "readwrite");
+      tx.objectStore(DB_STORE).put(record);
+      tx.oncomplete = () => resolve(record);
+      tx.onerror = () => reject(tx.error || new Error("IndexedDB put failed"));
+    });
+  }
+
+  async function idbDelete(packageId) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, "readwrite");
+      tx.objectStore(DB_STORE).delete(packageId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("IndexedDB delete failed"));
+    });
+  }
+
+  async function readMeta() {
+    await metaWriteQueue.catch(() => undefined);
+    const stored = await chrome.storage.local.get({ [META_KEY]: {} });
+    return stored[META_KEY] && typeof stored[META_KEY] === "object" ? stored[META_KEY] : {};
+  }
+
+  function writeMeta(packageId, patch) {
+    const run = metaWriteQueue.catch(() => undefined).then(async () => {
+      const stored = await chrome.storage.local.get({ [META_KEY]: {} });
+      const meta = stored[META_KEY] && typeof stored[META_KEY] === "object"
+        ? { ...stored[META_KEY] }
+        : {};
+      meta[packageId] = { ...(meta[packageId] || {}), ...patch, updatedAt: Date.now() };
+      await chrome.storage.local.set({ [META_KEY]: meta });
+      return meta[packageId];
+    });
+    metaWriteQueue = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  async function sha256Hex(buffer) {
+    const digest = await crypto.subtle.digest("SHA-256", buffer);
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function loadManifest(packageId) {
+    const url = chrome.runtime.getURL(catalog.manifestUrl(packageId));
+    const response = await fetch(url, { cache: "force-cache" });
+    if (!response.ok) throw new Error(`Package manifest missing: ${packageId}`);
+    return response.json();
+  }
+
+  async function fetchVerified(file) {
+    const response = await fetch(file.url, { cache: "no-store" });
+    if (!response.ok) throw new Error(`Download failed HTTP ${response.status}: ${file.path}`);
+    const buffer = await response.arrayBuffer();
+    const hash = await sha256Hex(buffer);
+    if (hash !== String(file.sha256).toLowerCase()) {
+      throw new Error(`SHA-256 mismatch for ${file.path}`);
+    }
+    return buffer;
+  }
+
+  function entryState(entry, meta = {}, cached = false) {
+    const packageMeta = meta[entry.packageId] || {};
+    if (packageMeta.state === "downloading") {
+      return {
+        voiceId: entry.voiceId,
+        packageId: entry.packageId,
+        state: "downloading",
+        approxMb: entry.piper.approxMb,
+        progress: packageMeta.progress || 0,
+        error: ""
+      };
+    }
+    if (packageMeta.state === "error") {
+      return {
+        voiceId: entry.voiceId,
+        packageId: entry.packageId,
+        state: "error",
+        approxMb: entry.piper.approxMb,
+        error: packageMeta.error || "download failed"
+      };
+    }
+    if (cached || packageMeta.state === "ready") {
+      return {
+        voiceId: entry.voiceId,
+        packageId: entry.packageId,
+        state: "ready",
+        approxMb: entry.piper.approxMb,
+        error: ""
+      };
+    }
+    if (entry.bootstrap) {
+      return {
+        voiceId: entry.voiceId,
+        packageId: entry.packageId,
+        state: "ready",
+        approxMb: entry.piper.approxMb,
+        source: "bootstrap",
+        error: ""
+      };
+    }
+    return {
+      voiceId: entry.voiceId,
+      packageId: entry.packageId,
+      state: "download",
+      approxMb: entry.piper.approxMb,
+      error: ""
+    };
+  }
+
+  async function status(voiceId) {
+    const entry = catalog.entryForVoice(voiceId);
+    if (!entry) {
+      return { voiceId, state: "error", error: "unknown voice", approxMb: null };
+    }
+    const meta = await readMeta();
+    const cached = Boolean(await idbGet(entry.packageId));
+    return entryState(entry, meta, cached);
+  }
+
+  async function summary() {
+    const meta = await readMeta();
+    const byVoiceId = {};
+    for (const entry of catalog.ENTRIES) {
+      const cached = Boolean(await idbGet(entry.packageId));
+      byVoiceId[entry.voiceId] = entryState(entry, meta, cached);
+    }
+    return { ok: true, byVoiceId };
+  }
+
+  async function ensureReady(voiceId, { force = false } = {}) {
+    const entry = catalog.entryForVoice(voiceId);
+    if (!entry) return { ok: false, state: "error", error: "unknown voice" };
+
+    if (!force) {
+      const current = await status(entry.voiceId);
+      if (current.state === "ready") return { ok: true, ...current };
+    }
+
+    if (downloadPromises.has(entry.packageId)) {
+      return downloadPromises.get(entry.packageId);
+    }
+
+    const promise = (async () => {
+      await writeMeta(entry.packageId, { state: "downloading", progress: 0, error: "", voiceId: entry.voiceId });
+      try {
+        const manifest = await loadManifest(entry.packageId);
+        if (manifest.piperModelId !== entry.piper.modelId) {
+          throw new Error(`Manifest model mismatch for ${entry.packageId}`);
+        }
+        if (Number(manifest.numSpeakers) !== 1) {
+          throw new Error(`Package ${entry.packageId} is not single-speaker`);
+        }
+        const files = {};
+        let done = 0;
+        for (const file of manifest.files || []) {
+          files[file.path] = await fetchVerified(file);
+          done += 1;
+          await writeMeta(entry.packageId, {
+            state: "downloading",
+            progress: Math.round((done / manifest.files.length) * 100),
+            voiceId: entry.voiceId
+          });
+        }
+        const modelName = `${entry.piper.modelId}.onnx`;
+        const configName = `${entry.piper.modelId}.onnx.json`;
+        if (!files[modelName] || !files[configName]) {
+          throw new Error(`Package ${entry.packageId} missing model files`);
+        }
+        await idbPut({
+          packageId: entry.packageId,
+          voiceId: entry.voiceId,
+          modelId: entry.piper.modelId,
+          modelBuffer: files[modelName],
+          configBuffer: files[configName],
+          sha256: entry.piper.sha256,
+          jsonSha256: entry.piper.jsonSha256,
+          cachedAt: Date.now()
+        });
+        await writeMeta(entry.packageId, {
+          state: "ready",
+          progress: 100,
+          error: "",
+          voiceId: entry.voiceId,
+          modelId: entry.piper.modelId
+        });
+        return {
+          ok: true,
+          voiceId: entry.voiceId,
+          packageId: entry.packageId,
+          state: "ready",
+          approxMb: entry.piper.approxMb,
+          error: ""
+        };
+      } catch (error) {
+        const message = String(error?.message || error);
+        await writeMeta(entry.packageId, { state: "error", error: message, voiceId: entry.voiceId });
+        return {
+          ok: false,
+          voiceId: entry.voiceId,
+          packageId: entry.packageId,
+          state: "error",
+          approxMb: entry.piper.approxMb,
+          error: message
+        };
+      } finally {
+        downloadPromises.delete(entry.packageId);
+      }
+    })();
+
+    downloadPromises.set(entry.packageId, promise);
+    return promise;
+  }
+
+  async function resolveModel(voiceId) {
+    const entry = catalog.entryForVoice(voiceId);
+    if (!entry) return null;
+
+    const cached = await idbGet(entry.packageId);
+    if (cached?.modelBuffer && cached?.configBuffer) {
+      return Object.freeze({
+        voiceId: entry.voiceId,
+        language: entry.language,
+        packageId: entry.packageId,
+        modelId: entry.piper.modelId,
+        modelBuffer: cached.modelBuffer,
+        configBuffer: cached.configBuffer,
+        speakerId: null,
+        phonemeMode: entry.phonemeMode,
+        directText: false,
+        source: "cache"
+      });
+    }
+
+    const bundled = catalog.bundledDescriptor(entry.voiceId);
+    if (bundled) {
+      return Object.freeze({
+        ...bundled,
+        modelId: bundled.voiceIdInternal,
+        modelBuffer: null,
+        configBuffer: null,
+        phonemeMode: entry.phonemeMode
+      });
+    }
+    return null;
+  }
+
+  async function clearPackage(packageId) {
+    await idbDelete(packageId);
+    await writeMeta(packageId, { state: "download", progress: 0, error: "" });
+  }
+
+  globalThis.AI_NTTS_VOICE_PACKAGE_MANAGER = Object.freeze({
+    META_KEY,
+    status,
+    summary,
+    ensureReady,
+    resolveModel,
+    loadManifest,
+    clearPackage,
+    readMeta
+  });
+})();

@@ -1,24 +1,8 @@
 (() => {
   "use strict";
 
-  const CATALOG = Object.freeze({
-    uk: Object.freeze({
-      language: "uk",
-      voiceId: "uk_UA-ukrainian_tts-medium",
-      modelPath: "neural/models/uk/uk_UA-ukrainian_tts-medium.onnx",
-      configPath: "neural/models/uk/uk_UA-ukrainian_tts-medium.onnx.json",
-      defaultSpeaker: 2,
-      directText: true
-    }),
-    ru: Object.freeze({
-      language: "ru",
-      voiceId: "ru_RU-denis-medium",
-      modelPath: "neural/models/ru/ru_RU-denis-medium.onnx",
-      configPath: "neural/models/ru/ru_RU-denis-medium.onnx.json",
-      defaultSpeaker: 0,
-      directText: false
-    })
-  });
+  const catalog = globalThis.AI_NTTS_VOICE_CATALOG;
+  if (!catalog) throw new Error("AI_NTTS_VOICE_CATALOG must load before piper-engine.js");
 
   const MAX_INFERENCE_CHARS = 280;
   const SILENCE_MS = 90;
@@ -35,19 +19,92 @@
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.proxy = false;
 
+  const DB_NAME = "ai-ntts-voice-packages";
+  const DB_STORE = "packages";
+
   function normalizeLanguage(language) {
     const normalized = String(language || "").trim().toLowerCase().replace("_", "-");
-    if (normalized === "uk" || normalized.startsWith("uk-")) return "uk";
-    if (normalized === "ru" || normalized.startsWith("ru-")) return "ru";
+    const short = normalized.split("-")[0];
+    if (catalog.BY_LANGUAGE[short]) return short;
     return "";
   }
 
-  function descriptorFor(language) {
-    return CATALOG[normalizeLanguage(language)] || null;
+  function openPackageDb() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) {
+          db.createObjectStore(DB_STORE, { keyPath: "packageId" });
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("IndexedDB open failed"));
+    });
+  }
+
+  async function readCachedPackage(packageId) {
+    const db = await openPackageDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, "readonly");
+      const req = tx.objectStore(DB_STORE).get(packageId);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error("IndexedDB get failed"));
+    });
+  }
+
+  async function resolveDescriptor(voiceId) {
+    const entry = catalog.entryForVoice(voiceId);
+    if (!entry) return null;
+
+    const cached = await readCachedPackage(entry.packageId);
+    if (cached?.modelBuffer && cached?.configBuffer) {
+      return Object.freeze({
+        voiceId: entry.voiceId,
+        language: entry.language,
+        packageId: entry.packageId,
+        modelId: entry.piper.modelId,
+        modelBuffer: cached.modelBuffer,
+        configBuffer: cached.configBuffer,
+        modelPath: null,
+        configPath: null,
+        speakerId: null,
+        directText: false,
+        phonemeMode: entry.phonemeMode,
+        source: "cache"
+      });
+    }
+
+    const bundled = catalog.bundledDescriptor(entry.voiceId);
+    if (bundled) {
+      return Object.freeze({
+        voiceId: entry.voiceId,
+        language: entry.language,
+        packageId: entry.packageId,
+        modelId: bundled.voiceIdInternal,
+        modelBuffer: null,
+        configBuffer: null,
+        modelPath: bundled.modelPath,
+        configPath: bundled.configPath,
+        speakerId: null,
+        directText: Boolean(bundled.directText),
+        phonemeMode: entry.phonemeMode,
+        source: "bootstrap"
+      });
+    }
+    return null;
+  }
+
+  function resolveVoiceId(options = {}) {
+    return catalog.normalizeVoiceId(
+      String(options.voice || ""),
+      normalizeLanguage(options.language) || "uk"
+    );
   }
 
   function isSupported(language) {
-    return Boolean(descriptorFor(language));
+    const normalized = normalizeLanguage(language);
+    return Boolean(catalog.BY_LANGUAGE[normalized]?.length);
   }
 
   function splitText(text, maxLength = MAX_INFERENCE_CHARS) {
@@ -108,29 +165,38 @@
       try {
         await previous.session.release();
       } catch (_) {
-        // A stale offscreen document may already have released the WASM session.
+        // stale offscreen
       }
     }
   }
 
-  async function loadVoice(language) {
-    const descriptor = descriptorFor(language);
-    if (!descriptor) throw new Error(`Local Neural does not support ${language}`);
-    if (activeVoice?.language === descriptor.language) return activeVoice;
-    if (activeLoad?.language === descriptor.language) return activeLoad.promise;
+  async function loadVoice(voiceId) {
+    const normalizedId = catalog.normalizeVoiceId(String(voiceId || ""));
+    if (activeVoice?.voiceId === normalizedId) return activeVoice;
+    if (activeLoad?.voiceId === normalizedId) return activeLoad.promise;
 
     const promise = (async () => {
+      const descriptor = await resolveDescriptor(normalizedId);
+      if (!descriptor) {
+        throw new Error(`Local Neural package not ready for ${normalizedId}. Download the voice package first.`);
+      }
       await releaseActiveVoice();
-      const config = await readJson(descriptor.configPath);
-      const session = await ort.InferenceSession.create(
-        chrome.runtime.getURL(descriptor.modelPath),
-        {
-          executionProviders: ["wasm"],
-          graphOptimizationLevel: "all",
-          executionMode: "sequential"
-        }
-      );
+      let config;
+      let modelSource;
+      if (descriptor.configBuffer && descriptor.modelBuffer) {
+        config = JSON.parse(new TextDecoder().decode(descriptor.configBuffer));
+        modelSource = descriptor.modelBuffer.slice(0);
+      } else {
+        config = await readJson(descriptor.configPath);
+        modelSource = chrome.runtime.getURL(descriptor.modelPath);
+      }
+      const session = await ort.InferenceSession.create(modelSource, {
+        executionProviders: ["wasm"],
+        graphOptimizationLevel: "all",
+        executionMode: "sequential"
+      });
       activeVoice = {
+        voiceId: descriptor.voiceId,
         language: descriptor.language,
         descriptor,
         config,
@@ -139,7 +205,8 @@
       };
       return activeVoice;
     })();
-    activeLoad = { language: descriptor.language, promise };
+
+    activeLoad = { voiceId: normalizedId, promise };
     try {
       return await promise;
     } finally {
@@ -191,22 +258,50 @@
     return ids;
   }
 
-  function speakerFor(voice, requestedVoice) {
-    const speakers = voice.config.speaker_id_map || {};
-    if (!Object.keys(speakers).length) return null;
-    const requested = String(requestedVoice || "");
-    if (voice.language === "uk") {
-      if (/Ostap|Mykyta|Остап|Микита/iu.test(requested)) return speakers.mykyta ?? 1;
-      if (/Polina|Tetiana|Поліна|Тетяна/iu.test(requested)) return speakers.tetiana ?? 2;
+  /**
+   * MIT-safe approximate phonemizer for espeak-trained Piper models.
+   * Maps NFC text + common IPA-ish characters present in phoneme_id_map.
+   * Quality is below native espeak-ng; package download + inference path is validated.
+   */
+  function espeakApproxIds(text, config) {
+    const idMap = config.phoneme_id_map || {};
+    const pad = idMap._?.[0] ?? 0;
+    const bos = idMap["^"]?.[0] ?? 1;
+    const eos = idMap["$"]?.[0] ?? 2;
+    const spaceIds = idMap[" "] || idMap["ˈ"] || [];
+    const ids = [bos];
+    const normalized = String(text || "").normalize("NFC").toLowerCase();
+    let mappedCount = 0;
+    for (const character of normalized) {
+      if (/\s/u.test(character)) {
+        if (spaceIds.length) {
+          ids.push(...spaceIds, pad);
+          mappedCount += 1;
+        }
+        continue;
+      }
+      const mapped = idMap[character];
+      if (mapped?.length) {
+        ids.push(...mapped, pad);
+        mappedCount += 1;
+      }
     }
-    return voice.descriptor.defaultSpeaker;
+    ids.push(eos);
+    if (mappedCount < 1 || ids.length <= 2) {
+      throw new Error("Local Neural espeak package needs a full phonemizer for this text");
+    }
+    return ids;
+  }
+
+  function idsForChunk(voice, text) {
+    if (voice.descriptor.directText) return directTextIds(text, voice.config);
+    if (voice.descriptor.phonemeMode === "ru-g2p") return phonemeTextIds(text, voice.config);
+    return espeakApproxIds(text, voice.config);
   }
 
   async function inferChunk(voice, text, options) {
     const config = voice.config;
-    const phonemeIds = voice.descriptor.directText
-      ? directTextIds(text, config)
-      : phonemeTextIds(text, config);
+    const phonemeIds = idsForChunk(voice, text);
     const ids = BigInt64Array.from(phonemeIds, (value) => BigInt(value));
     const configuredLengthScale = Number(config.inference?.length_scale) || 1;
     const speed = Math.max(0.75, Math.min(2, Number(options.speed) || 1));
@@ -219,10 +314,6 @@
         Number(config.inference?.noise_w) || 0.8
       ), [3])
     };
-    const speaker = speakerFor(voice, options.voice);
-    if (speaker !== null) {
-      feeds.sid = new ort.Tensor("int64", BigInt64Array.of(BigInt(speaker)), [1]);
-    }
     const result = await voice.session.run(feeds);
     const output = result.output || result[voice.session.outputNames?.[0]];
     if (!(output?.data instanceof Float32Array) || !output.data.length) {
@@ -279,10 +370,13 @@
     return run;
   }
 
-  async function prepare(language) {
-    const normalized = normalizeLanguage(language);
-    if (!normalized) return { ok: false, state: "unsupported", language: normalized };
-    const voice = await withInferenceLock(() => loadVoice(normalized));
+  async function prepare(languageOrVoice) {
+    const asVoice = catalog.BY_VOICE_ID[languageOrVoice];
+    const voiceId = asVoice
+      ? asVoice.voiceId
+      : catalog.DEFAULT_VOICE_BY_LANGUAGE[normalizeLanguage(languageOrVoice)];
+    if (!voiceId) return { ok: false, state: "unsupported", language: languageOrVoice };
+    const voice = await withInferenceLock(() => loadVoice(voiceId));
     return {
       ok: true,
       state: "ready",
@@ -293,10 +387,9 @@
   }
 
   async function synthesize(text, options = {}) {
-    const language = normalizeLanguage(options.language);
-    if (!language) throw new Error(`Local Neural does not support ${options.language}`);
+    const voiceId = resolveVoiceId(options);
     return withInferenceLock(async () => {
-      const voice = await loadVoice(language);
+      const voice = await loadVoice(voiceId);
       const chunks = splitText(text);
       if (!chunks.length) throw new Error("Local Neural received empty text");
       const parts = [];
@@ -306,7 +399,7 @@
       const sampleRate = Number(voice.config.audio?.sample_rate) || 22050;
       return {
         blob: pcmToWav(joinPcm(parts, sampleRate), sampleRate),
-        language,
+        language: voice.language,
         voiceId: voice.descriptor.voiceId,
         sampleRate,
         chunks: chunks.length
@@ -314,33 +407,56 @@
     });
   }
 
-  function status(language) {
-    const normalized = normalizeLanguage(language);
-    const descriptor = descriptorFor(normalized);
-    if (!descriptor) return { ok: true, supported: false, state: "unsupported", language: normalized };
-    if (activeVoice?.language === normalized) {
+  async function status(languageOrVoice) {
+    const asVoice = catalog.BY_VOICE_ID[languageOrVoice];
+    const language = asVoice ? asVoice.language : normalizeLanguage(languageOrVoice);
+    if (!isSupported(language)) {
+      return { ok: true, supported: false, state: "unsupported", language };
+    }
+    const voiceId = asVoice?.voiceId || catalog.DEFAULT_VOICE_BY_LANGUAGE[language];
+    const descriptor = await resolveDescriptor(voiceId);
+    if (activeVoice?.voiceId === voiceId) {
       return {
         ok: true,
         supported: true,
         packaged: true,
         state: "ready",
-        language: normalized,
-        voiceId: descriptor.voiceId,
+        language,
+        voiceId,
         loadedAt: activeVoice.loadedAt
       };
     }
-    if (activeLoad?.language === normalized) {
-      return { ok: true, supported: true, packaged: true, state: "preparing", language: normalized };
+    if (activeLoad?.voiceId === voiceId) {
+      return { ok: true, supported: true, packaged: Boolean(descriptor), state: "preparing", language, voiceId };
     }
-    return { ok: true, supported: true, packaged: true, state: "packaged", language: normalized };
+    if (!descriptor) {
+      return {
+        ok: true,
+        supported: true,
+        packaged: false,
+        state: "download",
+        language,
+        voiceId
+      };
+    }
+    return {
+      ok: true,
+      supported: true,
+      packaged: true,
+      state: descriptor.source === "bootstrap" ? "packaged" : "ready",
+      language,
+      voiceId,
+      source: descriptor.source
+    };
   }
 
   globalThis.AI_NTTS_PIPER = Object.freeze({
-    CATALOG,
     isSupported,
     prepare,
     synthesize,
     status,
-    splitText
+    splitText,
+    resolveDescriptor,
+    resolveVoiceId
   });
 })();

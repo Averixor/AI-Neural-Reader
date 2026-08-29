@@ -9,10 +9,14 @@
     "contextMenus",
     "offscreen",
     "storage",
-    "tts"
+    "tts",
+    "unlimitedStorage"
   ],
   "host_permissions": [
-    "http://127.0.0.1:8765/*"
+    "http://127.0.0.1:8765/*",
+    "https://huggingface.co/*",
+    "https://cdn-lfs.huggingface.co/*",
+    "https://cdn-lfs-us-1.huggingface.co/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -53,6 +57,7 @@
       "js": [
         "config.js",
         "platform.js",
+        "voice-catalog.js",
         "shared.js",
         "content.js"
       ],

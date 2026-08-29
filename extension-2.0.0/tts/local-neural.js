@@ -1,13 +1,13 @@
 (() => {
   "use strict";
 
-  const SUPPORTED_LANGUAGES = Object.freeze(["uk", "ru"]);
+  const catalog = globalThis.AI_NTTS_VOICE_CATALOG;
+  const SUPPORTED_LANGUAGES = Object.freeze(Object.keys(catalog?.BY_LANGUAGE || { uk: 1, ru: 1 }));
 
   function normalizeLanguage(language) {
     const normalized = String(language || "").toLowerCase().replace("_", "-");
-    if (normalized === "uk" || normalized.startsWith("uk-")) return "uk";
-    if (normalized === "ru" || normalized.startsWith("ru-")) return "ru";
-    return "";
+    const short = normalized.split("-")[0];
+    return SUPPORTED_LANGUAGES.includes(short) ? short : "";
   }
 
   function isSupported(language) {
@@ -31,7 +31,7 @@
 
   async function isModelReady(language) {
     const result = await status(language);
-    return Boolean(result?.ok && result?.state === "ready");
+    return Boolean(result?.ok && (result?.state === "ready" || result?.state === "packaged"));
   }
 
   async function prepareModel(language) {
@@ -39,18 +39,35 @@
     if (!normalized) {
       return { ok: false, supported: false, state: "unsupported", language: normalized };
     }
+    const voiceId = catalog?.DEFAULT_VOICE_BY_LANGUAGE?.[normalized];
+    if (voiceId && globalThis.AI_NTTS_VOICE_PACKAGE_MANAGER) {
+      const pkg = await AI_NTTS_VOICE_PACKAGE_MANAGER.ensureReady(voiceId);
+      if (!pkg.ok && pkg.state !== "ready") {
+        return { ok: false, state: pkg.state || "error", language: normalized, error: pkg.error };
+      }
+    }
     return bridge().prepareModel(normalized);
   }
 
   async function speak(text, opts = {}, tabId = null) {
     const language = normalizeLanguage(opts.language);
     if (!language) {
-      return { ok: false, error: "Local Neural supports Ukrainian and Russian only", errorCode: "unsupported_language" };
+      return { ok: false, error: "Local Neural language unsupported", errorCode: "unsupported_language" };
+    }
+    const voiceId = catalog?.normalizeVoiceId?.(opts.voice, language) || opts.voice;
+    if (voiceId && globalThis.AI_NTTS_VOICE_PACKAGE_MANAGER) {
+      const ready = await AI_NTTS_VOICE_PACKAGE_MANAGER.status(voiceId);
+      if (ready.state === "download" || ready.state === "error") {
+        const ensured = await AI_NTTS_VOICE_PACKAGE_MANAGER.ensureReady(voiceId);
+        if (!ensured.ok) {
+          return { ok: false, error: ensured.error || "voice package unavailable", errorCode: "package_missing" };
+        }
+      }
     }
     return bridge().startBuffer({
       backend: "local-neural",
       text,
-      opts: { ...opts, language },
+      opts: { ...opts, language, voice: voiceId },
       tabId
     });
   }

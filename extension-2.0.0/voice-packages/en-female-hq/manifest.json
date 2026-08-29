@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "packageId": "en-female-hq",
+  "voiceId": "en-US-JennyNeural",
+  "language": "en",
+  "gender": "female",
+  "piperModelId": "en_US-lessac-high",
+  "license": "CC0/MIT",
+  "approxMb": 109,
+  "numSpeakers": 1,
+  "files": [
+    {
+      "path": "en_US-lessac-high.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/high/en_US-lessac-high.onnx",
+      "sha256": "4cabf7c3a638017137f34a1516522032d4fe3f38228a843cc9b764ddcbcd9e09"
+    },
+    {
+      "path": "en_US-lessac-high.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/high/en_US-lessac-high.onnx.json",
+      "sha256": "db42b97d9859f257bc1561b8ed980e7fb2398402050a74ddd6cbec931a92412f"
+    }
+  ]
+}

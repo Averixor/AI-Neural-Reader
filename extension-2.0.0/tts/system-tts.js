@@ -50,8 +50,8 @@
     const matches = (await getVoices()).filter((voice) => voiceMatchesLanguage(voice, language));
     if (!matches.length) return null;
     const preferred = String(preferredVoice || "");
-    const wantMale = /Andrew|Dmitry|Ostap|Alvaro|Conrad|Henri|Marek/i.test(preferred);
-    const wantFemale = /Polina|Svetlana|Ava|Elvira|Katja|Denise|Zofia/i.test(preferred);
+    const wantMale = /Andrew|Guy|Dmitry|Ostap|Alvaro|Conrad|Henri|Marek|Mykyta/i.test(preferred);
+    const wantFemale = /Polina|Jenny|Ava|Dariya|Svetlana|Elvira|Katja|Denise|Zofia|Tetiana|Irina/i.test(preferred);
     if (wantMale) {
       const male = matches.find((voice) => /male|man|муж|чолов/i.test(`${voice.gender || ""} ${voice.voiceName || ""}`));
       if (male) return male.voiceName;

@@ -27,7 +27,7 @@
 
       <section class="model-card" id="local-neural-status">
         <h2>Local Neural — українська та російська</h2>
-        <p class="disclosure">Обидві моделі вже входять у розширення. Текст не залишає пристрій; під час першого запуску Chrome один раз завантажує вибрану модель у пам’ять.</p>
+        <p class="disclosure">Базові UA/RU моделі входять у розширення для Zero Setup. Окремі високоякісні пакети (жіночий/чоловічий на мову) завантажуються за вибором користувача — див. розділ «Голоси».</p>
         <div class="model-row">
           <div>
             <strong>Українська</strong>
@@ -165,56 +165,64 @@
 
       <section>
         <h2>Голоси</h2>
+        <p class="disclosure">Оберіть жіночий або чоловічий голос для кожної мови. Кожен голос — окремий офлайн-пакет: завантажується один раз, перевіряється SHA-256 і працює без мережі.</p>
         <div class="voice-row">
-          <label>
-            Українська
-            <select id="voiceUk"></select>
-          </label>
+          <fieldset class="voice-gender">
+            <legend>Українська</legend>
+            <label class="gender-option"><input type="radio" name="voiceUk" value="uk-UA-PolinaNeural"> Жіночий <span class="pkg-state" data-voice="uk-UA-PolinaNeural"></span></label>
+            <label class="gender-option"><input type="radio" name="voiceUk" value="uk-UA-OstapNeural"> Чоловічий <span class="pkg-state" data-voice="uk-UA-OstapNeural"></span></label>
+          </fieldset>
           <button id="test-uk" type="button">▶ Прослухати</button>
         </div>
         <div class="voice-row">
-          <label>
-            Русский
-            <select id="voiceRu"></select>
-          </label>
+          <fieldset class="voice-gender">
+            <legend>Русский</legend>
+            <label class="gender-option"><input type="radio" name="voiceRu" value="ru-RU-DariyaNeural"> Женский <span class="pkg-state" data-voice="ru-RU-DariyaNeural"></span></label>
+            <label class="gender-option"><input type="radio" name="voiceRu" value="ru-RU-DmitryNeural"> Мужской <span class="pkg-state" data-voice="ru-RU-DmitryNeural"></span></label>
+          </fieldset>
           <button id="test-ru" type="button">▶ Прослушать</button>
         </div>
         <div class="voice-row">
-          <label>
-            English <small>Premium</small>
-            <select id="voiceEn"></select>
-          </label>
+          <fieldset class="voice-gender">
+            <legend>English <small>Premium</small></legend>
+            <label class="gender-option"><input type="radio" name="voiceEn" value="en-US-JennyNeural"> Female <span class="pkg-state" data-voice="en-US-JennyNeural"></span></label>
+            <label class="gender-option"><input type="radio" name="voiceEn" value="en-US-GuyNeural"> Male <span class="pkg-state" data-voice="en-US-GuyNeural"></span></label>
+          </fieldset>
           <button id="test-en" type="button">▶ Listen</button>
         </div>
         <div class="voice-row">
-          <label>
-            Español <small>Premium</small>
-            <select id="voiceEs"></select>
-          </label>
+          <fieldset class="voice-gender">
+            <legend>Español <small>Premium</small></legend>
+            <label class="gender-option"><input type="radio" name="voiceEs" value="es-ES-ElviraNeural"> Femenino <span class="pkg-state" data-voice="es-ES-ElviraNeural"></span></label>
+            <label class="gender-option"><input type="radio" name="voiceEs" value="es-ES-AlvaroNeural"> Masculino <span class="pkg-state" data-voice="es-ES-AlvaroNeural"></span></label>
+          </fieldset>
           <button id="test-es" type="button">▶ Escuchar</button>
         </div>
         <div class="voice-row">
-          <label>
-            Deutsch <small>Premium</small>
-            <select id="voiceDe"></select>
-          </label>
+          <fieldset class="voice-gender">
+            <legend>Deutsch <small>Premium</small></legend>
+            <label class="gender-option"><input type="radio" name="voiceDe" value="de-DE-KatjaNeural"> Weiblich <span class="pkg-state" data-voice="de-DE-KatjaNeural"></span></label>
+            <label class="gender-option"><input type="radio" name="voiceDe" value="de-DE-ConradNeural"> Männlich <span class="pkg-state" data-voice="de-DE-ConradNeural"></span></label>
+          </fieldset>
           <button id="test-de" type="button">▶ Anhören</button>
         </div>
         <div class="voice-row">
-          <label>
-            Français <small>Premium</small>
-            <select id="voiceFr"></select>
-          </label>
+          <fieldset class="voice-gender">
+            <legend>Français <small>Premium</small></legend>
+            <label class="gender-option"><input type="radio" name="voiceFr" value="fr-FR-DeniseNeural"> Féminin <span class="pkg-state" data-voice="fr-FR-DeniseNeural"></span></label>
+            <label class="gender-option"><input type="radio" name="voiceFr" value="fr-FR-HenriNeural"> Masculin <span class="pkg-state" data-voice="fr-FR-HenriNeural"></span></label>
+          </fieldset>
           <button id="test-fr" type="button">▶ Écouter</button>
         </div>
         <div class="voice-row">
-          <label>
-            Polski <small>Premium</small>
-            <select id="voicePl"></select>
-          </label>
+          <fieldset class="voice-gender">
+            <legend>Polski <small>Premium</small></legend>
+            <label class="gender-option"><input type="radio" name="voicePl" value="pl-PL-ZofiaNeural"> Żeński <span class="pkg-state" data-voice="pl-PL-ZofiaNeural"></span></label>
+            <label class="gender-option"><input type="radio" name="voicePl" value="pl-PL-MarekNeural"> Męski <span class="pkg-state" data-voice="pl-PL-MarekNeural"></span></label>
+          </fieldset>
           <button id="test-pl" type="button">▶ Posłuchaj</button>
         </div>
-        <p class="disclosure">Zero Setup 2.0: Local Neural UA/RU працює всередині розширення; за наявності Chrome може одразу використати системний голос. Legacy Helper залишається лише необов’язковим Advanced-режимом.</p>
+        <p class="disclosure">Zero Setup: System TTS + bundled RU ♀. Інші 13 голосів — окремі HQ-пакети on-demand. Legacy Helper лише Advanced.</p>
         <p id="test-result" class="hint" aria-live="polite"></p>
       </section>
 
@@ -275,6 +283,7 @@
     </main>
     <script src="config.js"></script>
     <script src="platform.js"></script>
+    <script src="voice-catalog.js"></script>
     <script src="shared.js"></script>
     <script src="options.js"></script>
   </body>

@@ -83,12 +83,87 @@ Local Neural ready?
 System TTS voice available?
     ↓ yes → System TTS
     ↓ no
-Legacy Helper explicitly enabled AND paired?
+Legacy Helper explicitly enabled AND paired AND connected?
     ↓ yes → Legacy Helper
+    ↓ no
+Local Neural packaged or preparing (UA/RU, not error)?
+    ↓ yes → Local Neural (prepare on first use / prep UI)
     ↓ no → Error / model preparation UI
 ```
 
-Legacy Helper (Phase 2+) requires explicit Advanced enable + pairing.
+Legacy Helper (Advanced) requires explicit enable + pairing + successful health check. Pairing alone does **not** enable Legacy Helper or online consent.
+
+### Local Neural model choice (target canon — 14 independent voices)
+
+**Product rule:** 7 languages × 2 genders = **14 independent voice IDs**. Each voice maps to its own downloadable Piper package. This is **not** a multi-speaker “one model with switcher” product — UA female ≠ UA male as separate packages, same for RU/EN/ES/DE/FR/PL.
+
+Canonical registry: [`extension-2.0.0/voice-catalog.js`](extension-2.0.0/voice-catalog.js).
+
+| Language | Female voiceId (MS Neural ref) | Male voiceId (MS Neural ref) | packageId (female / male) |
+| --- | --- | --- | --- |
+| Ukrainian | `uk-UA-PolinaNeural` | `uk-UA-OstapNeural` | `uk-female-hq` / `uk-male-hq` |
+| Russian | `ru-RU-DariyaNeural` | `ru-RU-DmitryNeural` | `ru-female-hq` / `ru-male-hq` |
+| English | `en-US-JennyNeural` | `en-US-GuyNeural` | `en-female-hq` / `en-male-hq` |
+| Spanish | `es-ES-ElviraNeural` | `es-ES-AlvaroNeural` | `es-female-hq` / `es-male-hq` |
+| German | `de-DE-KatjaNeural` | `de-DE-ConradNeural` | `de-female-hq` / `de-male-hq` |
+| French | `fr-FR-DeniseNeural` | `fr-FR-HenriNeural` | `fr-female-hq` / `fr-male-hq` |
+| Polish | `pl-PL-ZofiaNeural` | `pl-PL-MarekNeural` | `pl-female-hq` / `pl-male-hq` |
+
+**UI:** Settings show only localized **Female / Male** per language section — no technical model names. Each radio shows package state: `Ready` / `Download N MB`.
+
+### Release gates
+
+| Gate | Meaning | Command | Store target |
+| --- | --- | --- | --- |
+| **Zero Setup engine** | Install → 🔊 → speech (System TTS and/or bundled RU ♀) | `node tools/tts-contract-check.mjs` | Smoke engine |
+| **14 Voice Product** | 14 independent locked packages + manifests + no multi-speaker reuse | `node tools/voice-product-gate.mjs` | **Required** for the 14-voice product release |
+
+### Locked Piper targets (single-speaker packages)
+
+Canonical locks: [`tools/voice-discovery/MODELS-LOCKED.md`](tools/voice-discovery/MODELS-LOCKED.md).
+
+| voiceId | packageId | Piper modelId |
+| --- | --- | --- |
+| `uk-UA-PolinaNeural` | `uk-female-hq` | `uk_UA-tetiana-high` |
+| `uk-UA-OstapNeural` | `uk-male-hq` | `uk_UA-mykyta-high` |
+| `ru-RU-DariyaNeural` | `ru-female-hq` | `ru_RU-irina-medium` (also Store bootstrap) |
+| `ru-RU-DmitryNeural` | `ru-male-hq` | `ru_RU-dmitri-medium` |
+| `en-US-JennyNeural` | `en-female-hq` | `en_US-lessac-high` |
+| `en-US-GuyNeural` | `en-male-hq` | `en_US-ryan-high` |
+| `es-ES-ElviraNeural` | `es-female-hq` | `es_ES-mls_10246-low` |
+| `es-ES-AlvaroNeural` | `es-male-hq` | `es_ES-davefx-medium` |
+| `de-DE-KatjaNeural` | `de-female-hq` | `de_DE-kerstin-low` |
+| `de-DE-ConradNeural` | `de-male-hq` | `de_DE-thorsten-high` |
+| `fr-FR-DeniseNeural` | `fr-female-hq` | `fr_FR-siwis-medium` |
+| `fr-FR-HenriNeural` | `fr-male-hq` | `fr_FR-tom-medium` |
+| `pl-PL-ZofiaNeural` | `pl-female-hq` | `pl_PL-gosia-medium` |
+| `pl-PL-MarekNeural` | `pl-male-hq` | `pl_PL-darkman-medium` |
+
+**Store ZIP bootstrap:** only `ru_RU-irina-medium` (RU ♀). Multi-speaker `uk_UA-ukrainian_tts-medium` is **removed**. UA and all other HQ voices download on demand.
+
+Bundling all 14 HQ models in the Store ZIP is **forbidden** (~1–1.5 GB).
+
+### Post-install voice package download (canon)
+
+```text
+Install extension (Zero Setup: runtime + RU ♀ bootstrap)
+    ↓
+User opens Settings → picks language + Female/Male (voiceId stored)
+    ↓
+UI shows Download N MB → fetch voice-packages/{packageId}/manifest.json
+    ↓
+Download ONNX + config from Hugging Face → SHA-256 verify → IndexedDB cache
+    ↓
+State Ready → offline Local Neural for that voiceId only
+```
+
+Example: user selects UA female + RU female + EN male → **3 packages**, not 14.
+
+Implementation: [`voice-catalog.js`](extension-2.0.0/voice-catalog.js) (SSOT) + [`tts/voice-package-manager.js`](extension-2.0.0/tts/voice-package-manager.js). Product gate: [`tools/voice-product-gate.mjs`](tools/voice-product-gate.mjs).
+
+### Legacy note (deprecated pattern)
+
+Earlier docs / interim builds used multi-speaker `uk_UA-ukrainian_tts-medium` with a speaker switcher. That pattern is **forbidden** in the final catalog (contract-tested).
 
 ## Core architecture
 
@@ -133,9 +208,10 @@ Statuses: `playing`, `paused`, `ended`, `cancelled`, `error`.
 
 ## Local Neural (Phase 3)
 
-- UK + RU in-extension via WASM/ONNX + phonemizer.
-- First prototype: **bundled models** (simpler Store/privacy than post-install download).
-- Post-install model download is a separate Store/privacy decision: models = data; runtime/WASM/phonemizer = packaged extension code.
+- Target: **14 independent voice packages** (see voice catalog); UK + RU bootstrap bundled for Zero Setup gate.
+- First Store `2.0.0`: slim bootstrap (RU ♀) + System TTS; HQ packages via on-demand download (Phase 3b — **landed** in `voice-package-manager.js`; product gate required).
+- Post-install model download: one package per `voiceId`, cached locally, user selects which to fetch.
+- Runtime/WASM/phonemizer = packaged extension code; voice ONNX = downloadable data.
 
 ## Permissions
 
@@ -162,7 +238,8 @@ Premium must **not** block Zero Setup when a system voice exists for EN/DE/FR/PL
 | 0 | `ARCHITECTURE-2.0.0.md`, `extension-2.0.0/` scaffold, build/check | No |
 | 1 | System TTS, playback-session, remove hard helper gate | Milestone only |
 | 2 | backend-manager, Legacy Advanced toggle | No |
-| 3 | Local Neural UA/RU | **Required before Store** |
+| 3 | Local Neural UA/RU bootstrap + 14-voice catalog | **Required before Store** |
+| 3b | On-demand HQ voice package download (14 packages) | Yes (product gate) |
 | 4 | Cross-platform smoke | **Then Store 2.0.0** |
 
 Do **not** mix Phase 1 (system TTS) and Phase 3 (WASM) in one PR.
@@ -178,12 +255,15 @@ Do **not** mix Phase 1 (system TTS) and Phase 3 (WASM) in one PR.
 
 ## Implementation addendum (shipped in 2.0.0 tree)
 
-Bundled Local Neural assets in [`extension-2.0.0/neural/`](extension-2.0.0/neural/):
+Bundled Local Neural bootstrap in [`extension-2.0.0/neural/`](extension-2.0.0/neural/) (not all 14 HQ packages):
 
-| Language | Piper model | Input | Phonemizer |
+| voiceId | Bootstrap Piper | Input | Phonemizer |
 | --- | --- | --- | --- |
-| Ukrainian | `uk_UA-ukrainian_tts-medium` | Direct text (3 speakers) | Built into model |
-| Russian | `ru_RU-denis-medium` | Phonemes | MIT [`ru-g2p.js`](extension-2.0.0/neural/runtime/ru-g2p.js) (no GPL eSpeak bundle) |
+| `uk-UA-PolinaNeural` | `uk_UA-ukrainian_tts-medium` (interim, speaker 2) | Direct text | Built into model |
+| `uk-UA-OstapNeural` | `uk_UA-ukrainian_tts-medium` (interim, speaker 1) | Direct text | Built into model |
+| `ru-RU-DariyaNeural` | `ru_RU-irina-medium` | Phonemes | MIT [`ru-g2p.js`](extension-2.0.0/neural/runtime/ru-g2p.js) |
+
+Voice registry and package IDs: [`voice-catalog.js`](extension-2.0.0/voice-catalog.js). Inference resolves **`opts.voice` (voiceId)**, not language + speaker switcher.
 
 Runtime: ONNX Runtime Web 1.18 (`ort.wasm.min.js` + `ort-wasm-simd.wasm`), inference in offscreen document via [`piper-engine.js`](extension-2.0.0/neural/piper-engine.js). Audio stays in offscreen (`Blob` + `Audio`); only session IDs and status cross the messaging boundary.
 

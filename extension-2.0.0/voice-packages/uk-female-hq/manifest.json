@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "packageId": "uk-female-hq",
+  "voiceId": "uk-UA-PolinaNeural",
+  "language": "uk",
+  "gender": "female",
+  "piperModelId": "uk_UA-tetiana-high",
+  "license": "CC0/MIT",
+  "approxMb": 109,
+  "numSpeakers": 1,
+  "files": [
+    {
+      "path": "uk_UA-tetiana-high.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/tetiana/high/uk_UA-tetiana-high.onnx",
+      "sha256": "1206d8447b99632badeb63d6132241f76cf551874e5254eb8836db36aed7c85c"
+    },
+    {
+      "path": "uk_UA-tetiana-high.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/tetiana/high/uk_UA-tetiana-high.onnx.json",
+      "sha256": "c96a051028976afc74269f73470651384deb6872431f890cad3b6424d09e812b"
+    }
+  ]
+}

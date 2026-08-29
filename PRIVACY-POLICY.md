@@ -22,7 +22,7 @@ Version **2.0.0** does **not** require a local helper for default playback.
 
 **System TTS (`chrome.tts`):** When the operating system provides a matching voice, Chrome synthesizes speech locally. The selected text and speech settings are processed by the OS/browser TTS stack on the device. AI Neural Reader does not send that text to the developer.
 
-**Local Neural (Ukrainian and Russian):** Bundled Piper ONNX models and ONNX Runtime Web run **inside the extension’s offscreen document** on the user’s device. Inference, audio generation and playback stay local. The selected text does not leave the device for this path. No network connection is required for bundled-model inference. The Store package includes model weights (~127 MB compressed ZIP class); they are data files, not code downloaded at runtime.
+**Local Neural (on-device Piper):** Bundled Russian female model (`ru_RU-irina-medium`) and ONNX Runtime Web run **inside the extension’s offscreen document** on the user’s device. Additional High Quality voice packages (Ukrainian, Russian male, English, Spanish, German, French, Polish — female and male) download **once** from Hugging Face when the user selects that voice; files are SHA-256 verified and cached locally (IndexedDB). Inference, audio generation and playback stay on-device after download. The selected text does not leave the device for Local Neural. Bundled-model inference needs no network; first-time HQ package install needs network only for the model download.
 
 **Legacy Helper (Advanced, optional):** If the user explicitly enables Legacy Helper and pairs a localhost service, behavior matches the 1.1.4 helper section below. Helper is never required in 2.0.0.
 
@@ -89,7 +89,7 @@ AI Neural Reader додає кнопки озвучування на підтр�
 
 **System TTS (`chrome.tts`):** якщо в ОС є відповідний голос, Chrome синтезує мовлення локально. Обраний текст і параметри мовлення обробляються TTS-стеком ОС/браузера на пристрої. Розширення не надсилає цей текст розробнику.
 
-**Local Neural (українська та російська):** вбудовані моделі Piper ONNX і ONNX Runtime Web працюють **у offscreen-документі розширення** на пристрої користувача. Інференс, створення аудіо та відтворення залишаються локальними. Обраний текст не покидає пристрій. Для bundled-моделей мережа не потрібна. Пакет Store містить ваги моделей (клас ~127 MB у ZIP); це дані, а не код, що завантажується під час роботи.
+**Local Neural (на пристрої, Piper):** вбудована російська жіноча модель (`ru_RU-irina-medium`) і ONNX Runtime Web працюють **у offscreen-документі розширення**. Додаткові HQ-пакети (українська, російський чоловічий, EN/ES/DE/FR/PL — жіночий і чоловічий) завантажуються **один раз** з Hugging Face після вибору голосу; файли перевіряються SHA-256 і кешуються локально (IndexedDB). Інференс і відтворення залишаються на пристрої. Текст не покидає пристрій для Local Neural. Для bundled-моделі мережа не потрібна; мережа потрібна лише для першого завантаження HQ-пакета.
 
 **Legacy Helper (Advanced, необов’язково):** якщо користувач явно вмикає Legacy Helper і під’єднує localhost-службу, діє розділ про helper нижче (як у 1.1.4). Helper ніколи не є обов’язковим у 2.0.0.
 

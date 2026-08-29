@@ -1,4 +1,12 @@
-const GIST_RAW = "https://gist.githubusercontent.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d/raw";
+const GIST_ID = "e5b5ce0cd67d6480cd79d481f0f6de4d";
+const GIST_API = `https://api.github.com/gists/${GIST_ID}`;
+const GIST_RAW = `https://gist.githubusercontent.com/Averixor/${GIST_ID}/raw`;
+const LINUX_HELPER_INSTALL =
+  `ver=$(curl -sf ${GIST_API}/commits | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4) && curl -fL -o /tmp/ai-neural-reader-install-helper.sh "${GIST_RAW}/$ver/install-helper.sh" && sh /tmp/ai-neural-reader-install-helper.sh`;
+const MACOS_HELPER_INSTALL =
+  `ver=$(curl -sf ${GIST_API}/commits | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4) && curl -fL -o /tmp/ai-neural-reader-install-helper-macos.sh "${GIST_RAW}/$ver/install-helper-macos.sh" && bash /tmp/ai-neural-reader-install-helper-macos.sh`;
+const WINDOWS_HELPER_INSTALL =
+  `powershell -NoProfile -ExecutionPolicy Bypass -Command "$ver=(Invoke-RestMethod '${GIST_API}/commits')[0].version; $p=$env:TEMP\\ai-neural-reader-install-helper.ps1; Invoke-WebRequest -Uri '${GIST_RAW}/$ver/install-helper.ps1' -OutFile $p; & $p"`;
 
 globalThis.AI_NTTS_CONFIG = Object.freeze({
   serviceBaseUrl: "http://127.0.0.1:8765",
@@ -6,7 +14,8 @@ globalThis.AI_NTTS_CONFIG = Object.freeze({
   premiumStorageKey: "premiumLicense",
   premiumContactUrl: "mailto:averixor@outlook.com?subject=AI%20Neural%20Reader%20Premium",
   helperSetupUrl: "https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d",
-  helperGistRawBase: GIST_RAW
+  helperGistRawBase: GIST_RAW,
+  helperGistId: GIST_ID
 });
 
 globalThis.AI_NTTS_PLATFORM_GUIDES = Object.freeze({
@@ -18,8 +27,7 @@ globalThis.AI_NTTS_PLATFORM_GUIDES = Object.freeze({
     tokenPath: "~/.config/ai-tts-helper/token",
     tokenReadCommand: "cat ~/.config/ai-tts-helper/token",
     installLabel: "Команда встановлення (Linux):",
-    installCommand:
-      `curl -fL -o /tmp/ai-neural-reader-install-helper.sh ${GIST_RAW}/install-helper.sh && sh /tmp/ai-neural-reader-install-helper.sh`,
+    installCommand: LINUX_HELPER_INSTALL,
     restartLabel: "Перезапуск служби:",
     restartCommand:
       "systemctl --user enable ai-tts-helper.service\nsystemctl --user restart ai-tts-helper.service",
@@ -54,8 +62,7 @@ globalThis.AI_NTTS_PLATFORM_GUIDES = Object.freeze({
     tokenPath: "%USERPROFILE%\\.config\\ai-tts-helper\\token",
     tokenReadCommand: "Get-Content \"$env:USERPROFILE\\.config\\ai-tts-helper\\token\"",
     installLabel: "Команда встановлення (Windows PowerShell):",
-    installCommand:
-      `powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=$env:TEMP\\ai-neural-reader-install-helper.ps1; Invoke-WebRequest -Uri '${GIST_RAW}/install-helper.ps1' -OutFile $p; & $p"`,
+    installCommand: WINDOWS_HELPER_INSTALL,
     restartLabel: "Перезапуск служби (PowerShell):",
     restartCommand:
       "Stop-ScheduledTask -TaskName 'AI-Neural-Reader-Helper' -ErrorAction SilentlyContinue; Start-ScheduledTask -TaskName 'AI-Neural-Reader-Helper'",
@@ -90,8 +97,7 @@ globalThis.AI_NTTS_PLATFORM_GUIDES = Object.freeze({
     tokenPath: "~/.config/ai-tts-helper/token",
     tokenReadCommand: "cat ~/.config/ai-tts-helper/token",
     installLabel: "Команда встановлення (macOS Terminal):",
-    installCommand:
-      `curl -fL -o /tmp/ai-neural-reader-install-helper-macos.sh ${GIST_RAW}/install-helper-macos.sh && bash /tmp/ai-neural-reader-install-helper-macos.sh`,
+    installCommand: MACOS_HELPER_INSTALL,
     restartLabel: "Перезапуск служби (Terminal):",
     restartCommand:
       "launchctl kickstart -k gui/$UID/com.ainr.tts-helper",
@@ -126,8 +132,7 @@ globalThis.AI_NTTS_PLATFORM_GUIDES = Object.freeze({
     tokenPath: "~/.config/ai-tts-helper/token (у Linux-контейнері)",
     tokenReadCommand: "cat ~/.config/ai-tts-helper/token",
     installLabel: "Спочатку увімкніть Linux на Chromebook, потім у терміналі Linux:",
-    installCommand:
-      `curl -fL -o /tmp/ai-neural-reader-install-helper.sh ${GIST_RAW}/install-helper.sh && sh /tmp/ai-neural-reader-install-helper.sh`,
+    installCommand: LINUX_HELPER_INSTALL,
     restartLabel: "Перезапуск (у Linux-контейнері):",
     restartCommand:
       "systemctl --user enable ai-tts-helper.service\nsystemctl --user restart ai-tts-helper.service",
