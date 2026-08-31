@@ -1,6 +1,6 @@
-793d8209f189c1aa2de062d33bff180e68ce58b2e5a2f11c46ace4fe8dd4f154  AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip
-76d39c0a22bb96b671837117e6d96116bc9877c5a913cf323d03ca4a1ac3ca8a  AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip
-ef61aabc525224ee73305f1b98825615ccd6309924a8f82722d7cd022122deb5  AI-Neural-Reader-Helper-1.1.0.tar.gz
+44a8655b5a4038b02669c98ccb434ee106500b52d64687f7404f7d34c77a1536  AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip
+51a7e5795437a393501f448008db33ebb5b24026bd9b84fea4ced8f4b2a28674  AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip
+6126ebceedff606eceba6d64739da97c8b6a33c715829ce5753d31dd9a2f9397  AI-Neural-Reader-Helper-1.1.0.tar.gz
 8b21eb2a1bed55596df05a761404c723bfc736ccbe506beb09c1a35727bfdd88  video/ai-neural-reader-promo-storyboard-ru-60s-1920x1080.mp4
 8e48426568160f9178d64abe2482f0d896cc79b84752cfb1b95b86990867f026  video/ai-neural-reader-promo-storyboard-ru-60s.vtt
 6ab265bab2908f8d8b14e9cfa8ad05b468acc11925b0bf0be012fc7c74a956dd  video/narration-en.vtt
@@ -16,6 +16,6 @@ e504fc5ed371532b350047b8152d366c4a945502d67c96d385a0bfbb75fe5c84  helper-service
 baa9e5ffcfdf20f8501a69fe2bb95d93008c9f16012719ba2c5bc9341f2d3979  helper-service-1.1.0/uninstall-macos.sh
 ac0089f9deb53fdf3a8cc42bc7662fb54ff8c0bd138f7138d2ca8d09f5947aef  helper-service-1.1.0/install.sh
 939475368a10242d5146d4bd70390c3bcaf96e6111e93b12f1dd97d8286083a8  helper-service-1.1.0/uninstall.sh
-164393c4686ef730f039fe0c2186ecad5a60c7c9314abadaca4bbbe27c9927e0  helper-service-1.1.0/MANIFEST.sha256
+8bcb0949734466ebc437e505929ec44b436ab4b85c0a317779b07e4176ae138a  helper-service-1.1.0/MANIFEST.sha256
 dec28e4d37e50afdee4b18ab66020991f5ccf1d2c80b6b10abed73607d87f35d  helper-service-1.1.0/requirements-edge.txt
 9b4e4b0f6340500e88f6bed2991bcc708f440775a88939059944ddd8258ac5cc  helper-service-1.1.0/requirements-piper.txt

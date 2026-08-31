@@ -16,6 +16,7 @@ AI-Neural-Reader.zip
 
 # 2.0.0 Store ZIP (~127 MB bundled neural models) — build locally; exceeds GitHub 100 MB limit
 AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip
+AI-Neural-Reader-2.0.0-Chrome-Web-Store/
 
 # Dev-only voice quality spike (downloaded Piper models + WAV output)
 tools/voice-quality-spike/.venv/

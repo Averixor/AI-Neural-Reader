@@ -23,7 +23,28 @@
   const premiumStorageKey = AI_NTTS_CONFIG.premiumStorageKey || "premiumLicense";
   let saveTimer = null;
   let servicePollTimer = null;
+  let readyPollTimer = null;
   let activePlatformGuide = AI_NTTS_PLATFORM_GUIDES?.linux || {};
+
+  function selectedVoiceIds() {
+    return Object.fromEntries(voiceFieldIds.map((name) => [name, readVoiceField(name)]));
+  }
+
+  function isVoiceSelected(voiceId) {
+    return Object.values(selectedVoiceIds()).includes(voiceId);
+  }
+
+  function setReadyPolling(enabled) {
+    if (enabled) {
+      if (readyPollTimer) return;
+      readyPollTimer = setInterval(() => {
+        refreshReadyStatus({ quiet: true });
+      }, 1500);
+      return;
+    }
+    clearInterval(readyPollTimer);
+    readyPollTimer = null;
+  }
 
   async function loadPlatformGuide() {
     if (AI_NTTS_PLATFORM?.currentGuide) {
@@ -60,15 +81,17 @@
     const localStates = localNeural.byLanguage || {};
     const ruReady = ["ready", "packaged"].includes(localStates.ru?.state)
       || voicePackages.byVoiceId?.["ru-RU-DariyaNeural"]?.state === "ready";
-    renderModelStatus(localNeural);
+    renderModelStatus(localNeural, voicePackages);
     renderVoicePackageStates(voicePackages);
+    const anyDownloading = Object.values(voicePackages.byVoiceId || {}).some((s) => s.state === "downloading");
+    setReadyPolling(anyDownloading);
     if (system.anyVoice || ruReady) {
       dot.className = "dot ok";
-      title.textContent = "Готово до озвучування";
+      title.textContent = "Базове озвучування готово";
       const systemText = systemLanguages.length
         ? `Системні голоси: ${systemLanguages.join(", ")}.`
         : "Системних голосів не знайдено.";
-      detail.textContent = `${systemText} RU ♀ у комплекті; інші HQ-пакети — on-demand.`;
+      detail.textContent = `${systemText} Можна читати вже зараз. HQ-голоси завантажуються лише для обраних вами (розділ «Голоси»).`;
       return;
     }
     dot.className = "dot error";
@@ -78,35 +101,76 @@
 
   function renderVoicePackageStates(voicePackages = {}) {
     const byVoiceId = voicePackages.byVoiceId || {};
+    let activeDownload = null;
     for (const el of document.querySelectorAll(".pkg-state[data-voice]")) {
       const voiceId = el.getAttribute("data-voice");
       const state = byVoiceId[voiceId] || { state: "download", approxMb: null };
+      const selected = isVoiceSelected(voiceId);
+      const mb = state.approxMb || "?";
       el.dataset.state = state.state;
+      el.dataset.selected = selected ? "1" : "0";
       if (state.state === "ready") {
-        el.textContent = state.source === "bootstrap" ? "Ready (bundled)" : "Ready";
+        el.textContent = state.source === "bootstrap"
+          ? (selected ? "Готово · у комплекті" : "У комплекті")
+          : (selected ? "Обраний голос готовий" : "Завантажено");
       } else if (state.state === "downloading") {
-        el.textContent = `Downloading ${state.progress || 0}%`;
+        el.textContent = `Завантаження ${state.progress || 0}%…`;
+        if (selected) activeDownload = { voiceId, progress: state.progress || 0, mb };
       } else if (state.state === "error") {
-        el.textContent = "Error";
+        el.textContent = "Помилка";
         el.title = state.error || "";
+      } else if (selected) {
+        el.textContent = `Не завантажено — ~${mb} МБ (завантажується після вибору)`;
       } else {
-        el.textContent = `Download ${state.approxMb || "?"} MB`;
+        el.textContent = `Не завантажено — оберіть для ~${mb} МБ`;
       }
+    }
+    renderDownloadBanner(activeDownload);
+  }
+
+  function renderDownloadBanner(activeDownload) {
+    const banner = document.getElementById("voice-download-banner");
+    const label = document.getElementById("voice-download-label");
+    const cancel = document.getElementById("voice-download-cancel");
+    if (!banner || !label || !cancel) return;
+    if (!activeDownload) {
+      banner.hidden = true;
+      cancel.disabled = false;
+      return;
+    }
+    banner.hidden = false;
+    label.textContent = `Завантажую обраний голос… ${activeDownload.progress}% (~${activeDownload.mb} МБ)`;
+    cancel.dataset.voice = activeDownload.voiceId;
+  }
+
+  async function cancelVoiceDownload(voiceId) {
+    if (!voiceId) return;
+    const cancel = document.getElementById("voice-download-cancel");
+    if (cancel) cancel.disabled = true;
+    try {
+      await chrome.runtime.sendMessage({ type: "AI_NTTS_VOICE_PACKAGE_CANCEL", voiceId });
+    } finally {
+      setReadyPolling(false);
+      await refreshReadyStatus({ quiet: true });
     }
   }
 
   async function ensureSelectedVoicePackage(voiceId) {
     if (!voiceId) return;
+    setReadyPolling(true);
+    await refreshReadyStatus({ quiet: true });
     const response = await chrome.runtime.sendMessage({
       type: "AI_NTTS_VOICE_PACKAGE_ENSURE",
       voiceId
     });
+    setReadyPolling(false);
     await refreshReadyStatus();
     return response;
   }
 
-  function renderModelStatus(localNeural = {}) {
+  function renderModelStatus(localNeural = {}, voicePackages = { byVoiceId: {} }) {
     const states = localNeural.byLanguage || {};
+    const byVoiceId = voicePackages.byVoiceId || {};
     for (const language of ["uk", "ru"]) {
       const state = states[language] || {
         supported: true,
@@ -117,34 +181,59 @@
       const element = document.getElementById(`model-${language}-state`);
       const button = document.getElementById(`prepare-${language}`);
       if (!element || !button) continue;
+      const voiceField = language === "uk" ? "voiceUk" : "voiceRu";
+      const selectedVoiceId = readVoiceField(voiceField);
+      const selectedPkg = selectedVoiceId ? byVoiceId[selectedVoiceId] : null;
       const labels = language === "uk"
         ? {
-            ready: "Готова в пам’яті · Local Neural буде пріоритетним",
-            preparing: "Завантажую модель у пам’ять…",
-            packaged: "У комплекті · завантажиться автоматично",
+            ready: "Обраний голос готовий · Local Neural пріоритетний",
+            preparing: "Готую обраний голос у пам’яті…",
+            packaged: "Обраний голос готовий (RU ♀ у комплекті)",
+            download: "Обраний голос не завантажено — оберіть у «Голоси»",
             error: `Помилка: ${state.error || "модель недоступна"}`
           }
         : {
-            ready: "Готова в памяти · Local Neural будет приоритетным",
-            preparing: "Загружаю модель в память…",
-            packaged: "В комплекте · загрузится автоматически",
+            ready: "Выбранный голос готов · Local Neural приоритетный",
+            preparing: "Готовлю выбранный голос в памяти…",
+            packaged: "Выбранный голос готов (RU ♀ в комплекте)",
+            download: "Выбранный голос не загружен — выберите в «Голоса»",
             error: `Ошибка: ${state.error || "модель недоступна"}`
           };
-      const normalizedState = ["ready", "preparing", "error"].includes(state.state)
+      let normalizedState = ["ready", "preparing", "packaged", "download", "error"].includes(state.state)
         ? state.state
         : "packaged";
+      if (selectedPkg?.state === "downloading") {
+        normalizedState = "preparing";
+        element.textContent = language === "uk"
+          ? `Завантажую обраний голос… ${selectedPkg.progress || 0}%`
+          : `Загружаю выбранный голос… ${selectedPkg.progress || 0}%`;
+      } else if (selectedPkg?.state === "ready") {
+        normalizedState = selectedPkg.source === "bootstrap" ? "packaged" : "ready";
+        element.textContent = labels[normalizedState];
+      } else if (selectedPkg?.state === "download" && normalizedState !== "packaged") {
+        normalizedState = "download";
+        element.textContent = labels.download;
+      } else {
+        element.textContent = labels[normalizedState];
+      }
+      const isReady = ["ready", "packaged"].includes(normalizedState)
+        && selectedPkg?.state !== "download";
       element.dataset.state = normalizedState;
-      element.textContent = labels[normalizedState];
-      button.disabled = normalizedState === "preparing";
-      button.textContent = normalizedState === "ready"
-        ? (language === "uk" ? "Готово" : "Готово")
+      button.disabled = isReady || normalizedState === "preparing" || selectedPkg?.state === "downloading";
+      button.textContent = isReady
+        ? "Готово"
         : (language === "uk" ? "Підготувати зараз" : "Подготовить сейчас");
+      if (language === "ru" && normalizedState === "packaged" && selectedPkg?.source === "bootstrap") {
+        button.disabled = true;
+        button.textContent = "Готово";
+      }
     }
   }
 
-  async function refreshReadyStatus() {
+  async function refreshReadyStatus(options = {}) {
+    const { quiet = false } = options;
     const button = document.getElementById("refresh-ready");
-    if (button) button.disabled = true;
+    if (button && !quiet) button.disabled = true;
     try {
       const summary = await chrome.runtime.sendMessage({ type: "AI_NTTS_SYSTEM_TTS_AVAILABILITY" });
       applyReadyStatus(summary || { system: { anyVoice: false, byLanguage: {} }, localNeural: {} });
@@ -154,7 +243,7 @@
         localNeural: { error: String(error?.message || error), byLanguage: {} }
       });
     } finally {
-      if (button) button.disabled = false;
+      if (button && !quiet) button.disabled = false;
     }
   }
 
@@ -597,6 +686,12 @@
     document.getElementById("check-service").addEventListener("click", checkService);
     const refreshReady = document.getElementById("refresh-ready");
     if (refreshReady) refreshReady.addEventListener("click", refreshReadyStatus);
+    const cancelDownloadBtn = document.getElementById("voice-download-cancel");
+    if (cancelDownloadBtn) {
+      cancelDownloadBtn.addEventListener("click", () => {
+        cancelVoiceDownload(cancelDownloadBtn.dataset.voice || readVoiceField("voiceUk") || readVoiceField("voiceRu"));
+      });
+    }
     for (const language of ["uk", "ru"]) {
       document.getElementById(`prepare-${language}`).addEventListener("click", async (event) => {
         const button = event.currentTarget;
@@ -619,8 +714,8 @@
           if (!response?.ok) throw new Error(response?.error || "model preparation failed");
           result.className = "hint ok";
           result.textContent = language === "uk"
-            ? "Українська Local Neural готова."
-            : "Русская Local Neural готова.";
+            ? "Обраний український голос готовий."
+            : "Выбранный русский голос готов.";
         } catch (error) {
           result.className = "hint error";
           result.textContent = `Помилка: ${String(error?.message || error)}`;

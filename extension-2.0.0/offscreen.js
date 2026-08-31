@@ -8,14 +8,23 @@
     return String(error?.message || error || "unknown error");
   }
 
-  function notify(entry, status, error = "") {
+  function audioPosition(entry, forceComplete = false) {
+    const currentTime = Math.max(0, Number(entry.audio?.currentTime || 0));
+    const rawDuration = Number(entry.audio?.duration || 0);
+    const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 0;
+    const progress = forceComplete ? 1 : (duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0);
+    return { currentTime, duration, progress };
+  }
+
+  function notify(entry, status, error = "", detail = {}) {
     chrome.runtime.sendMessage({
       target: "ai-ntts-background",
       type: "AI_NTTS_AUDIO_EVENT",
       playbackId: entry.playbackId,
       backend: entry.backend,
       status,
-      error
+      error,
+      ...detail
     }).catch(() => undefined);
   }
 
@@ -34,9 +43,10 @@
 
   function finish(entry, status, error = "") {
     if (current !== entry) return;
+    const detail = audioPosition(entry, status === "ended");
     current = null;
+    notify(entry, status, error, detail);
     releaseAudio(entry);
-    notify(entry, status, error);
   }
 
   function stopCurrent(shouldNotify = true, reason = "cancelled") {
@@ -157,19 +167,33 @@
     const objectUrl = URL.createObjectURL(blob);
     const audio = new Audio(objectUrl);
     audio.preload = "auto";
-    audio.volume = Math.max(0, Math.min(1, Number(volume ?? 1)));
+    if (!Number.isFinite(entry.volume)) entry.volume = Math.max(0, Math.min(1, Number(volume ?? 1)));
+    audio.volume = entry.volume;
+    audio.playbackRate = Math.max(
+      0.5,
+      Math.min(2, Number(entry.desiredSpeed || entry.baseSpeed || 1) / Math.max(0.75, entry.baseSpeed || 1))
+    );
     entry.objectUrl = objectUrl;
     entry.audio = audio;
     audio.addEventListener("ended", () => finish(entry, "ended"), { once: true });
     audio.addEventListener("error", () => finish(entry, "error", "audio decode failed"), { once: true });
+    const reportProgress = () => {
+      const now = performance.now();
+      if (now - entry.lastProgressAt < 180) return;
+      entry.lastProgressAt = now;
+      notify(entry, "progress", "", audioPosition(entry));
+    };
+    audio.addEventListener("loadedmetadata", reportProgress);
+    audio.addEventListener("durationchange", reportProgress);
+    audio.addEventListener("timeupdate", reportProgress);
     if (entry.pauseRequested) {
       audio.load();
-      notify(entry, "paused");
+      notify(entry, "paused", "", audioPosition(entry));
       return "paused";
     }
     await audio.play();
     if (entry.cancelled || current !== entry) throw new Error("cancelled");
-    notify(entry, "playing");
+    notify(entry, "playing", "", audioPosition(entry));
     return "playing";
   }
 
@@ -182,7 +206,11 @@
       objectUrl: "",
       controller: null,
       cancelled: false,
-      pauseRequested: false
+      pauseRequested: false,
+      lastProgressAt: 0,
+      baseSpeed: Math.max(0.75, Math.min(2, Number(message.opts?.speed ?? 1))),
+      desiredSpeed: Math.max(0.75, Math.min(2, Number(message.opts?.speed ?? 1))),
+      volume: Math.max(0, Math.min(1, Number(message.opts?.volume ?? 1)))
     };
     current = entry;
     try {
@@ -216,7 +244,7 @@
     }
     current.pauseRequested = true;
     if (current.audio) current.audio.pause();
-    notify(current, "paused");
+    notify(current, "paused", "", audioPosition(current));
     return { ok: true, currentTime: Number(current.audio?.currentTime || 0), status: "paused" };
   }
 
@@ -226,8 +254,29 @@
     }
     current.pauseRequested = false;
     if (current.audio) await current.audio.play();
-    notify(current, "playing");
+    notify(current, "playing", "", audioPosition(current));
     return { ok: true, status: "playing" };
+  }
+
+  function setVolume(playbackId, value) {
+    if (!current || current.playbackId !== String(playbackId || "")) {
+      return { ok: false, error: "no active audio" };
+    }
+    const volume = Math.max(0, Math.min(1, Number(value ?? 1)));
+    current.volume = volume;
+    if (current.audio) current.audio.volume = volume;
+    return { ok: true, value: volume };
+  }
+
+  function setRate(playbackId, value) {
+    if (!current || current.playbackId !== String(playbackId || "")) {
+      return { ok: false, error: "no active audio" };
+    }
+    const speed = Math.max(0.75, Math.min(2, Number(value ?? 1)));
+    current.desiredSpeed = speed;
+    const playbackRate = Math.max(0.5, Math.min(2, speed / Math.max(0.75, current.baseSpeed || 1)));
+    if (current.audio) current.audio.playbackRate = playbackRate;
+    return { ok: true, value: speed };
   }
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -269,6 +318,14 @@
         .then(sendResponse)
         .catch((error) => sendResponse({ ok: false, error: errorText(error) }));
       return true;
+    }
+    if (message.command === "set-volume") {
+      sendResponse(setVolume(message.playbackId, message.value));
+      return false;
+    }
+    if (message.command === "set-rate") {
+      sendResponse(setRate(message.playbackId, message.value));
+      return false;
     }
     if (message.command === "stop") {
       const matches = !message.playbackId || current?.playbackId === String(message.playbackId);

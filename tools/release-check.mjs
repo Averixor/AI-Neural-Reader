@@ -175,10 +175,29 @@ assert(/status 218\/CAPABILITIES/.test(installScript), "install.sh must document
 assert(!/WorkingDirectory=/.test(installScript), "user unit must not set WorkingDirectory; quoted paths fail systemd absolute-path checks");
 assert(/127\.0\.0\.1:\$helper_port\/health/.test(installScript), "install.sh must probe the configured helper port");
 
+for (const file of ["CWS-PRIVACY-FORM.md", "CHROME-WEB-STORE-PRIVACY.txt", "CWS-PRIVACY-UKRAINIAN-GUIDE.md"]) {
+  const disclosure = readFileSync(join(root, file), "utf8");
+  assert(disclosure.includes("Supported AI chat pages"), `${file} must justify supported-site access`);
+  assert(disclosure.includes("All code executed by the Chrome extension ships inside"), `${file} must scope the remote-code declaration to Chrome`);
+  assert(!disclosure.includes("All executable code ships inside"), `${file} must not describe the separately installed helper as packaged extension code`);
+}
+
+const mandatoryHelperListingClaim = /Connect the local AI Neural Reader service|\u041fодключите локальную службу AI Neural Reader|\u041fід’єднайте локальну службу AI Neural Reader|Conecta el servicio local de AI Neural Reader|Verbinden Sie den lokalen AI-Neural-Reader-Dienst|Connectez le service local AI Neural Reader|Połącz lokalną usługę AI Neural Reader/i;
+for (const language of languages) {
+  const listing = readFileSync(join(root, "listings", `${language}.md`), "utf8");
+  assert(!mandatoryHelperListingClaim.test(listing), `${language} listing must not claim that 2.0.0 requires Legacy Helper`);
+}
+
 const serverSource = readFileSync(join(root, "helper-service-1.1.0", "server.py"), "utf8");
 assert(serverSource.includes("/home/USER"), "server.py must expand /home/USER placeholders");
 assert(serverSource.includes("ensure_pairing_token"), "server.py must create a pairing token when the file is missing");
 assert(serverSource.includes(".expanduser()"), "server.py must expand ~ in helper paths");
+
+const helperReadme = readFileSync(join(root, "helper-service-1.1.0", "README.md"), "utf8");
+assert(helperReadme.includes("2.0.0 does not require this Helper"), "helper README must identify Helper as optional in Zero Setup 2.0");
+assert(helperReadme.includes("The models are not bundled in this Gist or in the Helper archive"), "helper README must not claim downloaded Piper models are bundled");
+assert(helperReadme.includes("English, Spanish, German, French and Polish require a Premium license"), "helper README must disclose the Helper Premium language gate");
+assert(!helperReadme.includes("Piper (UK/RU у комплекті)"), "helper README still contains the obsolete bundled-model claim");
 
 const exampleConfig = readFileSync(join(root, "helper-service-1.1.0", "config.example.json"), "utf8");
 assert(exampleConfig.includes("~/.config/ai-tts-helper/token"), "config.example.json must use a tilde token path");
@@ -302,6 +321,10 @@ function checkExtensionZip({ label, extensionDirectory, zipPath, version, permis
     .split(/\r?\n/).filter((file) => file && !file.endsWith("/")).sort();
   const sourceFiles = recursiveFiles(extensionDirectory).sort();
   assert(JSON.stringify(zipFiles) === JSON.stringify(sourceFiles), `${label} Store ZIP file list differs from extension source`);
+  if (label === "2.0.0") {
+    const manifestJsonCount = zipFiles.filter((file) => file === "manifest.json" || file.endsWith("/manifest.json")).length;
+    assert(manifestJsonCount === 1, `${label} Store ZIP must contain exactly one manifest.json for CWS upload`);
+  }
 
   const extractDir = mkdtempSync(join(tmpdir(), `${label}-check-`));
   try {
@@ -319,8 +342,10 @@ checkExtensionZip({
   extensionDirectory: extensionDir20,
   zipPath: storeZip20,
   version: "2.0.0",
-  permissions: ["contextMenus", "offscreen", "storage", "tts", "unlimitedStorage"],
+  permissions: ["activeTab", "contextMenus", "offscreen", "scripting", "storage", "tts", "unlimitedStorage"],
   extraRuntimeFiles: [
+    "selection-reader.css",
+    "selection-reader.js",
     "tts/system-tts.js",
     "tts/playback-session.js",
     "tts/local-neural.js",
@@ -329,20 +354,20 @@ checkExtensionZip({
     "tts/legacy-helper.js",
     "tts/backend-manager.js",
     "voice-catalog.js",
-    "voice-packages/uk-female-hq/manifest.json",
-    "voice-packages/uk-male-hq/manifest.json",
-    "voice-packages/ru-female-hq/manifest.json",
-    "voice-packages/ru-male-hq/manifest.json",
-    "voice-packages/en-female-hq/manifest.json",
-    "voice-packages/en-male-hq/manifest.json",
-    "voice-packages/es-female-hq/manifest.json",
-    "voice-packages/es-male-hq/manifest.json",
-    "voice-packages/de-female-hq/manifest.json",
-    "voice-packages/de-male-hq/manifest.json",
-    "voice-packages/fr-female-hq/manifest.json",
-    "voice-packages/fr-male-hq/manifest.json",
-    "voice-packages/pl-female-hq/manifest.json",
-    "voice-packages/pl-male-hq/manifest.json",
+    "voice-packages/uk-female-hq/voice-package.json",
+    "voice-packages/uk-male-hq/voice-package.json",
+    "voice-packages/ru-female-hq/voice-package.json",
+    "voice-packages/ru-male-hq/voice-package.json",
+    "voice-packages/en-female-hq/voice-package.json",
+    "voice-packages/en-male-hq/voice-package.json",
+    "voice-packages/es-female-hq/voice-package.json",
+    "voice-packages/es-male-hq/voice-package.json",
+    "voice-packages/de-female-hq/voice-package.json",
+    "voice-packages/de-male-hq/voice-package.json",
+    "voice-packages/fr-female-hq/voice-package.json",
+    "voice-packages/fr-male-hq/voice-package.json",
+    "voice-packages/pl-female-hq/voice-package.json",
+    "voice-packages/pl-male-hq/voice-package.json",
     "neural/piper-engine.js",
     "neural/runtime/ort.wasm.min.js",
     "neural/runtime/ort-wasm-simd.wasm",
@@ -367,16 +392,39 @@ const content20 = readFileSync(join(extensionDir20, "content.js"), "utf8");
 const background20 = readFileSync(join(extensionDir20, "background.js"), "utf8");
 const offscreen20 = readFileSync(join(extensionDir20, "offscreen.js"), "utf8");
 const offscreenHtml20 = readFileSync(join(extensionDir20, "offscreen.html"), "utf8");
+const options20 = readFileSync(join(extensionDir20, "options.js"), "utf8");
 const playback20 = readFileSync(join(extensionDir20, "tts", "playback-session.js"), "utf8");
 const piper20 = readFileSync(join(extensionDir20, "neural", "piper-engine.js"), "utf8");
 const manifest20 = json(join(extensionDir20, "manifest.json"));
+const selectionReader20 = readFileSync(join(extensionDir20, "selection-reader.js"), "utf8");
+const selectionReaderCss20 = readFileSync(join(extensionDir20, "selection-reader.css"), "utf8");
+const supportedPagePatterns20 = manifest20.content_scripts.flatMap((entry) => entry.matches || []);
+assert(background20.includes('contexts: ["selection"]'), "2.0 must expose selected-text playback from the context menu");
+assert(!background20.includes("documentUrlPatterns:"), "2.0 selected-text menu must work on any injectible active tab");
+assert(background20.includes('files: ["selection-reader.js"]'), "2.0 must inject the active-tab reader overlay");
+assert(background20.includes("AI_NTTS_PAGE_MONITOR_CONFIG"), "2.0 page update monitor is missing");
+assert(selectionReader20.includes("MutationObserver") && selectionReader20.includes("AI_NTTS_PLAYBACK_EVENT"), "2.0 reader overlay lacks monitoring or playback progress");
+assert(selectionReader20.includes('CSS.highlights.set("ai-ntts-current-word"') && selectionReaderCss20.includes("::highlight(ai-ntts-current-word)"), "2.0 source-page word highlighting is missing");
+assert(playback20.includes("event.charIndex") && playback20.includes('boundary: String(event?.type || "")'), "2.0 System TTS word boundaries are not forwarded");
+assert(offscreen20.includes('notify(entry, "progress"'), "2.0 Local Neural playback progress is not forwarded");
+for (const pattern of supportedPagePatterns20) {
+  assert(background20.includes(JSON.stringify(pattern)), `2.0 update notice scope is missing ${pattern}`);
+}
 assert(!content20.includes("ensureHelperReady"), "2.0 content must not gate playback on helper setup");
+assert(content20.includes("function runtimeMessageEvent()"), "2.0 content must guard playback listeners after extension reload");
+assert(content20.includes('Promise.reject(new Error("Extension context invalidated"))'), "2.0 content must normalize missing runtime errors after extension reload");
+assert(!content20.includes("chrome.runtime.onMessage.removeListener(this.eventListener)"), "2.0 content must not dereference an invalidated runtime while removing listeners");
 assert(!`${content20}\n${background20}\n${offscreen20}`.includes("dataUrl"), "2.0 must not pass audio dataUrl through runtime messaging");
 assert(!`${content20}\n${background20}\n${offscreen20}`.includes("AI_NTTS_PLAY_AUDIO"), "2.0 legacy audio message path must be absent");
 assert(!`${content20}\n${background20}\n${offscreen20}`.includes("AI_NTTS_SYNTHESIZE"), "2.0 synthesis must remain inside offscreen");
 assert(!playback20.includes("chrome.tts.onEvent"), "2.0 must use per-utterance chrome.tts onEvent callbacks");
 assert(piper20.includes("ort.InferenceSession.create") && piper20.includes("session.run"), "2.0 Local Neural inference is missing");
 assert(offscreen20.includes("AI_NTTS_PIPER.synthesize") && offscreen20.includes("new Audio"), "2.0 offscreen synthesis/playback path is incomplete");
+assert(/\["ready", "packaged"\]\.includes\(normalizedState\)/.test(options20), "2.0 options must treat a bundled Local Neural model as ready");
+assert(options20.includes('selectedPkg?.source === "bootstrap"'), "2.0 options must distinguish bundled bootstrap voices from downloaded HQ packages");
+assert(options20.includes("voice-download-cancel"), "2.0 options must expose download cancel UI");
+assert(options20.includes("AI_NTTS_VOICE_PACKAGE_CANCEL"), "2.0 options must request download cancellation");
+assert(options20.includes("Базове озвучування готово"), "2.0 options must clarify base playback readiness");
   assert(offscreenHtml20.includes("voice-catalog.js") && offscreenHtml20.includes("neural/runtime/ort.wasm.min.js") && offscreenHtml20.includes("neural/runtime/ru-g2p.js"), "2.0 offscreen runtime order is incomplete");
 assert(!offscreenHtml20.includes("piper_phonemize"), "2.0 still bundles the removed GPL-risk phonemizer path");
 assert(manifest20.content_security_policy?.extension_pages === "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';", "2.0 WASM CSP is incorrect");

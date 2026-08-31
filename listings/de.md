@@ -28,15 +28,16 @@ Ihre Vorteile:
 • Vollständige Steuerung: Wiedergabe, Pause, Fortsetzen, Stopp und Wiederholung
 • Automatische Spracherkennung
 • Einstellbare Stimme, Geschwindigkeit, Lautstärke und Tonhöhe
-• Vorlesen markierter Texte über das Browsermenü
+• Vorlesen markierter Texte auf normalen Webseiten über das Browsermenü, mit schwebendem Player, Fortschritt und Wortmarkierung
+• Optionaler Seitenaktualisierungsmonitor mit Nachfrage oder automatischer Aktualisierung nur für den gewählten Tab
 • Entfernen von Markdown, Links und Codefragmenten
-• Lokale Verarbeitung über einen geschützten Dienst auf Ihrem Computer
+• Zero Setup mit Chrome-Systemstimmen sowie gebündelten oder heruntergeladenen lokalen Neural-Modellen
 
 So starten Sie:
 
-1. Verbinden Sie den lokalen AI-Neural-Reader-Dienst mithilfe der Anleitung auf der Supportseite.
-2. Öffnen Sie eine unterstützte KI-Chatseite und aktualisieren Sie sie.
-3. Klicken Sie neben einer Antwort auf die Schaltfläche 🔊.
-4. Hören Sie zu — oder aktivieren Sie Auto Read, damit neue Antworten automatisch vorgelesen werden.
+1. Öffnen Sie eine unterstützte KI-Chatseite und aktualisieren Sie sie nach der Installation der Erweiterung.
+2. Klicken Sie neben einer Antwort auf die Schaltfläche 🔊.
+3. Hören Sie zu — oder aktivieren Sie Auto Read.
+4. Wählen und laden Sie bei Bedarf eine High-Quality-Stimme in den Einstellungen herunter. Legacy Helper bleibt eine optionale Advanced-Funktion.
 
-Zur Erzeugung von Online-Sprache sendet der lokale Dienst den ausgewählten Text und die Stimmeinstellungen an den Sprachausgabeanbieter. Die Offline-Sprachausgabe mit einem installierten lokalen Modell bleibt auf Ihrem Computer.
+Die Standard-Sprachausgabe erfolgt auf dem Gerät. Optionale High-Quality-Downloads rufen von Hugging Face nur statische, geprüfte Modelldateien ab. Nur wenn Sie Legacy Helper und Online Neural Voices aktivieren, sendet der Helper den ausgewählten Text und die Stimmeinstellungen an den Microsoft-Sprachdienst.

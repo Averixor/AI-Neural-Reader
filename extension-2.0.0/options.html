@@ -27,20 +27,20 @@
 
       <section class="model-card" id="local-neural-status">
         <h2>Local Neural — українська та російська</h2>
-        <p class="disclosure">Базові UA/RU моделі входять у розширення для Zero Setup. Окремі високоякісні пакети (жіночий/чоловічий на мову) завантажуються за вибором користувача — див. розділ «Голоси».</p>
+        <p class="disclosure">RU ♀ входить у розширення. Інші HQ-голоси (~63–109 МБ кожен) завантажуються <strong>лише після вибору</strong> радіокнопки в розділі «Голоси». Кнопка «Оновити» лише оновлює статуси.</p>
         <div class="model-row">
           <div>
             <strong>Українська</strong>
             <small id="model-uk-state">Перевіряю модель…</small>
           </div>
-          <button id="prepare-uk" type="button" class="secondary">Підготувати зараз</button>
+          <button id="prepare-uk" type="button" class="secondary" disabled>Перевіряю…</button>
         </div>
         <div class="model-row">
           <div>
             <strong>Русский</strong>
             <small id="model-ru-state">Проверяю модель…</small>
           </div>
-          <button id="prepare-ru" type="button" class="secondary">Подготовить сейчас</button>
+          <button id="prepare-ru" type="button" class="secondary" disabled>Проверяю…</button>
         </div>
         <p id="model-result" class="hint" aria-live="polite"></p>
       </section>
@@ -76,7 +76,7 @@
         <p class="hint">Token-файл: <code id="token-path-label">~/.config/ai-tts-helper/token</code> · прочитати: <code id="token-read-command">cat ~/.config/ai-tts-helper/token</code></p>
         <label class="consent-row">
           <input id="onlineConsent" type="checkbox">
-          <span><strong>Використовувати онлайн Neural Voices</strong><small>Я розумію, що озвучуваний текст і потрібні параметри синтезу буде передано Microsoft. Без цієї згоди працює лише локальний Piper для встановлених моделей (у комплекті — українська та російська). Налаштування можна вимкнути будь-коли.</small></span>
+          <span><strong>Використовувати онлайн Neural Voices</strong><small>Стосується лише ввімкненого Legacy Helper: озвучуваний текст і параметри синтезу буде передано Microsoft. Без цієї згоди Helper може використовувати лише окремо завантажені локальні Piper-моделі UK/RU. Zero Setup System TTS і Local Neural від цього перемикача не залежать.</small></span>
         </label>
         <p id="pairing-result" class="hint" aria-live="polite"></p>
       </section>
@@ -165,7 +165,11 @@
 
       <section>
         <h2>Голоси</h2>
-        <p class="disclosure">Оберіть жіночий або чоловічий голос для кожної мови. Кожен голос — окремий офлайн-пакет: завантажується один раз, перевіряється SHA-256 і працює без мережі.</p>
+        <p class="disclosure">Оберіть жіночий або чоловічий голос (радіокнопка). HQ-пакет завантажиться <strong>один раз</strong> лише для обраного голосу (~63–109 МБ). Інші голоси не завантажуються автоматично.</p>
+        <div id="voice-download-banner" class="voice-download-banner" hidden>
+          <span id="voice-download-label">Завантаження…</span>
+          <button id="voice-download-cancel" type="button" class="secondary">Скасувати</button>
+        </div>
         <div class="voice-row">
           <fieldset class="voice-gender">
             <legend>Українська</legend>

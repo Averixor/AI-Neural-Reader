@@ -64,9 +64,24 @@
   let scanTimer = null;
   const autoStateByMessage = new WeakMap();
 
+  function runtimeMessageEvent() {
+    try {
+      const event = globalThis.chrome?.runtime?.onMessage;
+      return event && typeof event.addListener === "function" && typeof event.removeListener === "function"
+        ? event
+        : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function sendRuntimeMessage(message) {
     try {
-      return Promise.resolve(chrome.runtime.sendMessage(message));
+      const runtime = globalThis.chrome?.runtime;
+      if (!runtime || typeof runtime.sendMessage !== "function") {
+        return Promise.reject(new Error("Extension context invalidated"));
+      }
+      return Promise.resolve(runtime.sendMessage(message));
     } catch (error) {
       return Promise.reject(error);
     }
@@ -308,6 +323,8 @@
 
     bindPlaybackEvents(job, sessionId) {
       this.unbindPlaybackEvents();
+      const messageEvent = runtimeMessageEvent();
+      if (!messageEvent) return;
       this.eventListener = (message) => {
         if (job !== this.job || message?.type !== "AI_NTTS_PLAYBACK_EVENT") return;
         if (message.sessionId !== sessionId) return;
@@ -320,13 +337,24 @@
           setControlsState(this.controls, "playing", this.backendLabel(this.playbackBackend));
         }
       };
-      chrome.runtime.onMessage.addListener(this.eventListener);
+      try {
+        messageEvent.addListener(this.eventListener);
+      } catch (_) {
+        this.eventListener = null;
+      }
     }
 
     unbindPlaybackEvents() {
       if (!this.eventListener) return;
-      chrome.runtime.onMessage.removeListener(this.eventListener);
+      const listener = this.eventListener;
       this.eventListener = null;
+      const messageEvent = runtimeMessageEvent();
+      if (!messageEvent) return;
+      try {
+        messageEvent.removeListener(listener);
+      } catch (_) {
+        // A reloaded extension invalidates old content-script event objects.
+      }
     }
 
     backendLabel(backend) {

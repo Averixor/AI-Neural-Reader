@@ -28,15 +28,16 @@ Co otrzymujesz:
 • Pełną kontrolę: odtwarzanie, wstrzymywanie, wznawianie, zatrzymywanie i powtarzanie
 • Automatyczne rozpoznawanie języka
 • Regulację głosu, szybkości, głośności i wysokości tonu
-• Odczytywanie zaznaczonego tekstu z menu przeglądarki
+• Odczytywanie zaznaczonego tekstu na zwykłych stronach z menu przeglądarki, z pływającym odtwarzaczem, postępem i podświetleniem słowa
+• Opcjonalny monitor zmian strony z pytaniem lub automatycznym odświeżeniem tylko wybranej karty
 • Usuwanie Markdown, linków i fragmentów kodu
-• Lokalne przetwarzanie przez chronioną usługę na komputerze
+• Zero Setup z głosami systemowymi Chrome oraz wbudowanymi lub pobranymi lokalnymi modelami neuronowymi
 
 Jak zacząć:
 
-1. Połącz lokalną usługę AI Neural Reader zgodnie z instrukcją na stronie pomocy.
-2. Otwórz obsługiwaną stronę czatu AI i odśwież ją.
-3. Kliknij przycisk 🔊 obok odpowiedzi.
-4. Słuchaj — lub włącz automatyczne odczytywanie, aby nowe odpowiedzi były odtwarzane bez dodatkowych działań.
+1. Otwórz obsługiwaną stronę czatu AI i odśwież ją po zainstalowaniu rozszerzenia.
+2. Kliknij przycisk 🔊 obok odpowiedzi.
+3. Słuchaj — lub włącz automatyczne odczytywanie.
+4. Opcjonalnie wybierz i pobierz głos High Quality w ustawieniach. Legacy Helper pozostaje opcjonalną funkcją Advanced.
 
-Aby utworzyć mowę online, lokalna usługa przesyła wybrany tekst i ustawienia głosu do dostawcy syntezy. Odczytywanie offline za pomocą zainstalowanego modelu lokalnego pozostaje na komputerze.
+Domyślna synteza odbywa się na urządzeniu. Opcjonalne pobieranie głosów High Quality wysyła do Hugging Face tylko żądania statycznych, zweryfikowanych plików modeli. Dopiero po włączeniu Legacy Helper i głosów Neural online helper przesyła wybrany tekst i ustawienia głosu do usługi mowy Microsoft.

@@ -10,6 +10,7 @@
   const DB_VERSION = 1;
 
   const downloadPromises = new Map();
+  const downloadControllers = new Map();
   let metaWriteQueue = Promise.resolve();
   let dbPromise = null;
 
@@ -91,8 +92,8 @@
     return response.json();
   }
 
-  async function fetchVerified(file) {
-    const response = await fetch(file.url, { cache: "no-store" });
+  async function fetchVerified(file, signal) {
+    const response = await fetch(file.url, { cache: "no-store", signal });
     if (!response.ok) throw new Error(`Download failed HTTP ${response.status}: ${file.path}`);
     const buffer = await response.arrayBuffer();
     const hash = await sha256Hex(buffer);
@@ -100,6 +101,29 @@
       throw new Error(`SHA-256 mismatch for ${file.path}`);
     }
     return buffer;
+  }
+
+  async function cancelDownload(voiceId) {
+    const entry = catalog.entryForVoice(voiceId);
+    if (!entry) return { ok: false, state: "error", error: "unknown voice" };
+    const controller = downloadControllers.get(entry.packageId);
+    if (controller) controller.abort();
+    downloadPromises.delete(entry.packageId);
+    downloadControllers.delete(entry.packageId);
+    await writeMeta(entry.packageId, {
+      state: "download",
+      progress: 0,
+      error: "",
+      voiceId: entry.voiceId
+    });
+    return {
+      ok: true,
+      voiceId: entry.voiceId,
+      packageId: entry.packageId,
+      state: "download",
+      cancelled: true,
+      error: ""
+    };
   }
 
   function entryState(entry, meta = {}, cached = false) {
@@ -185,6 +209,8 @@
     }
 
     const promise = (async () => {
+      const controller = new AbortController();
+      downloadControllers.set(entry.packageId, controller);
       await writeMeta(entry.packageId, { state: "downloading", progress: 0, error: "", voiceId: entry.voiceId });
       try {
         const manifest = await loadManifest(entry.packageId);
@@ -195,13 +221,14 @@
           throw new Error(`Package ${entry.packageId} is not single-speaker`);
         }
         const files = {};
+        const fileList = manifest.files || [];
         let done = 0;
-        for (const file of manifest.files || []) {
-          files[file.path] = await fetchVerified(file);
+        for (const file of fileList) {
+          files[file.path] = await fetchVerified(file, controller.signal);
           done += 1;
           await writeMeta(entry.packageId, {
             state: "downloading",
-            progress: Math.round((done / manifest.files.length) * 100),
+            progress: fileList.length ? Math.round((done / fileList.length) * 100) : 100,
             voiceId: entry.voiceId
           });
         }
@@ -236,6 +263,23 @@
           error: ""
         };
       } catch (error) {
+        if (error?.name === "AbortError") {
+          await writeMeta(entry.packageId, {
+            state: "download",
+            progress: 0,
+            error: "",
+            voiceId: entry.voiceId
+          });
+          return {
+            ok: false,
+            voiceId: entry.voiceId,
+            packageId: entry.packageId,
+            state: "download",
+            cancelled: true,
+            approxMb: entry.piper.approxMb,
+            error: "cancelled"
+          };
+        }
         const message = String(error?.message || error);
         await writeMeta(entry.packageId, { state: "error", error: message, voiceId: entry.voiceId });
         return {
@@ -248,6 +292,7 @@
         };
       } finally {
         downloadPromises.delete(entry.packageId);
+        downloadControllers.delete(entry.packageId);
       }
     })();
 
@@ -298,6 +343,7 @@
     status,
     summary,
     ensureReady,
+    cancelDownload,
     resolveModel,
     loadManifest,
     clearPackage,

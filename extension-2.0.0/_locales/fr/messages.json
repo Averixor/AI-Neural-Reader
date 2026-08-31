@@ -7,5 +7,8 @@
   },
   "menuSpeakSelection": {
     "message": "Lire le texte sélectionné — Neural TTS"
+  },
+  "menuMonitorPage": {
+    "message": "Surveiller les mises à jour de la page — AI Neural Reader"
   }
 }

@@ -80,6 +80,7 @@ async function testPlaybackSessions() {
         resolveVoiceName: async () => "Test voice",
         speak: async (_text, options) => {
           options.onEvent({ type: "start" });
+          options.onEvent({ type: "word", charIndex: 3 });
           options.onEvent({ type: "end" });
         },
         stop: async () => undefined,
@@ -97,6 +98,8 @@ async function testPlaybackSessions() {
     assert.equal(status.status, "ended");
     assert.equal(session.values.activeTtsSession, undefined);
     assert(notifications.some(({ message }) => message.status === "ended"));
+    assert(notifications.some(({ message }) => message.boundary === "word" && message.charIndex === 3));
+    assert(notifications.some(({ message }) => message.status === "ended" && message.progress === 1));
   }
 
   {

@@ -23,6 +23,7 @@
   });
 
   const PACKAGE_MANIFEST_VERSION = 1;
+  const PACKAGE_DESCRIPTOR_FILENAME = "voice-package.json";
   const DOWNLOAD_BASE_URL = "voice-packages";
 
   function piper(modelId, approxMb, sha256, jsonSha256, license = "CC0/MIT") {
@@ -312,7 +313,7 @@
   }
 
   function manifestUrl(packageId) {
-    return `${DOWNLOAD_BASE_URL}/${packageId}/manifest.json`;
+    return `${DOWNLOAD_BASE_URL}/${packageId}/${PACKAGE_DESCRIPTOR_FILENAME}`;
   }
 
   function packageManifestEntry(entry) {

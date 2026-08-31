@@ -1,0 +1,516 @@
+(() => {
+  "use strict";
+
+  globalThis.__AI_NTTS_SELECTION_READER__?.destroy?.();
+
+  const ROOT_ID = "ai-ntts-selection-reader";
+  const uiLanguage = String(navigator.language || "en").toLowerCase();
+  const strings = uiLanguage.startsWith("uk")
+    ? {
+        title: "AI Neural Reader", ready: "Готово", playing: "Читає…", paused: "Пауза",
+        stopped: "Зупинено", error: "Помилка", pause: "Пауза", resume: "Продовжити",
+        stop: "Стоп", volume: "Гучність", speed: "Швидкість", refresh: "Оновити зараз",
+        later: "Пізніше", monitor: "Монітор оновлень сторінки", prompt: "Запитувати",
+        auto: "Автооновлення", interval: "Перевірка", disable: "Вимкнути",
+        changed: "Доступне оновлення сторінки. Оновити зараз?", ignore: "Ігнорувати",
+        unsaved: "Сторінка змінилася, але є введений текст. Автооновлення призупинено.",
+        updated: "Розширення оновлено до версії {version}. Оновити сторінку?"
+      }
+    : uiLanguage.startsWith("ru")
+      ? {
+          title: "AI Neural Reader", ready: "Готово", playing: "Читает…", paused: "Пауза",
+          stopped: "Остановлено", error: "Ошибка", pause: "Пауза", resume: "Продолжить",
+          stop: "Стоп", volume: "Громкость", speed: "Скорость", refresh: "Обновить сейчас",
+          later: "Позже", monitor: "Монитор обновлений страницы", prompt: "Спрашивать",
+          auto: "Автообновление", interval: "Проверка", disable: "Выключить",
+          changed: "Доступно обновление страницы. Обновить сейчас?", ignore: "Игнорировать",
+          unsaved: "Страница изменилась, но есть введённый текст. Автообновление приостановлено.",
+          updated: "Расширение обновлено до версии {version}. Обновить страницу?"
+        }
+      : {
+          title: "AI Neural Reader", ready: "Ready", playing: "Reading…", paused: "Paused",
+          stopped: "Stopped", error: "Error", pause: "Pause", resume: "Resume", stop: "Stop",
+          volume: "Volume", speed: "Speed", refresh: "Refresh now", later: "Later",
+          monitor: "Page update monitor", prompt: "Ask first", auto: "Auto-refresh",
+          interval: "Check", disable: "Disable", changed: "Page update available. Refresh now?",
+          ignore: "Ignore", unsaved: "The page changed, but typed text was found. Auto-refresh is paused.",
+          updated: "Extension updated to version {version}. Refresh this page?"
+        };
+
+  const state = {
+    text: "",
+    position: 0,
+    sessionId: "",
+    chunkOffset: 0,
+    chunkLength: 0,
+    chunkIndex: 0,
+    chunkCount: 0,
+    status: "ready",
+    speed: 1,
+    lastExactAt: 0,
+    estimatedAt: performance.now(),
+    monitor: { enabled: false, mode: "prompt", intervalSeconds: 15 },
+    monitorBaseline: "",
+    monitorCandidate: "",
+    monitorTimer: null,
+    monitorDebounce: null,
+    observer: null,
+    reloadTimer: null,
+    sourceWordRanges: [],
+    destroyed: false
+  };
+
+  function element(tag, className = "", text = "") {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  const root = element("aside", "ai-ntts-reader");
+  root.id = ROOT_ID;
+  root.hidden = true;
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-label", strings.title);
+
+  const header = element("div", "ai-ntts-reader__header");
+  const title = element("strong", "ai-ntts-reader__title", strings.title);
+  const status = element("span", "ai-ntts-reader__status", strings.ready);
+  const close = element("button", "ai-ntts-reader__close", "×");
+  close.type = "button";
+  close.title = strings.later;
+  header.append(title, status, close);
+
+  const updateBanner = element("section", "ai-ntts-reader__notice");
+  updateBanner.hidden = true;
+  const updateText = element("span", "ai-ntts-reader__notice-text");
+  const updateActions = element("div", "ai-ntts-reader__notice-actions");
+  const refreshButton = element("button", "ai-ntts-reader__primary", strings.refresh);
+  const laterButton = element("button", "ai-ntts-reader__button", strings.later);
+  refreshButton.type = laterButton.type = "button";
+  updateActions.append(refreshButton, laterButton);
+  updateBanner.append(updateText, updateActions);
+
+  const readerSection = element("section", "ai-ntts-reader__speech");
+  readerSection.hidden = true;
+  const textTrack = element("div", "ai-ntts-reader__text");
+  const readText = element("span", "ai-ntts-reader__read");
+  const currentText = element("mark", "ai-ntts-reader__current");
+  const unreadText = element("span", "ai-ntts-reader__unread");
+  textTrack.append(readText, currentText, unreadText);
+  const progressLine = element("div", "ai-ntts-reader__progress");
+  const progressFill = element("div", "ai-ntts-reader__progress-fill");
+  const progressPercent = element("span", "ai-ntts-reader__percent", "0%");
+  progressLine.append(progressFill);
+  const controls = element("div", "ai-ntts-reader__controls");
+  const pauseButton = element("button", "ai-ntts-reader__primary", `⏸ ${strings.pause}`);
+  const stopButton = element("button", "ai-ntts-reader__button", `■ ${strings.stop}`);
+  pauseButton.type = stopButton.type = "button";
+  const volumeLabel = element("label", "ai-ntts-reader__range-label", `${strings.volume} `);
+  const volume = element("input", "ai-ntts-reader__range");
+  volume.type = "range";
+  volume.min = "0";
+  volume.max = "1";
+  volume.step = "0.05";
+  volume.value = "1";
+  volumeLabel.append(volume);
+  const speedLabel = element("label", "ai-ntts-reader__range-label", `${strings.speed} `);
+  const speed = element("input", "ai-ntts-reader__range");
+  speed.type = "range";
+  speed.min = "0.75";
+  speed.max = "2";
+  speed.step = "0.05";
+  speed.value = "1";
+  const speedValue = element("span", "ai-ntts-reader__range-value", "1.00×");
+  speedLabel.append(speed, speedValue);
+  controls.append(pauseButton, stopButton, volumeLabel, speedLabel, progressPercent);
+  readerSection.append(textTrack, progressLine, controls);
+
+  const monitorSection = element("section", "ai-ntts-reader__monitor");
+  monitorSection.hidden = true;
+  const monitorHeader = element("div", "ai-ntts-reader__monitor-header");
+  monitorHeader.append(element("strong", "", strings.monitor));
+  const mode = element("select", "ai-ntts-reader__select");
+  const promptOption = element("option", "", strings.prompt);
+  promptOption.value = "prompt";
+  const autoOption = element("option", "", strings.auto);
+  autoOption.value = "auto";
+  mode.append(promptOption, autoOption);
+  const intervalLabel = element("label", "ai-ntts-reader__select-label", `${strings.interval} `);
+  const interval = element("select", "ai-ntts-reader__select");
+  for (const seconds of [5, 15, 30, 60, 300]) {
+    const option = element("option", "", seconds < 60 ? `${seconds} s` : `${seconds / 60} min`);
+    option.value = String(seconds);
+    interval.append(option);
+  }
+  intervalLabel.append(interval);
+  const disableMonitor = element("button", "ai-ntts-reader__button", strings.disable);
+  disableMonitor.type = "button";
+  monitorHeader.append(mode, intervalLabel, disableMonitor);
+  const changeNotice = element("div", "ai-ntts-reader__change");
+  changeNotice.hidden = true;
+  const changeText = element("span", "");
+  const changeActions = element("div", "ai-ntts-reader__notice-actions");
+  const changeRefresh = element("button", "ai-ntts-reader__primary", strings.refresh);
+  const changeIgnore = element("button", "ai-ntts-reader__button", strings.ignore);
+  changeRefresh.type = changeIgnore.type = "button";
+  changeActions.append(changeRefresh, changeIgnore);
+  changeNotice.append(changeText, changeActions);
+  monitorSection.append(monitorHeader, changeNotice);
+
+  root.append(header, updateBanner, readerSection, monitorSection);
+  (document.documentElement || document.body).append(root);
+
+  function runtimeEvent() {
+    try {
+      return globalThis.chrome?.runtime?.onMessage || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function send(message) {
+    try {
+      if (!globalThis.chrome?.runtime?.id) return Promise.resolve({ ok: false });
+      return chrome.runtime.sendMessage(message).catch(() => ({ ok: false }));
+    } catch (_) {
+      return Promise.resolve({ ok: false });
+    }
+  }
+
+  function reveal() {
+    root.hidden = false;
+  }
+
+  function statusText(value) {
+    if (value === "playing") return strings.playing;
+    if (value === "paused") return strings.paused;
+    if (value === "error") return strings.error;
+    if (["cancelled", "ended", "stopped"].includes(value)) return strings.stopped;
+    return strings.ready;
+  }
+
+  function renderText() {
+    const length = state.text.length;
+    const position = Math.max(0, Math.min(length, Math.round(state.position)));
+    let wordStart = position;
+    if (wordStart < length && !/\s/.test(state.text[wordStart]) && wordStart > 0 && !/\s/.test(state.text[wordStart - 1])) {
+      while (wordStart > 0 && !/\s/.test(state.text[wordStart - 1])) wordStart -= 1;
+    } else {
+      while (wordStart < length && /\s/.test(state.text[wordStart])) wordStart += 1;
+    }
+    let wordEnd = wordStart;
+    while (wordEnd < length && !/\s/.test(state.text[wordEnd])) wordEnd += 1;
+    readText.textContent = state.text.slice(0, wordStart);
+    currentText.textContent = state.text.slice(wordStart, wordEnd);
+    currentText.hidden = wordStart >= length;
+    unreadText.textContent = state.text.slice(wordEnd);
+    const progress = length > 0 ? Math.max(0, Math.min(1, position / length)) : 0;
+    progressFill.style.width = `${(progress * 100).toFixed(1)}%`;
+    progressPercent.textContent = `${Math.round(progress * 100)}%`;
+    status.textContent = statusText(state.status);
+    const wordIndex = (state.text.slice(0, wordStart).match(/\S+/gu) || []).length;
+    highlightSourceWord(currentText.hidden ? -1 : wordIndex);
+    pauseButton.textContent = state.status === "paused" ? `▶ ${strings.resume}` : `⏸ ${strings.pause}`;
+    if (state.status === "playing" && !currentText.hidden) {
+      currentText.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }
+
+  function showUpdateNotice(notice) {
+    if (!notice?.version) return;
+    updateText.textContent = strings.updated.replace("{version}", String(notice.version));
+    updateBanner.hidden = false;
+    reveal();
+  }
+
+  function normalizedWord(value) {
+    return String(value || "").toLocaleLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  }
+
+  function captureSourceWordRanges(cleanText) {
+    state.sourceWordRanges = [];
+    if (!globalThis.CSS?.highlights || typeof globalThis.Highlight !== "function") return;
+    const selection = globalThis.getSelection?.();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+    const selectedRange = selection.getRangeAt(0).cloneRange();
+    const common = selectedRange.commonAncestorContainer;
+    const walkRoot = common.nodeType === Node.TEXT_NODE ? common.parentNode : common;
+    if (!walkRoot) return;
+    const walker = document.createTreeWalker(walkRoot, NodeFilter.SHOW_TEXT);
+    const segments = [];
+    let rawText = "";
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      let intersects = false;
+      try { intersects = selectedRange.intersectsNode(node); } catch (_) { intersects = false; }
+      if (!intersects) continue;
+      let startOffset = node === selectedRange.startContainer ? selectedRange.startOffset : 0;
+      let endOffset = node === selectedRange.endContainer ? selectedRange.endOffset : node.nodeValue.length;
+      startOffset = Math.max(0, Math.min(node.nodeValue.length, startOffset));
+      endOffset = Math.max(startOffset, Math.min(node.nodeValue.length, endOffset));
+      const value = node.nodeValue.slice(startOffset, endOffset);
+      if (!value) continue;
+      segments.push({ node, startOffset, rawStart: rawText.length, rawEnd: rawText.length + value.length });
+      rawText += value;
+    }
+    if (!rawText) return;
+
+    const rawWords = [];
+    for (const match of rawText.matchAll(/\S+/gu)) {
+      const ranges = [];
+      const tokenStart = match.index;
+      const tokenEnd = tokenStart + match[0].length;
+      for (const segment of segments) {
+        const overlapStart = Math.max(tokenStart, segment.rawStart);
+        const overlapEnd = Math.min(tokenEnd, segment.rawEnd);
+        if (overlapStart >= overlapEnd) continue;
+        const range = document.createRange();
+        range.setStart(segment.node, segment.startOffset + overlapStart - segment.rawStart);
+        range.setEnd(segment.node, segment.startOffset + overlapEnd - segment.rawStart);
+        ranges.push(range);
+      }
+      rawWords.push({ normalized: normalizedWord(match[0]), ranges });
+    }
+
+    let rawCursor = 0;
+    for (const match of String(cleanText || "").matchAll(/\S+/gu)) {
+      const wanted = normalizedWord(match[0]);
+      let found = rawCursor;
+      for (let index = rawCursor; index < Math.min(rawWords.length, rawCursor + 16); index += 1) {
+        if (rawWords[index].normalized === wanted) {
+          found = index;
+          break;
+        }
+      }
+      state.sourceWordRanges.push(rawWords[found]?.ranges || []);
+      rawCursor = Math.min(rawWords.length, found + 1);
+    }
+    selection.removeAllRanges();
+  }
+
+  function highlightSourceWord(wordIndex) {
+    if (!globalThis.CSS?.highlights || typeof globalThis.Highlight !== "function") return;
+    const ranges = state.sourceWordRanges[wordIndex] || [];
+    if (ranges.length) CSS.highlights.set("ai-ntts-current-word", new Highlight(...ranges));
+    else CSS.highlights.delete("ai-ntts-current-word");
+  }
+
+  function startReader(message) {
+    state.text = String(message.text || "");
+    state.position = 0;
+    state.sessionId = "";
+    state.chunkOffset = 0;
+    state.chunkLength = 0;
+    state.status = "playing";
+    state.speed = Math.max(0.75, Math.min(2, Number(message.speed || 1)));
+    state.estimatedAt = performance.now();
+    volume.value = String(Math.max(0, Math.min(1, Number(message.volume ?? 1))));
+    speed.value = String(state.speed);
+    speedValue.textContent = `${state.speed.toFixed(2)}×`;
+    readerSection.hidden = false;
+    reveal();
+    captureSourceWordRanges(state.text);
+    renderText();
+    if (message.updateNotice) showUpdateNotice(message.updateNotice);
+  }
+
+  function setChunk(message) {
+    state.sessionId = String(message.sessionId || "");
+    state.chunkOffset = Math.max(0, Number(message.chunkOffset || 0));
+    state.chunkLength = Math.max(0, Number(message.chunkLength || 0));
+    state.chunkIndex = Math.max(0, Number(message.chunkIndex || 0));
+    state.chunkCount = Math.max(0, Number(message.chunkCount || 0));
+    state.position = state.chunkOffset;
+    state.status = "playing";
+    state.lastExactAt = Date.now();
+    state.estimatedAt = performance.now();
+    renderText();
+  }
+
+  function applyPlaybackEvent(message) {
+    if (!state.sessionId || String(message.sessionId || "") !== state.sessionId) return;
+    state.status = String(message.status || "playing");
+    if (Number.isFinite(Number(message.charIndex))) {
+      state.position = state.chunkOffset + Math.max(0, Math.min(state.chunkLength, Number(message.charIndex)));
+      state.lastExactAt = Date.now();
+    } else if (Number.isFinite(Number(message.progress))) {
+      state.position = state.chunkOffset + Math.round(state.chunkLength * Math.max(0, Math.min(1, Number(message.progress))));
+      state.lastExactAt = Date.now();
+    }
+    if (state.status === "ended") state.position = state.chunkOffset + state.chunkLength;
+    state.estimatedAt = performance.now();
+    renderText();
+  }
+
+  function completeReader(message) {
+    state.status = String(message.status || "ended");
+    if (state.status === "ended") state.position = state.text.length;
+    if (state.status === "error" && message.error) status.title = String(message.error);
+    renderText();
+    if (state.status !== "playing" && state.status !== "paused") highlightSourceWord(-1);
+  }
+
+  function fingerprint() {
+    const rootNode = document.querySelector("main, article") || document.body;
+    if (!rootNode) return "";
+    const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const parent = node.parentElement;
+        if (!parent || parent.closest(`#${ROOT_ID}`)) return NodeFilter.FILTER_REJECT;
+        if (parent.closest("script,style,noscript,template,input,textarea,select,[contenteditable]")) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return node.nodeValue?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    let text = `${document.title}\n`;
+    while (walker.nextNode() && text.length < 200000) text += `${walker.currentNode.nodeValue.trim()} `;
+    let hash = 2166136261;
+    for (let index = 0; index < text.length; index += 1) {
+      hash ^= text.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return `${text.length}:${hash >>> 0}`;
+  }
+
+  function hasUnsavedInput() {
+    return [...document.querySelectorAll("textarea,input:not([type]),input[type='text'],input[type='search'],input[type='email'],[contenteditable]")]
+      .some((node) => !node.closest(`#${ROOT_ID}`) && String(node.value ?? node.textContent ?? "").trim());
+  }
+
+  function showPageChange(candidate, forcePrompt = false) {
+    state.monitorCandidate = candidate;
+    const blocked = state.monitor.mode === "auto" && hasUnsavedInput();
+    changeText.textContent = blocked ? strings.unsaved : strings.changed;
+    changeNotice.hidden = false;
+    reveal();
+    if (state.monitor.mode === "auto" && !blocked && !forcePrompt) {
+      clearTimeout(state.reloadTimer);
+      state.reloadTimer = setTimeout(() => location.reload(), 3000);
+    }
+  }
+
+  function checkPage() {
+    if (!state.monitor.enabled || state.destroyed) return;
+    const next = fingerprint();
+    if (!next) return;
+    if (!state.monitorBaseline) {
+      state.monitorBaseline = next;
+      return;
+    }
+    if (next !== state.monitorBaseline && next !== state.monitorCandidate) showPageChange(next);
+  }
+
+  function schedulePageCheck() {
+    if (!state.monitor.enabled) return;
+    clearTimeout(state.monitorDebounce);
+    state.monitorDebounce = setTimeout(checkPage, 1800);
+  }
+
+  function configureMonitor(config, persist = false) {
+    state.monitor = {
+      enabled: Boolean(config.enabled),
+      mode: config.mode === "auto" ? "auto" : "prompt",
+      intervalSeconds: Math.max(5, Math.min(300, Number(config.intervalSeconds || 15)))
+    };
+    monitorSection.hidden = !state.monitor.enabled;
+    mode.value = state.monitor.mode;
+    interval.value = String(state.monitor.intervalSeconds);
+    clearInterval(state.monitorTimer);
+    clearTimeout(state.monitorDebounce);
+    state.observer?.disconnect();
+    state.observer = null;
+    if (state.monitor.enabled) {
+      reveal();
+      state.monitorBaseline = "";
+      state.monitorCandidate = "";
+      changeNotice.hidden = true;
+      state.monitorTimer = setInterval(checkPage, state.monitor.intervalSeconds * 1000);
+      state.observer = new MutationObserver((records) => {
+        if (records.some((record) => !record.target?.parentElement?.closest?.(`#${ROOT_ID}`))) schedulePageCheck();
+      });
+      state.observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+      setTimeout(checkPage, 1200);
+    }
+    if (persist) send({ type: "AI_NTTS_PAGE_MONITOR_SET", ...state.monitor });
+  }
+
+  pauseButton.addEventListener("click", () => {
+    if (!state.sessionId) return;
+    const action = state.status === "paused" ? "resume" : "pause";
+    send({ type: "AI_NTTS_PLAYBACK_CONTROL", action, sessionId: state.sessionId });
+  });
+  stopButton.addEventListener("click", () => {
+    if (!state.sessionId) return;
+    send({ type: "AI_NTTS_PLAYBACK_CONTROL", action: "stop", sessionId: state.sessionId });
+  });
+  volume.addEventListener("input", () => {
+    send({ type: "AI_NTTS_SELECTION_SET_VOLUME", sessionId: state.sessionId, value: Number(volume.value) });
+  });
+  speed.addEventListener("input", () => {
+    state.speed = Number(speed.value);
+    speedValue.textContent = `${state.speed.toFixed(2)}×`;
+    send({ type: "AI_NTTS_SELECTION_SET_SPEED", sessionId: state.sessionId, value: state.speed });
+  });
+  refreshButton.addEventListener("click", () => location.reload());
+  laterButton.addEventListener("click", () => { updateBanner.hidden = true; });
+  close.addEventListener("click", () => {
+    if (state.status === "playing" || state.status === "paused") {
+      send({ type: "AI_NTTS_PLAYBACK_CONTROL", action: "stop", sessionId: state.sessionId });
+    }
+    root.hidden = true;
+  });
+  mode.addEventListener("change", () => configureMonitor({ ...state.monitor, mode: mode.value }, true));
+  interval.addEventListener("change", () => configureMonitor({ ...state.monitor, intervalSeconds: Number(interval.value) }, true));
+  disableMonitor.addEventListener("click", () => configureMonitor({ ...state.monitor, enabled: false }, true));
+  changeRefresh.addEventListener("click", () => location.reload());
+  changeIgnore.addEventListener("click", () => {
+    clearTimeout(state.reloadTimer);
+    state.monitorBaseline = state.monitorCandidate || fingerprint();
+    state.monitorCandidate = "";
+    changeNotice.hidden = true;
+  });
+
+  const messageListener = (message, _sender, sendResponse) => {
+    if (message?.type === "AI_NTTS_SELECTION_READER_PING") {
+      sendResponse({ ok: true });
+      return false;
+    }
+    if (message?.type === "AI_NTTS_SELECTION_READER_START") startReader(message);
+    if (message?.type === "AI_NTTS_SELECTION_READER_CHUNK") setChunk(message);
+    if (message?.type === "AI_NTTS_PLAYBACK_EVENT") applyPlaybackEvent(message);
+    if (message?.type === "AI_NTTS_SELECTION_READER_COMPLETE") completeReader(message);
+    if (message?.type === "AI_NTTS_EXTENSION_UPDATED") showUpdateNotice(message);
+    if (message?.type === "AI_NTTS_PAGE_MONITOR_CONFIG") configureMonitor(message);
+    return false;
+  };
+  runtimeEvent()?.addListener(messageListener);
+
+  const estimateTimer = setInterval(() => {
+    if (state.status !== "playing" || !state.text || Date.now() - state.lastExactAt < 800) {
+      state.estimatedAt = performance.now();
+      return;
+    }
+    const now = performance.now();
+    const elapsed = Math.max(0, (now - state.estimatedAt) / 1000);
+    state.estimatedAt = now;
+    const chunkEnd = state.chunkOffset + state.chunkLength;
+    state.position = Math.min(chunkEnd, state.position + elapsed * 14 * state.speed);
+    renderText();
+  }, 250);
+
+  globalThis.__AI_NTTS_SELECTION_READER__ = {
+    destroy() {
+      state.destroyed = true;
+      clearInterval(estimateTimer);
+      clearInterval(state.monitorTimer);
+      clearTimeout(state.monitorDebounce);
+      clearTimeout(state.reloadTimer);
+      state.observer?.disconnect();
+      try { runtimeEvent()?.removeListener(messageListener); } catch (_) { /* Extension was reloaded. */ }
+      try { CSS.highlights?.delete("ai-ntts-current-word"); } catch (_) { /* API unavailable. */ }
+      root.remove();
+    }
+  };
+})();

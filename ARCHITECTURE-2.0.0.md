@@ -150,7 +150,7 @@ Install extension (Zero Setup: runtime + RU ♀ bootstrap)
     ↓
 User opens Settings → picks language + Female/Male (voiceId stored)
     ↓
-UI shows Download N MB → fetch voice-packages/{packageId}/manifest.json
+UI shows Download N MB → fetch voice-packages/{packageId}/voice-package.json
     ↓
 Download ONNX + config from Hugging Face → SHA-256 verify → IndexedDB cache
     ↓
@@ -216,7 +216,7 @@ Statuses: `playing`, `paused`, `ended`, `cancelled`, `error`.
 ## Permissions
 
 - `"tts"` — **required** in manifest from Phase 0 (Chrome cannot request it later as optional).
-- `"offscreen"`, `"storage"`, `"contextMenus"` — unchanged.
+- `"offscreen"`, `"storage"`, `"contextMenus"`, `"activeTab"`, `"scripting"` — playback plus explicit per-tab reader/page-monitor injection; no persistent `<all_urls>` host access.
 - `host_permissions` for `127.0.0.1:8765` — Legacy Advanced only.
 
 ## Premium (2.0 transition)

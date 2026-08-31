@@ -35,6 +35,15 @@ Examples that are all **PASS**:
 
 **FAIL** examples: setup/helper gate before any backend attempt; no speech; pause/resume/stop broken; unexpected terminal/install prompt.
 
+## Selected text and page monitor
+
+- On a regular `https://` webpage, select text → right-click → **Read selected text**. Confirm the floating player appears with Pause, Stop, volume, speed, overall progress, and a highlighted current word.
+- Pause and resume during System TTS; stop during Local Neural playback. Confirm no `onMessage` exception appears after reloading the extension.
+- Right-click an unselected part of a regular page → **Monitor page updates**. In prompt mode, add/wait for new page content and confirm the refresh question appears.
+- Switch the monitor to Auto-refresh. Confirm it refreshes only that tab and falls back to a prompt when a non-empty input, textarea, or editable field is present.
+- Reload the extension while a supported AI chat tab is open. Confirm the in-page update banner offers **Refresh now** instead of silently breaking the old content script.
+- Confirm `chrome://` and Chrome Web Store pages fail safely (Chrome blocks extension injection there).
+
 ## Core scenario (Phase 4 gate)
 
 On every platform:

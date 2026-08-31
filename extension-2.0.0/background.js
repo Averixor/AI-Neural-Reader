@@ -13,11 +13,32 @@ importScripts(
 );
 
 const MENU_ID = "ai-neural-reader-speak-selection";
+const MONITOR_MENU_ID = "ai-neural-reader-monitor-page";
+const SUPPORTED_PAGE_PATTERNS = [
+  "https://chatgpt.com/*",
+  "https://chat.openai.com/*",
+  "https://gemini.google.com/*",
+  "https://claude.ai/*",
+  "https://chat.deepseek.com/*",
+  "https://grok.com/*",
+  "https://x.com/i/grok*",
+  "https://chat.qwen.ai/*",
+  "https://www.perplexity.ai/*",
+  "https://perplexity.ai/*",
+  "https://poe.com/*",
+  "https://chat.mistral.ai/*",
+  "https://chat.groq.com/*"
+];
 const RELIABILITY_KEY = "localReliabilityCounters";
 const LEGACY_USAGE_KEYS = ["localUsageCounters", "analytics"];
 const ACTIVE_PLAYBACK_KEY = "activePlayback";
 const PLAYBACK_TERMINALS_KEY = "playbackTerminals";
+const UPDATE_NOTICE_KEY = "extensionUpdateNotice";
+const PAGE_MONITOR_KEY = "pageMonitorTabs";
 const MAX_PLAYBACK_TERMINALS = 12;
+const SUPPORTED_PAGE_REGEXES = SUPPORTED_PAGE_PATTERNS.map((pattern) => new RegExp(
+  `^${pattern.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`
+));
 
 let offscreenCreating = null;
 let initializePromise = null;
@@ -73,12 +94,25 @@ function rebuildContextMenu() {
       const createError = chrome.runtime.lastError;
       if (createError) logError("Failed to create the context menu", createError);
     });
+    chrome.contextMenus.create({
+      id: MONITOR_MENU_ID,
+      title: chrome.i18n.getMessage("menuMonitorPage") || "Monitor page updates — AI Neural Reader",
+      contexts: ["page"]
+    }, () => {
+      const createError = chrome.runtime.lastError;
+      if (createError) logError("Failed to create the page monitor menu", createError);
+    });
   });
 }
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
   scheduleInitialize().catch((error) => logError("Initialize after install failed", error));
   rebuildContextMenu();
+  if (details.reason === "update") {
+    announceExtensionUpdate(details.previousVersion || "").catch((error) => {
+      logError("Failed to announce extension update", error);
+    });
+  }
 });
 chrome.runtime.onStartup.addListener(() => {
   scheduleInitialize().catch((error) => logError("Initialize on startup failed", error));
@@ -95,12 +129,121 @@ chrome.action.onClicked.addListener(() => {
   chrome.runtime.openOptionsPage();
 });
 
-chrome.contextMenus.onClicked.addListener((info) => {
-  if (info.menuItemId !== MENU_ID || !info.selectionText) return;
-  playSelection(info.selectionText).catch((error) => {
-    setActionErrorBadge(true);
-    logError("Selection playback failed", error);
-  });
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === MENU_ID && info.selectionText) {
+    startSelectionFromContextMenu(info.selectionText, tab).catch((error) => {
+      setActionErrorBadge(true);
+      logError("Selection playback failed", error);
+    });
+    return;
+  }
+  if (info.menuItemId === MONITOR_MENU_ID) {
+    startPageMonitorFromContextMenu(tab).catch((error) => {
+      setActionErrorBadge(true);
+      logError("Page monitor failed", error);
+    });
+  }
+});
+
+function isSupportedPageUrl(url) {
+  return SUPPORTED_PAGE_REGEXES.some((pattern) => pattern.test(String(url || "")));
+}
+
+async function ensureSelectionReader(tabId) {
+  if (!Number.isInteger(tabId)) return false;
+  try {
+    const response = await chrome.tabs.sendMessage(tabId, { type: "AI_NTTS_SELECTION_READER_PING" });
+    if (response?.ok) return true;
+  } catch (_) {
+    // The reader has not been injected into this page yet.
+  }
+  await Promise.all([
+    chrome.scripting.insertCSS({ target: { tabId }, files: ["selection-reader.css"] }),
+    chrome.scripting.executeScript({ target: { tabId }, files: ["selection-reader.js"] })
+  ]);
+  return true;
+}
+
+async function recentUpdateNotice() {
+  const stored = await chrome.storage.session.get({ [UPDATE_NOTICE_KEY]: null });
+  const notice = stored[UPDATE_NOTICE_KEY];
+  if (!notice || Date.now() - Number(notice.updatedAt || 0) > 24 * 60 * 60 * 1000) return null;
+  return notice;
+}
+
+async function announceExtensionUpdate(previousVersion) {
+  const notice = {
+    previousVersion: String(previousVersion || ""),
+    version: chrome.runtime.getManifest().version,
+    updatedAt: Date.now()
+  };
+  await chrome.storage.session.set({ [UPDATE_NOTICE_KEY]: notice });
+  const tabs = await chrome.tabs.query({});
+  await Promise.allSettled(tabs
+    .filter((tab) => Number.isInteger(tab.id) && isSupportedPageUrl(tab.url))
+    .map(async (tab) => {
+      await ensureSelectionReader(tab.id);
+      await chrome.tabs.sendMessage(tab.id, { type: "AI_NTTS_EXTENSION_UPDATED", ...notice });
+    }));
+}
+
+async function startSelectionFromContextMenu(text, tab) {
+  const tabId = Number.isInteger(tab?.id) ? tab.id : null;
+  let overlayReady = false;
+  if (tabId !== null) {
+    try {
+      overlayReady = await ensureSelectionReader(tabId);
+    } catch (error) {
+      logError("Selection reader overlay unavailable on this page", error);
+    }
+  }
+  return playSelection(text, tabId, overlayReady);
+}
+
+async function readPageMonitorTabs() {
+  const stored = await chrome.storage.session.get({ [PAGE_MONITOR_KEY]: {} });
+  return stored[PAGE_MONITOR_KEY] && typeof stored[PAGE_MONITOR_KEY] === "object"
+    ? stored[PAGE_MONITOR_KEY]
+    : {};
+}
+
+async function setPageMonitorForTab(tabId, config) {
+  if (!Number.isInteger(tabId)) return;
+  const tabs = await readPageMonitorTabs();
+  if (config?.enabled) {
+    tabs[String(tabId)] = {
+      enabled: true,
+      mode: config.mode === "auto" ? "auto" : "prompt",
+      intervalSeconds: Math.max(5, Math.min(300, Number(config.intervalSeconds || 15))),
+      updatedAt: Date.now()
+    };
+  } else {
+    delete tabs[String(tabId)];
+  }
+  await chrome.storage.session.set({ [PAGE_MONITOR_KEY]: tabs });
+}
+
+async function startPageMonitorFromContextMenu(tab) {
+  const tabId = Number.isInteger(tab?.id) ? tab.id : null;
+  if (tabId === null) throw new Error("No active page");
+  await ensureSelectionReader(tabId);
+  const config = { enabled: true, mode: "prompt", intervalSeconds: 15 };
+  await setPageMonitorForTab(tabId, config);
+  await chrome.tabs.sendMessage(tabId, { type: "AI_NTTS_PAGE_MONITOR_CONFIG", ...config });
+}
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status !== "complete") return;
+  readPageMonitorTabs().then(async (tabs) => {
+    const config = tabs[String(tabId)];
+    if (!config?.enabled) return;
+    await ensureSelectionReader(tabId);
+    await chrome.tabs.sendMessage(tabId, { type: "AI_NTTS_PAGE_MONITOR_CONFIG", ...config });
+  }).catch(() => undefined);
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  setPageMonitorForTab(tabId, null).catch(() => undefined);
 });
 
 function recordReliability(outcome, cache = "miss") {
@@ -290,14 +433,15 @@ async function clearActivePlayback(playbackId) {
   }
 }
 
-function notifyBufferTab(active, status, error = "") {
+function notifyBufferTab(active, status, error = "", detail = {}) {
   if (!Number.isInteger(active?.tabId)) return;
   chrome.tabs.sendMessage(active.tabId, {
     type: "AI_NTTS_PLAYBACK_EVENT",
     sessionId: active.playbackId,
     backend: active.backend,
     status,
-    error
+    error,
+    ...detail
   }).catch(() => undefined);
 }
 
@@ -462,19 +606,35 @@ async function handleOffscreenEvent(message) {
     if (!playbackId) return;
     const active = await readActivePlayback();
     if (active?.playbackId !== playbackId) return;
+    if (message.status === "progress") {
+      notifyBufferTab(active, active.status || "playing", "", {
+        currentTime: Number(message.currentTime || 0),
+        duration: Number(message.duration || 0),
+        progress: Math.max(0, Math.min(1, Number(message.progress || 0)))
+      });
+      return;
+    }
     const status = ["playing", "paused", "ended", "cancelled", "error"].includes(message.status)
       ? message.status
       : "error";
     if (status === "playing" || status === "paused") {
       active.status = status;
       await chrome.storage.session.set({ [ACTIVE_PLAYBACK_KEY]: active });
-      notifyBufferTab(active, status);
+      notifyBufferTab(active, status, "", {
+        currentTime: Number(message.currentTime || 0),
+        duration: Number(message.duration || 0),
+        progress: Math.max(0, Math.min(1, Number(message.progress || 0)))
+      });
       return;
     }
     const error = String(message.error || "");
     await appendPlaybackTerminal(playbackId, status, active.backend, error);
     await clearActivePlayback(playbackId);
-    notifyBufferTab(active, status, error);
+    notifyBufferTab(active, status, error, {
+      currentTime: Number(message.currentTime || 0),
+      duration: Number(message.duration || 0),
+      progress: status === "ended" ? 1 : Math.max(0, Math.min(1, Number(message.progress || 0)))
+    });
   });
 }
 
@@ -551,18 +711,49 @@ async function waitForPlayback(sessionId) {
   }
 }
 
-async function playSelection(text) {
+function sendTabMessage(tabId, message) {
+  if (!Number.isInteger(tabId)) return Promise.resolve();
+  return chrome.tabs.sendMessage(tabId, message).catch(() => undefined);
+}
+
+async function playSelection(text, tabId = null, overlayReady = false) {
   const stored = await chrome.storage.local.get(AI_NTTS_SHARED.DEFAULT_SETTINGS);
   const settings = AI_NTTS_SHARED.normalizeSettings(stored);
   const clean = AI_NTTS_SHARED.cleanPlainText(text, settings).replace(/\s+/g, " ").trim();
   const chunks = AI_NTTS_SHARED.splitIntoChunks(clean);
   if (!chunks.length) return;
   setActionErrorBadge(false);
-  for (const chunk of chunks) {
+  if (overlayReady) {
+    await sendTabMessage(tabId, {
+      type: "AI_NTTS_SELECTION_READER_START",
+      text: clean,
+      volume: settings.volume,
+      speed: settings.speed,
+      updateNotice: await recentUpdateNotice()
+    });
+  }
+  let searchFrom = 0;
+  for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex += 1) {
+    const chunk = chunks[chunkIndex];
+    const foundAt = clean.indexOf(chunk, searchFrom);
+    const chunkOffset = foundAt >= 0 ? foundAt : searchFrom;
+    searchFrom = chunkOffset + chunk.length;
+    const sessionId = crypto.randomUUID();
+    if (overlayReady) {
+      await sendTabMessage(tabId, {
+        type: "AI_NTTS_SELECTION_READER_CHUNK",
+        sessionId,
+        chunkOffset,
+        chunkLength: chunk.length,
+        chunkIndex,
+        chunkCount: chunks.length
+      });
+    }
     const language = settings.languageMode === "auto"
       ? AI_NTTS_SHARED.detectLanguage(chunk, settings.defaultLanguage)
       : settings.languageMode;
     const result = await speakChunk({
+      requestId: sessionId,
       text: chunk,
       payload: {
         language,
@@ -571,11 +762,34 @@ async function playSelection(text) {
         pitch: settings.pitch,
         volume: settings.volume
       }
-    }, null);
-    if (!result?.ok) throw new Error(result?.error || "TTS error");
+    }, Number.isInteger(tabId) ? { tab: { id: tabId } } : null);
+    if (!result?.ok) {
+      if (result?.cancelled || result?.error === "cancelled") {
+        await sendTabMessage(tabId, { type: "AI_NTTS_SELECTION_READER_COMPLETE", status: "cancelled" });
+        return;
+      }
+      await sendTabMessage(tabId, {
+        type: "AI_NTTS_SELECTION_READER_COMPLETE",
+        status: "error",
+        error: String(result?.error || "TTS error")
+      });
+      throw new Error(result?.error || "TTS error");
+    }
     const completion = await waitForPlayback(result.sessionId);
-    if (!completion.ok) throw new Error(completion.error || "playback failed");
+    if (!completion.ok) {
+      if (completion.error === "cancelled") {
+        await sendTabMessage(tabId, { type: "AI_NTTS_SELECTION_READER_COMPLETE", status: "cancelled" });
+        return;
+      }
+      await sendTabMessage(tabId, {
+        type: "AI_NTTS_SELECTION_READER_COMPLETE",
+        status: "error",
+        error: String(completion.error || "playback failed")
+      });
+      throw new Error(completion.error || "playback failed");
+    }
   }
+  await sendTabMessage(tabId, { type: "AI_NTTS_SELECTION_READER_COMPLETE", status: "ended" });
 }
 
 async function readinessSummary() {
@@ -634,6 +848,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .then(sendResponse);
     return true;
   }
+  if (message?.type === "AI_NTTS_VOICE_PACKAGE_CANCEL") {
+    AI_NTTS_VOICE_PACKAGE_MANAGER.cancelDownload(message.voiceId)
+      .then(sendResponse);
+    return true;
+  }
   if (message?.type === "AI_NTTS_HEALTH") {
     health().then(sendResponse);
     return true;
@@ -667,6 +886,40 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type === "AI_NTTS_PLAYBACK_STATUS") {
     unifiedPlaybackStatus(String(message.sessionId || "")).then(sendResponse);
+    return true;
+  }
+  if (message?.type === "AI_NTTS_SELECTION_SET_VOLUME") {
+    const volume = Math.max(0, Math.min(1, Number(message.value ?? 1)));
+    chrome.storage.local.set({ volume }).then(async () => {
+      const active = await readActivePlayback();
+      if (active?.playbackId === String(message.sessionId || "")) {
+        await sendToOffscreen("set-volume", { playbackId: active.playbackId, value: volume });
+      }
+      sendResponse({ ok: true, value: volume });
+    }).catch((error) => sendResponse({ ok: false, error: String(error?.message || error) }));
+    return true;
+  }
+  if (message?.type === "AI_NTTS_SELECTION_SET_SPEED") {
+    const speed = Math.max(0.75, Math.min(2, Number(message.value ?? 1)));
+    chrome.storage.local.set({ speed }).then(async () => {
+      const active = await readActivePlayback();
+      if (active?.playbackId === String(message.sessionId || "")) {
+        await sendToOffscreen("set-rate", { playbackId: active.playbackId, value: speed });
+      }
+      sendResponse({ ok: true, value: speed });
+    }).catch((error) => sendResponse({ ok: false, error: String(error?.message || error) }));
+    return true;
+  }
+  if (message?.type === "AI_NTTS_PAGE_MONITOR_SET" && Number.isInteger(sender?.tab?.id)) {
+    const config = {
+      enabled: Boolean(message.enabled),
+      mode: message.mode === "auto" ? "auto" : "prompt",
+      intervalSeconds: message.intervalSeconds
+    };
+    setPageMonitorForTab(sender.tab.id, config).then(
+      () => sendResponse({ ok: true }),
+      (error) => sendResponse({ ok: false, error: String(error?.message || error) })
+    );
     return true;
   }
   if (message?.type === "AI_NTTS_OPEN_OPTIONS") {

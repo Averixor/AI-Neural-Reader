@@ -64,11 +64,18 @@
     if (active?.sessionId !== session.sessionId) return;
     await appendTerminal(session.sessionId, status, error);
     await writeActiveSession(null);
+    const textLength = Math.max(0, Number(session.textLength || 0));
+    const charIndex = status === "ended"
+      ? textLength
+      : Math.max(0, Math.min(textLength, Number(session.charIndex || 0)));
     notifyTab(session.tabId, {
       sessionId: session.sessionId,
       status,
       error,
-      backend: "system"
+      backend: "system",
+      charIndex,
+      textLength,
+      progress: textLength > 0 ? charIndex / textLength : 0
     });
     stopPollSafety();
   }
@@ -79,6 +86,12 @@
       if (!active || active.backend !== "system" || active.sessionId !== sessionId) return;
       const status = eventToStatus(event?.type);
       active.status = status;
+      if (Number.isFinite(Number(event?.charIndex))) {
+        active.charIndex = Math.max(0, Math.min(
+          Number(active.textLength || 0),
+          Number(event.charIndex)
+        ));
+      }
       if (event?.errorMessage) active.error = String(event.errorMessage);
       if (isTerminalStatus(status)) {
         await finalizeSystemSession(active, status, active.error || (status === "cancelled" ? "cancelled" : ""));
@@ -89,7 +102,11 @@
         sessionId: active.sessionId,
         status,
         error: active.error || "",
-        backend: "system"
+        backend: "system",
+        charIndex: Number(active.charIndex || 0),
+        textLength: Number(active.textLength || 0),
+        progress: active.textLength > 0 ? active.charIndex / active.textLength : 0,
+        boundary: String(event?.type || "")
       });
     }).catch(() => undefined);
   }
@@ -133,6 +150,8 @@
       tabId: Number.isInteger(tabId) ? tabId : null,
       status: "playing",
       language,
+      textLength: String(text || "").length,
+      charIndex: 0,
       error: ""
     };
     await withSessionLock(() => writeActiveSession(session));
@@ -161,7 +180,10 @@
         sessionId,
         status: accepted.status,
         error: accepted.error,
-        backend: "system"
+        backend: "system",
+        charIndex: Number(session.charIndex || 0),
+        textLength: Number(session.textLength || 0),
+        progress: session.textLength > 0 ? session.charIndex / session.textLength : 0
       });
       startPollSafety();
     }
@@ -183,14 +205,28 @@
         await AI_NTTS_SYSTEM_TTS.pause();
         active.status = "paused";
         await writeActiveSession(active);
-        notifyTab(active.tabId, { sessionId, status: "paused", backend: "system" });
+        notifyTab(active.tabId, {
+          sessionId,
+          status: "paused",
+          backend: "system",
+          charIndex: Number(active.charIndex || 0),
+          textLength: Number(active.textLength || 0),
+          progress: active.textLength > 0 ? active.charIndex / active.textLength : 0
+        });
         return { ok: true };
       }
       if (action === "resume") {
         await AI_NTTS_SYSTEM_TTS.resume();
         active.status = "playing";
         await writeActiveSession(active);
-        notifyTab(active.tabId, { sessionId, status: "playing", backend: "system" });
+        notifyTab(active.tabId, {
+          sessionId,
+          status: "playing",
+          backend: "system",
+          charIndex: Number(active.charIndex || 0),
+          textLength: Number(active.textLength || 0),
+          progress: active.textLength > 0 ? active.charIndex / active.textLength : 0
+        });
         startPollSafety();
         return { ok: true };
       }
@@ -202,7 +238,16 @@
     await sessionWriteQueue.catch(() => undefined);
     const active = await readActiveSession();
     if (active?.sessionId === sessionId) {
-      return { ok: true, known: true, status: active.status, backend: "system", error: active.error || "" };
+      return {
+        ok: true,
+        known: true,
+        status: active.status,
+        backend: "system",
+        error: active.error || "",
+        charIndex: Number(active.charIndex || 0),
+        textLength: Number(active.textLength || 0),
+        progress: active.textLength > 0 ? active.charIndex / active.textLength : 0
+      };
     }
     const stored = await chrome.storage.session.get({ [TERMINALS_KEY]: [] });
     const terminals = Array.isArray(stored[TERMINALS_KEY]) ? stored[TERMINALS_KEY] : [];

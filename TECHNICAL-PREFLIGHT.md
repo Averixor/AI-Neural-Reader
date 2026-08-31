@@ -8,7 +8,7 @@
 
 - Manifest V3; version `1.1.4`; minimum Chrome `116`; default locale `en`.
 - Store ZIP: `AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip`
-- Store ZIP SHA-256: `1f7b31a50a752cad85ada9cfae6ddf4c3cf10a323c86bde005b58982b15e5786`
+- Store ZIP SHA-256: `44a8655b5a4038b02669c98ccb434ee106500b52d64687f7404f7d34c77a1536`
 - ZIP contains only extension runtime files (includes new `platform.js`).
 - No Python, installer scripts or helper service inside the Store ZIP.
 - Source tree: `extension-1.1.4/` (matches manifest version and Store ZIP).
@@ -26,7 +26,7 @@
 - Linux: `install.sh` / `install-helper.sh` / `uninstall.sh` (systemd user unit).
 - Windows: `install.ps1` / `install-helper.ps1` / `uninstall.ps1` (Scheduled Task).
 - macOS: `install-macos.sh` / `install-helper-macos.sh` / `uninstall-macos.sh` (LaunchAgent `com.ainr.tts-helper`).
-- Helper archive SHA-256: `978602faa558591f387e2373f232bd740e1f5b0b24634223d333c7b557b69cc5`
+- Helper archive SHA-256: `6126ebceedff606eceba6d64739da97c8b6a33c715829ce5753d31dd9a2f9397`
 - Public Gist synced via `tools/sync-gist.sh` — `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`
 - Bootstrap scripts verify `MANIFEST.sha256` before running platform installers.
 
@@ -50,17 +50,19 @@ See `UPLOAD-MAP.md` and `HELPER-SETUP.md` for Dashboard fields and per-OS comman
 
 ## AI Neural Reader 2.0.0 — Zero Setup (technical preflight)
 
-**Checked:** 28 August 2026 (dev tree)
+**Checked:** 31 August 2026 (dev tree)
 
 **Result:** 2.0.0 code + automated checks PASS. **Store submit** only after Phase 4 manual chat smoke on all desktop platforms (see `SMOKE-2.0.0.md`).
 
 ### Package integrity — PASS (2.0.0)
 
 - Manifest V3; version `2.0.0`; minimum Chrome `116`; default locale `en`.
-- Permissions: `storage`, `contextMenus`, `offscreen`, `tts`, `unlimitedStorage`; loopback + Hugging Face host permissions for optional Legacy Helper and HQ package download.
+- Permissions: `activeTab`, `contextMenus`, `offscreen`, `scripting`, `storage`, `tts`, `unlimitedStorage`; `activeTab` + `scripting` inject the packaged reader/page-monitor only after a context-menu action, without persistent `<all_urls>` access. Loopback + Hugging Face host permissions remain for optional Legacy Helper and HQ package download.
 - CSP: `script-src 'self' 'wasm-unsafe-eval'` for bundled ONNX Runtime Web.
 - Store ZIP: `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (build locally; RU ♀ bootstrap only — multi-speaker UA removed).
-- Source tree: `extension-2.0.0/` + `voice-packages/*/manifest.json`.
+- Store 2.0 ZIP SHA-256 (last `build-release.sh`): `51a7e5795437a393501f448008db33ebb5b24026bd9b84fea4ced8f4b2a28674` — see `CHECKSUMS.txt` after rebuild.
+- **CWS rule:** Store ZIP contains **exactly one** `manifest.json` (root). Voice package descriptors: `voice-packages/*/voice-package.json` (`release-check.mjs` enforces this).
+- Source tree: `extension-2.0.0/` + `voice-packages/*/voice-package.json`.
 - `node tools/tts-contract-check.mjs` — Zero Setup engine gate.
 - `node tools/voice-product-gate.mjs` — **14 Voice Product Gate** (required).
 - `node tools/release-check.mjs` — PASS when both gates + ZIP integrity hold.
@@ -70,7 +72,7 @@ See `UPLOAD-MAP.md` and `HELPER-SETUP.md` for Dashboard fields and per-OS comman
 - Default path: no helper required. User 🔊 does not gate on helper setup.
 - Backend order: Local Neural (when package ready) → System TTS → Legacy Helper (explicit Advanced) → error/model prep UI.
 - Voice catalog SSOT: 14 independent locked `voiceId`s; Female/Male UI with per-voice Download/Ready state.
-- Download manager: `tts/voice-package-manager.js` (manifest → SHA-256 → IndexedDB).
+- Download manager: `tts/voice-package-manager.js` (voice-package.json → SHA-256 → IndexedDB).
 - System TTS: per-utterance `chrome.tts` events; single active system session.
 - Local Neural: Piper ONNX in offscreen; resolves by `voiceId`; MIT RU G2P for RU; no audio dataUrl through runtime messages.
 
@@ -85,7 +87,8 @@ See `UPLOAD-MAP.md` and `HELPER-SETUP.md` for Dashboard fields and per-OS comman
 ### Owner-only 2.0.0 publication steps
 
 1. Complete Phase 4 manual smoke table in `SMOKE-2.0.0.md` on Windows, macOS, ChromeOS, Linux.
-2. Update privacy policy Gist if text changed (`PRIVACY-POLICY.md`).
-3. Upload `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (SHA from `CHECKSUMS.txt`).
+2. Update privacy policy Gist if text changed (`PRIVACY-POLICY.md` → `node tools/sync-privacy-gist.mjs`).
+3. Fill Privacy tab using [CWS-PRIVACY-FORM.md](CWS-PRIVACY-FORM.md).
+4. Upload `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (SHA from `CHECKSUMS.txt`).
 4. Update Store listing copy using `listings/*.md` **Zero Setup 2.0.0 upload note** sections.
 5. Submit for review from owner developer account.

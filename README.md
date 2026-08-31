@@ -8,12 +8,14 @@
 
 ## Готово
 
-- чистий ZIP розширення з `manifest.json` у корені;
+- чистий ZIP розширення з **одним** `manifest.json` у корені (дескриптори HQ-голосів — `voice-packages/*/voice-package.json`, не `manifest.json`);
 - companion helper для **Linux, Windows і macOS** (версія служби 1.1.0);
 - автовизначення ОС у розширенні (`platform.js`) і покрокові інструкції в Settings / на сторінці чату;
 - значки 16, 32, 48 і 128 px;
 - 7 локалізованих карток продукту;
-- Microsoft Neural TTS для 7 мов;
+- Microsoft Neural TTS через необов'язковий Legacy Helper (UK/RU без Premium; EN/ES/DE/FR/PL з Premium);
+- озвучування виділеного тексту на звичайних вебсторінках через ПКМ із плаваючим Play/Pause/Stop-плеєром, прогресом і послівним трекінгом;
+- увімкнений користувачем монітор змін поточної сторінки: запит на оновлення або безпечне автооновлення;
 - 35 локалізованих + 5 глобальних скриншотів;
 - промобанери, відео, політика конфіденційності, карта завантаження й технічний preflight.
 
@@ -24,11 +26,12 @@
 - Public installer/support Gist: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`.
 - `extension-1.1.4/` — джерело розширення (manifest version **1.1.4**).
 - `extension-2.0.0/` — Zero Setup розробка (manifest **2.0.0**); див. [ARCHITECTURE-2.0.0.md](ARCHITECTURE-2.0.0.md).
-- `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` — **локальний** build-пакет 2.0 (~127 MB); не в git (ліміт GitHub 100 MB). Збірка: `sh tools/build-release.sh`; SHA-256 у `CHECKSUMS.txt`.
+- `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` — **локальний** build-пакет 2.0 (~59 MB). Збірка: `sh tools/build-release.sh`; SHA-256 у `CHECKSUMS.txt`.
 - `helper-service-1.1.0/` — джерело helper.
-- `HELPER-SETUP.md` — інструкції для кожної платформи (Legacy 1.1.4).
+- `HELPER-SETUP.md` — інструкції необов'язкового Legacy Helper (Advanced у 2.0.0; основний backend старої лінійки 1.1.4).
 - `SMOKE-2.0.0.md` — cross-platform Zero Setup smoke checklist перед Store `2.0.0`.
-- `tools/sync-gist.sh` — синхронізація helper Gist з локального дерева.
+- `CWS-PRIVACY-FORM.md` — готові тексти для вкладки Privacy (2.0.0).
+- `tools/sync-privacy-gist.mjs` — синхронізація privacy Gist з `PRIVACY-POLICY.md`.
 
 ## Важлива межа
 

@@ -28,15 +28,16 @@ Ce que vous obtenez :
 • Un contrôle complet : lecture, pause, reprise, arrêt et répétition
 • La détection automatique de la langue
 • Le réglage de la voix, de la vitesse, du volume et de la hauteur
-• La lecture du texte sélectionné depuis le menu du navigateur
+• Lecture du texte sélectionné sur les pages web ordinaires depuis le menu du navigateur, avec lecteur flottant, progression et mot surligné
+• Moniteur de changements facultatif avec confirmation ou actualisation automatique de l’onglet choisi uniquement
 • La suppression du Markdown, des liens et des fragments de code
-• Un traitement local par un service protégé sur votre ordinateur
+• Zero Setup avec les voix système de Chrome et des modèles neuronaux locaux intégrés ou téléchargés
 
 Comment commencer :
 
-1. Connectez le service local AI Neural Reader en suivant les instructions de la page d’assistance.
-2. Ouvrez une page de chat IA compatible, puis actualisez-la.
-3. Cliquez sur le bouton 🔊 près d’une réponse.
-4. Écoutez — ou activez la lecture automatique pour entendre les nouvelles réponses sans intervention supplémentaire.
+1. Ouvrez une page de chat IA compatible, puis actualisez-la après l’installation de l’extension.
+2. Cliquez sur le bouton 🔊 près d’une réponse.
+3. Écoutez — ou activez la lecture automatique.
+4. Si vous le souhaitez, choisissez et téléchargez une voix High Quality dans les paramètres. Legacy Helper reste une fonction Advanced facultative.
 
-Pour générer la voix en ligne, le service local transmet le texte sélectionné et les paramètres vocaux au fournisseur de synthèse. La voix hors ligne produite avec un modèle local installé reste sur votre ordinateur.
+La voix par défaut est générée sur l’appareil. Les téléchargements High Quality demandent uniquement des fichiers de modèles statiques et vérifiés à Hugging Face. Ce n’est que si vous activez Legacy Helper et les voix Neural en ligne que le helper transmet le texte sélectionné et les paramètres vocaux au service vocal de Microsoft.

@@ -1,8 +1,14 @@
-# Local helper distribution requirement
+# Legacy Helper 1.1.0 — optional Advanced setup
 
-AI Neural Reader **1.1.4** очікує локальну службу **1.1.0** на `http://127.0.0.1:8765`.
+AI Neural Reader **2.0.0 не потребує Helper** для звичайного озвучування. Zero Setup використовує System TTS і Local Neural усередині розширення. Локальна служба **1.1.0** на `http://127.0.0.1:8765` лишається лише для явно ввімкненого режиму **Legacy Helper (Advanced)** та для старої лінійки 1.1.4.
 
-Розширення **автоматично визначає ОС** (Linux, Windows, macOS, ChromeOS) через `chrome.runtime.getPlatformInfo` і показує **готову команду встановлення** у Settings та на сторінці чату. Chrome **не може** сам запускати термінал або інсталятор — це обмеження безпеки на всіх платформах.
+Розширення автоматично визначає ОС через `chrome.runtime.getPlatformInfo` і показує готову команду в Advanced-секції Settings. Chrome не може сам запускати термінал або інсталятор.
+
+Фактичні можливості Helper:
+
+- Microsoft Neural через `edge-tts`: UK/RU без Premium, EN/ES/DE/FR/PL лише з Premium-ліцензією Helper;
+- необов'язковий Piper fallback для UK/RU: стандартний інсталятор **завантажує** моделі з Hugging Face і перевіряє SHA-256; моделей немає ані в Gist, ані в helper-архіві;
+- лише loopback-з'єднання та pairing token; текст не зберігається.
 
 ## Linux
 
@@ -19,7 +25,7 @@ ver=$(curl -sf https://api.github.com/gists/e5b5ce0cd67d6480cd79d481f0f6de4d/com
 
 - ставить user systemd unit `ai-tts-helper.service` без root;
 - генерує або **зберігає** існуючий pairing token (повторний запуск безпечний);
-- за замовчуванням додає українську та російську Piper-моделі з перевіркою SHA-256;
+- за замовчуванням завантажує українську та російську Piper-моделі з Hugging Face і перевіряє SHA-256 (`--without-piper` вимикає це);
 - друкує токен і шлях `~/.config/ai-tts-helper/token`.
 
 Перезапуск:
@@ -81,7 +87,7 @@ launchctl kickstart -k gui/$UID/com.ainr.tts-helper
 
 ## ChromeOS (Chromebook)
 
-Увімкніть **Linux (Crostini)** у Settings Chrome OS, відкрийте термінал Linux і виконайте **Linux-команду** з розділу Linux вище. Helper працює всередині контейнера penguin, не в самому Chrome.
+Увімкніть **Linux (Crostini)** у Settings Chrome OS, відкрийте термінал Linux і виконайте Linux-команду вище. Це не нативна служба ChromeOS: доступ із Chrome до loopback контейнера залежить від конфігурації переспрямування localhost, тому цей шлях не гарантується на кожному Chromebook.
 
 ## Android / мобільний Chrome
 
@@ -110,4 +116,4 @@ Bootstrap-скрипти (`install-helper.sh`, `install-helper.ps1`, `install-he
 
 1. Джерело: `helper-service-1.1.0/` (Linux, Windows, macOS installers).
 2. Helper **не входить** у Store ZIP — лише файли розширення.
-3. Online Neural Voices потребують явної згоди; Piper лишається локальним.
+3. Helper є необов'язковим у 2.0.0; online Neural Voices потребують явної згоди, а Piper лишається локальним.
