@@ -34,6 +34,79 @@
     return Object.values(selectedVoiceIds()).includes(voiceId);
   }
 
+  function ensureVoicePackageMeters() {
+    for (const stateEl of document.querySelectorAll(".pkg-state[data-voice]")) {
+      if (stateEl.closest(".voice-pkg")) continue;
+      const label = stateEl.closest(".gender-option");
+      const voiceId = stateEl.getAttribute("data-voice");
+      const radio = label?.querySelector('input[type="radio"]');
+      if (!label || !voiceId || !radio) continue;
+
+      if (!label.querySelector(".gender-option-top")) {
+        const top = document.createElement("span");
+        top.className = "gender-option-top";
+        const genderName = [...label.childNodes]
+          .filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+          .map((node) => node.textContent.trim())
+          .join(" ");
+        label.textContent = "";
+        top.append(radio);
+        if (genderName) {
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = genderName;
+          top.append(nameSpan);
+        }
+        label.append(top);
+      }
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "voice-pkg";
+      wrapper.dataset.voice = voiceId;
+      const meter = document.createElement("div");
+      meter.className = "pkg-meter";
+      meter.setAttribute("role", "progressbar");
+      meter.setAttribute("aria-label", "Завантаження HQ-пакету голосу");
+      meter.setAttribute("aria-valuemin", "0");
+      meter.setAttribute("aria-valuemax", "100");
+      meter.setAttribute("aria-valuenow", "0");
+      meter.innerHTML = '<span class="pkg-meter-fill"></span>';
+      label.append(wrapper);
+      wrapper.append(meter, stateEl);
+    }
+  }
+
+  function setVoicePackageMeter(wrapper, { state, progress = 0, selected = false, premiumLocked = false }) {
+    if (!wrapper) return;
+    const meter = wrapper.querySelector(".pkg-meter");
+    const fill = wrapper.querySelector(".pkg-meter-fill");
+    const normalizedState = premiumLocked ? "premium" : state;
+    let pct = 0;
+    if (premiumLocked) {
+      pct = 0;
+    } else if (state === "ready") {
+      pct = 100;
+    } else if (state === "downloading") {
+      pct = Math.max(0, Math.min(100, Number(progress) || 0));
+    }
+    wrapper.dataset.state = normalizedState;
+    wrapper.dataset.selected = selected ? "1" : "0";
+    if (fill) fill.style.width = `${pct}%`;
+    if (meter) {
+      meter.setAttribute("aria-valuenow", String(pct));
+      if (premiumLocked) {
+        meter.setAttribute("aria-label", "Premium потрібен для HQ Local Neural");
+      } else if (state === "ready") {
+        meter.setAttribute("aria-label", "HQ-пакет завантажено");
+      } else if (state === "downloading") {
+        meter.setAttribute("aria-label", `Завантаження HQ-пакету: ${pct}%`);
+      } else if (state === "error") {
+        meter.setAttribute("aria-label", "Помилка завантаження HQ-пакету");
+      } else {
+        meter.setAttribute("aria-label", "HQ-пакет не завантажено");
+      }
+    }
+  }
+
   function setReadyPolling(enabled) {
     if (enabled) {
       if (readyPollTimer) return;
@@ -104,35 +177,48 @@
   function renderVoicePackageStates(voicePackages = {}, premiumActive = lastPremiumActive) {
     const byVoiceId = voicePackages.byVoiceId || {};
     let activeDownload = null;
-    for (const el of document.querySelectorAll(".pkg-state[data-voice]")) {
-      const voiceId = el.getAttribute("data-voice");
+    for (const wrapper of document.querySelectorAll(".voice-pkg[data-voice]")) {
+      const voiceId = wrapper.getAttribute("data-voice");
+      const stateEl = wrapper.querySelector(".pkg-state");
+      if (!voiceId || !stateEl) continue;
       const entry = shared.VOICE_CATALOG?.entryForVoice?.(voiceId);
       const language = entry?.language || "";
       const needsPremium = language && shared.requiresPremiumForNeural(language);
-      const state = byVoiceId[voiceId] || { state: "download", approxMb: null };
+      const state = byVoiceId[voiceId] || { state: "download", approxMb: null, progress: 0 };
       const selected = isVoiceSelected(voiceId);
       const mb = state.approxMb || "?";
-      el.dataset.state = state.state;
-      el.dataset.selected = selected ? "1" : "0";
-      if (needsPremium && !premiumActive) {
-        el.textContent = selected ? "Premium — System TTS без ключа" : "Premium для HQ Local Neural";
-        el.title = shared.premiumRequiredMessage(language);
+      const premiumLocked = needsPremium && !premiumActive;
+
+      setVoicePackageMeter(wrapper, {
+        state: state.state,
+        progress: state.progress || 0,
+        selected,
+        premiumLocked
+      });
+
+      stateEl.dataset.state = premiumLocked ? "premium" : state.state;
+      stateEl.dataset.selected = selected ? "1" : "0";
+      stateEl.title = state.error || "";
+
+      if (premiumLocked) {
+        stateEl.textContent = selected ? "Premium — System TTS без ключа" : "Premium для HQ Local Neural";
+        stateEl.title = shared.premiumRequiredMessage(language);
         continue;
       }
       if (state.state === "ready") {
-        el.textContent = state.source === "bootstrap"
+        stateEl.textContent = state.source === "bootstrap"
           ? (selected ? "Готово · у комплекті" : "У комплекті")
-          : (selected ? "Обраний голос готовий" : "Завантажено");
+          : (selected ? `Готово · ${mb} МБ` : `Завантажено · ${mb} МБ`);
       } else if (state.state === "downloading") {
-        el.textContent = `Завантаження ${state.progress || 0}%…`;
-        if (selected) activeDownload = { voiceId, progress: state.progress || 0, mb };
+        stateEl.textContent = `Завантаження ${state.progress || 0}% · ~${mb} МБ`;
+        activeDownload = { voiceId, progress: state.progress || 0, mb };
       } else if (state.state === "error") {
-        el.textContent = "Помилка";
-        el.title = state.error || "";
+        stateEl.textContent = "Помилка завантаження";
+        stateEl.title = state.error || "";
       } else if (selected) {
-        el.textContent = `Не завантажено — ~${mb} МБ (завантажується після вибору)`;
+        stateEl.textContent = `Не завантажено · ~${mb} МБ (очікує вибору)`;
       } else {
-        el.textContent = `Не завантажено — оберіть для ~${mb} МБ`;
+        stateEl.textContent = `Не завантажено · ~${mb} МБ`;
       }
     }
     renderDownloadBanner(activeDownload);
@@ -165,17 +251,48 @@
     }
   }
 
+  async function waitForVoicePackageReady(voiceId, { timeoutMs = 45 * 60 * 1000 } = {}) {
+    if (!voiceId) return { ok: false, error: "missing voiceId" };
+    const deadline = Date.now() + timeoutMs;
+    setReadyPolling(true);
+    try {
+      try {
+        await chrome.runtime.sendMessage({ type: "AI_NTTS_VOICE_PACKAGE_ENSURE", voiceId });
+      } catch (_) {
+        // Background may restart while download continues; polling still works.
+      }
+      while (Date.now() < deadline) {
+        let summary = null;
+        try {
+          summary = await chrome.runtime.sendMessage({ type: "AI_NTTS_VOICE_PACKAGE_SUMMARY" });
+        } catch (_) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          continue;
+        }
+        const state = summary?.byVoiceId?.[voiceId];
+        if (summary?.byVoiceId) {
+          renderVoicePackageStates({ byVoiceId: summary.byVoiceId }, lastPremiumActive);
+        }
+        if (state?.state === "ready") return { ok: true, ...state };
+        if (state?.state === "error") return { ok: false, ...state };
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+      }
+      return { ok: false, state: "error", error: "Час очікування завантаження вичерпано" };
+    } finally {
+      setReadyPolling(false);
+      await refreshReadyStatus({ quiet: true });
+    }
+  }
+
   async function ensureSelectedVoicePackage(voiceId) {
     if (!voiceId) return;
-    setReadyPolling(true);
-    await refreshReadyStatus({ quiet: true });
-    const response = await chrome.runtime.sendMessage({
-      type: "AI_NTTS_VOICE_PACKAGE_ENSURE",
-      voiceId
-    });
-    setReadyPolling(false);
-    await refreshReadyStatus();
-    return response;
+    const wrapper = document.querySelector(`.voice-pkg[data-voice="${CSS.escape(voiceId)}"]`);
+    const stateEl = wrapper?.querySelector(".pkg-state");
+    if (wrapper && stateEl) {
+      setVoicePackageMeter(wrapper, { state: "downloading", progress: 0, selected: true });
+      stateEl.textContent = "Запускаю завантаження…";
+    }
+    return waitForVoicePackageReady(voiceId);
   }
 
   function renderModelStatus(localNeural = {}, voicePackages = { byVoiceId: {} }) {
@@ -452,6 +569,9 @@
     if (/premium|Premium/i.test(message)) {
       return "Ця мова входить у Premium. Вставте ліцензійний ключ нижче.";
     }
+    if (/message channel closed|asynchronous response/i.test(message)) {
+      return "З’єднання з фоновою службою перервано. Оновіть розширення на chrome://extensions і спробуйте ще раз.";
+    }
     if (/unauthorized/i.test(message)) {
       return "Pairing token не підходить. Перевставте токен у Settings.";
     }
@@ -620,10 +740,7 @@
     try {
       const voiceId = shared.voiceForLanguage(settings, language);
       if (voiceId) {
-        const pkg = await chrome.runtime.sendMessage({
-          type: "AI_NTTS_VOICE_PACKAGE_ENSURE",
-          voiceId
-        });
+        const pkg = await waitForVoicePackageReady(voiceId);
         if (!pkg?.ok && pkg?.state !== "ready") {
           throw new Error(pkg?.error || `Пакет голосу ${voiceId} ще не завантажено.`);
         }
@@ -656,7 +773,7 @@
           type: "AI_NTTS_PLAYBACK_STATUS",
           sessionId
         });
-        if (!["playing", "paused"].includes(status?.status)) break;
+        if (!["playing", "paused", "preparing"].includes(status?.status)) break;
         await new Promise((resolve) => setTimeout(resolve, 400));
       }
     } catch (error) {
@@ -668,6 +785,7 @@
   }
 
   async function initialize() {
+    ensureVoicePackageMeters();
     activePlatformGuide = await loadPlatformGuide();
     renderPlatformSetup(activePlatformGuide);
     const stored = await chrome.storage.local.get(shared.DEFAULT_SETTINGS);
@@ -688,6 +806,7 @@
       for (const input of document.querySelectorAll(`input[name="${name}"]`)) {
         input.addEventListener("change", async () => {
           scheduleSave();
+          setReadyPolling(true);
           const result = document.getElementById("test-result");
           try {
             const pkg = await ensureSelectedVoicePackage(input.value);

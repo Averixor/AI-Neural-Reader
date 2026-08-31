@@ -456,7 +456,7 @@
   refreshButton.addEventListener("click", () => location.reload());
   laterButton.addEventListener("click", () => { updateBanner.hidden = true; });
   close.addEventListener("click", () => {
-    if (state.status === "playing" || state.status === "paused") {
+    if (state.status === "playing" || state.status === "paused" || state.status === "preparing") {
       send({ type: "AI_NTTS_PLAYBACK_CONTROL", action: "stop", sessionId: state.sessionId });
     }
     root.hidden = true;

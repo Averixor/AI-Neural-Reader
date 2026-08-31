@@ -468,6 +468,24 @@ function stopActiveBuffer(reason = "cancelled") {
   });
 }
 
+async function finalizeBufferStart(playbackId, backend, result) {
+  return withPlaybackLock(async () => {
+    const active = await readActivePlayback();
+    if (active?.playbackId !== playbackId) return;
+    if (!result?.ok) {
+      const status = result?.cancelled ? "cancelled" : "error";
+      const error = String(result?.error || (status === "cancelled" ? "cancelled" : "audio playback failed"));
+      await appendPlaybackTerminal(playbackId, status, backend, error);
+      await clearActivePlayback(playbackId);
+      notifyBufferTab(active, status, error);
+      return;
+    }
+    active.status = result.status === "paused" ? "paused" : "playing";
+    await chrome.storage.session.set({ [ACTIVE_PLAYBACK_KEY]: active });
+    notifyBufferTab(active, active.status);
+  });
+}
+
 async function startBuffer({ backend, text, opts = {}, tabId = null }) {
   const playbackId = String(opts.sessionId || crypto.randomUUID());
   const normalizedText = String(text || "").trim();
@@ -493,62 +511,41 @@ async function startBuffer({ backend, text, opts = {}, tabId = null }) {
         playbackId,
         backend,
         tabId: Number.isInteger(tabId) ? tabId : null,
-        status: "playing",
+        status: "preparing",
         language: String(opts.language || ""),
         error: ""
       }
     });
   });
 
-  let result;
-  try {
-    result = await sendToOffscreen("speak-buffer", {
-      playbackId,
-      backend,
-      text: normalizedText,
-      opts: {
-        language: opts.language,
-        voice: opts.voice,
-        speed: opts.speed,
-        pitch: opts.pitch,
-        volume: opts.volume,
-        backend: opts.backend
-      }
-    });
-  } catch (error) {
-    result = { ok: false, error: String(error?.message || error) };
-  }
+  const speakPayload = {
+    playbackId,
+    backend,
+    text: normalizedText,
+    opts: {
+      language: opts.language,
+      voice: opts.voice,
+      speed: opts.speed,
+      pitch: opts.pitch,
+      volume: opts.volume,
+      backend: opts.backend
+    }
+  };
 
-  return withPlaybackLock(async () => {
-    const active = await readActivePlayback();
-    if (active?.playbackId !== playbackId) {
-      const terminal = await terminalFor(playbackId);
-      if (terminal?.status === "error") {
-        return { ok: false, error: terminal.error || "audio playback failed" };
-      }
-      return { ok: false, error: "cancelled", cancelled: true };
-    }
-    if (!result?.ok) {
-      const status = result?.cancelled ? "cancelled" : "error";
-      const error = String(result?.error || (status === "cancelled" ? "cancelled" : "audio playback failed"));
-      await appendPlaybackTerminal(playbackId, status, backend, error);
-      await clearActivePlayback(playbackId);
-      notifyBufferTab(active, status, error);
-      return { ok: false, error, cancelled: status === "cancelled" };
-    }
-    active.status = result.status === "paused" ? "paused" : "playing";
-    await chrome.storage.session.set({ [ACTIVE_PLAYBACK_KEY]: active });
-    notifyBufferTab(active, active.status);
-    return {
-      ok: true,
-      sessionId: playbackId,
-      backend,
-      cache: result.cache || "miss",
-      voiceId: result.voiceId || "",
-      sampleRate: result.sampleRate || 0,
-      chunks: result.chunks || 0
-    };
-  });
+  void sendToOffscreen("speak-buffer", speakPayload)
+    .then((result) => finalizeBufferStart(playbackId, backend, result))
+    .catch((error) => finalizeBufferStart(playbackId, backend, {
+      ok: false,
+      error: String(error?.message || error)
+    }));
+
+  return {
+    ok: true,
+    sessionId: playbackId,
+    backend,
+    cache: "miss",
+    status: "preparing"
+  };
 }
 
 async function playbackStatus(requestedPlaybackId) {
@@ -703,7 +700,7 @@ async function speakChunk(message, sender) {
 async function waitForPlayback(sessionId) {
   while (true) {
     const status = await unifiedPlaybackStatus(sessionId);
-    if (!["playing", "paused"].includes(status.status)) {
+    if (!["playing", "paused", "preparing"].includes(status.status)) {
       return status.status === "ended"
         ? { ok: true }
         : { ok: false, error: status.error || status.status };
@@ -811,6 +808,34 @@ async function readinessSummary() {
   return { ok: true, system, localNeural, voicePackages, premium };
 }
 
+function replyAsync(promise, sendResponse) {
+  Promise.resolve(promise)
+    .then((result) => sendResponse(result))
+    .catch((error) => sendResponse({ ok: false, error: String(error?.message || error) }));
+}
+
+async function handleVoicePackageEnsure(message, sendResponse) {
+  const voiceId = String(message.voiceId || "");
+  try {
+    const current = await AI_NTTS_VOICE_PACKAGE_MANAGER.status(voiceId);
+    if (current.state === "ready") {
+      sendResponse({ ok: true, ...current });
+      return;
+    }
+    AI_NTTS_VOICE_PACKAGE_MANAGER.ensureReady(voiceId, { force: Boolean(message.force) })
+      .catch((error) => logError("Voice package ensure failed", error));
+    sendResponse({
+      ok: true,
+      voiceId,
+      state: current.state === "downloading" ? "downloading" : "download",
+      progress: current.progress || 0,
+      pending: true
+    });
+  } catch (error) {
+    sendResponse({ ok: false, error: String(error?.message || error) });
+  }
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.target === "ai-ntts-offscreen") return false;
   if (message?.target === "ai-ntts-background" && message.type === "AI_NTTS_AUDIO_EVENT") {
@@ -818,80 +843,85 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
   if (message?.type === "AI_NTTS_SPEAK") {
-    speakChunk(message, sender).then(sendResponse);
+    replyAsync(speakChunk(message, sender), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_CANCEL") {
     const sessionId = String(message.requestId || message.sessionId || "");
     markSessionCancelled(sessionId);
-    unifiedPlaybackControl("stop", sessionId)
-      .catch(() => undefined)
-      .then(() => sendResponse({ ok: true }));
+    replyAsync(
+      unifiedPlaybackControl("stop", sessionId).catch(() => undefined).then(() => ({ ok: true })),
+      sendResponse
+    );
     return true;
   }
   if (message?.type === "AI_NTTS_SYSTEM_TTS_AVAILABILITY") {
-    readinessSummary().then(sendResponse);
+    replyAsync(readinessSummary(), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_LOCAL_NEURAL_STATUS") {
-    AI_NTTS_MODEL_MANAGER.summary().then(sendResponse);
+    replyAsync(AI_NTTS_MODEL_MANAGER.summary(), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_PREPARE_LOCAL_NEURAL") {
-    AI_NTTS_MODEL_MANAGER.startBackgroundPrep(message.language).then(sendResponse);
+    replyAsync(AI_NTTS_MODEL_MANAGER.startBackgroundPrep(message.language), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_VOICE_PACKAGE_SUMMARY") {
-    AI_NTTS_VOICE_PACKAGE_MANAGER.summary().then(sendResponse);
+    replyAsync(AI_NTTS_VOICE_PACKAGE_MANAGER.summary(), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_VOICE_PACKAGE_ENSURE") {
-    AI_NTTS_VOICE_PACKAGE_MANAGER.ensureReady(message.voiceId, { force: Boolean(message.force) })
-      .then(sendResponse);
+    handleVoicePackageEnsure(message, sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_VOICE_PACKAGE_CANCEL") {
-    AI_NTTS_VOICE_PACKAGE_MANAGER.cancelDownload(message.voiceId)
-      .then(sendResponse);
+    replyAsync(AI_NTTS_VOICE_PACKAGE_MANAGER.cancelDownload(message.voiceId), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_HEALTH") {
-    health().then(sendResponse);
+    replyAsync(health(), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_CONNECTION_STATUS") {
-    connectionStatus().then(sendResponse);
+    replyAsync(connectionStatus(), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_PREMIUM_STATUS") {
-    AI_NTTS_PREMIUM.status().then((premium) => sendResponse({ ok: true, premium }));
+    replyAsync(
+      AI_NTTS_PREMIUM.status().then((premium) => ({ ok: true, premium })),
+      sendResponse
+    );
     return true;
   }
   if (message?.type === "AI_NTTS_PAIR_STATUS") {
-    pairingStatus().then(sendResponse);
+    replyAsync(pairingStatus(), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_GET_LOCAL_USAGE") {
-    chrome.storage.local.get({ [RELIABILITY_KEY]: {} }).then((stored) => {
-      sendResponse({ ok: true, counters: stored[RELIABILITY_KEY] || {} });
-    });
+    replyAsync(
+      chrome.storage.local.get({ [RELIABILITY_KEY]: {} }).then((stored) => ({
+        ok: true,
+        counters: stored[RELIABILITY_KEY] || {}
+      })),
+      sendResponse
+    );
     return true;
   }
   if (message?.type === "AI_NTTS_RESET_LOCAL_USAGE") {
-    chrome.storage.local.remove(RELIABILITY_KEY).then(() => sendResponse({ ok: true }));
+    replyAsync(chrome.storage.local.remove(RELIABILITY_KEY).then(() => ({ ok: true })), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_GET_HELPER_STATS") {
-    helperStats().then(sendResponse);
+    replyAsync(helperStats(), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_PLAYBACK_CONTROL") {
-    unifiedPlaybackControl(String(message.action || ""), String(message.sessionId || ""))
-      .then(sendResponse);
+    replyAsync(unifiedPlaybackControl(String(message.action || ""), String(message.sessionId || "")), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_PLAYBACK_STATUS") {
-    unifiedPlaybackStatus(String(message.sessionId || "")).then(sendResponse);
+    replyAsync(unifiedPlaybackStatus(String(message.sessionId || "")), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_SELECTION_SET_VOLUME") {

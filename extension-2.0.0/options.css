@@ -185,13 +185,13 @@ button.secondary { background: #21262d; border-color: #3d444d; }
 input[type="checkbox"] { width: 19px; height: 19px; accent-color: #2ea043; }
 input[type="range"] { width: 100%; accent-color: #2ea043; }
 
-.voice-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 12px;
-  align-items: end;
-  margin-bottom: 14px;
-}
+  .voice-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    align-items: start;
+    margin-bottom: 14px;
+  }
 
 .voice-row label { display: block; }
 .voice-row label small { color: #d29922; font-weight: 600; margin-left: 6px; }
@@ -217,22 +217,77 @@ input[type="range"] { width: 100%; accent-color: #2ea043; }
 
 .gender-option {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: 16px;
-  margin-bottom: 4px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin-right: 18px;
+  margin-bottom: 10px;
+  min-width: 220px;
+  max-width: 280px;
+  vertical-align: top;
   font-weight: 400;
   color: #c9d1d9;
   cursor: pointer;
 }
 
+.gender-option-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .gender-option input[type="radio"] {
   accent-color: #2ea043;
+  flex-shrink: 0;
+}
+
+.voice-pkg {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-left: 22px;
+}
+
+.pkg-meter {
+  height: 8px;
+  border-radius: 999px;
+  background: #21262d;
+  border: 1px solid #30363d;
+  overflow: hidden;
+}
+
+.pkg-meter-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: #58a6ff;
+  transition: width 0.25s ease;
+}
+
+.voice-pkg[data-state="ready"] .pkg-meter-fill {
+  background: linear-gradient(90deg, #238636, #56d364);
+}
+
+.voice-pkg[data-state="downloading"] .pkg-meter-fill {
+  background: linear-gradient(90deg, #9e6a03, #d29922);
+}
+
+.voice-pkg[data-state="error"] .pkg-meter-fill {
+  background: #f85149;
+}
+
+.voice-pkg[data-state="premium"] .pkg-meter {
+  opacity: 0.45;
+}
+
+.voice-pkg[data-selected="1"] .pkg-meter {
+  box-shadow: 0 0 0 1px rgba(46, 160, 67, 0.35);
 }
 
 .pkg-state {
-  margin-left: 6px;
   font-size: 12px;
+  line-height: 1.35;
   color: #8b949e;
   font-weight: 500;
 }
@@ -276,6 +331,7 @@ footer {
   body { min-width: 0; }
   main { width: min(100% - 24px, 820px); margin-top: 18px; }
   .grid.two, .grid.three, .voice-row, .token-row, .usage-grid, .setup-command-row, .model-row { grid-template-columns: 1fr; }
+  .gender-option { min-width: 0; max-width: none; margin-right: 0; }
 }
 
 @media (prefers-color-scheme: light) {

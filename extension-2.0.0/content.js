@@ -492,7 +492,7 @@
         });
         if (job !== this.job || this.playbackId !== sessionId) return;
         if (!status?.ok) throw new Error(status?.error || "Не вдалося отримати стан відтворення");
-        if (status.status === "playing" || status.status === "paused") {
+        if (status.status === "playing" || status.status === "paused" || status.status === "preparing") {
           await new Promise((resolve) => setTimeout(resolve, 400));
           continue;
         }
