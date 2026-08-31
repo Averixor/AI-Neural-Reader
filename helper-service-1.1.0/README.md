@@ -15,7 +15,7 @@ ver=$(curl -sf https://api.github.com/gists/e5b5ce0cd67d6480cd79d481f0f6de4d/com
   && sh /tmp/ai-neural-reader-install-helper.sh
 ```
 
-Bootstrap перевіряє `MANIFEST.sha256`, потім запускає `install.sh` (user systemd unit, pairing token у `~/.config/ai-tts-helper/token`).
+Bootstrap перевіряє `MANIFEST.sha256`, потім запускає `install.sh` (user systemd unit, pairing token у `~/.config/ai-tts-helper/token`). Живий конфіг — `~/.config/ai-tts-helper/config.json`; не копіюйте `config.example.json`. На Debian/Ubuntu інсталятор сам знаходить Python 3.10+ з робочим `venv`/`pip` і ставить user-unit без sandbox-директив, які падають з `status=218/CAPABILITIES`.
 
 Перезапуск: `systemctl --user restart ai-tts-helper.service`  
 Видалення: `~/.local/share/ai-neural-reader/uninstall.sh` (`--purge` — також token)

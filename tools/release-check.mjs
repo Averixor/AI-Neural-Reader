@@ -158,6 +158,31 @@ const installScript = readFileSync(join(root, "helper-service-1.1.0", "install.s
 assert(/systemctl --user enable ai-tts-helper\.service/.test(installScript), "install.sh must enable the user service");
 assert(/systemctl --user restart ai-tts-helper\.service/.test(installScript), "install.sh must restart the user service on re-run");
 assert(!/enable --now ai-tts-helper\.service/.test(installScript), "install.sh must not rely on enable --now alone");
+assert(/-m pip --version/.test(installScript), "install.sh must validate pip before reusing a virtual environment");
+assert(/Repairing incomplete/.test(installScript), "install.sh must repair an incomplete virtual environment");
+assert(/python_command=\$\{PYTHON:-python3\}/.test(installScript), "install.sh must support a Python interpreter override");
+assert(/python_has_pip_venv/.test(installScript), "install.sh must pick a Python interpreter with working ensurepip");
+assert(/--connect-timeout 15/.test(installScript), "install.sh must bound model connection attempts");
+assert(/--retry-all-errors/.test(installScript), "install.sh must retry transient Hugging Face failures");
+assert(/HF_ENDPOINT/.test(installScript), "install.sh must allow a Hugging Face endpoint override");
+assert(!/ProtectKernelModules=yes/.test(installScript), "user service must not request unsupported kernel-module capability changes");
+assert(!/ProtectKernelTunables=yes/.test(installScript), "user service must not request kernel-tunable capability changes");
+assert(!/ProtectControlGroups=yes/.test(installScript), "user service must not request cgroup capability changes");
+assert(!/LockPersonality=yes/.test(installScript), "user service must not lock personality");
+assert(!/SystemCallArchitectures=/.test(installScript), "user service must not restrict syscall architectures");
+assert(!/ProtectSystem=strict/.test(installScript), "user service must not require a user namespace for ProtectSystem");
+assert(/status 218\/CAPABILITIES/.test(installScript), "install.sh must document why user-unit capability sandboxing is omitted");
+assert(!/WorkingDirectory=/.test(installScript), "user unit must not set WorkingDirectory; quoted paths fail systemd absolute-path checks");
+assert(/127\.0\.0\.1:\$helper_port\/health/.test(installScript), "install.sh must probe the configured helper port");
+
+const serverSource = readFileSync(join(root, "helper-service-1.1.0", "server.py"), "utf8");
+assert(serverSource.includes("/home/USER"), "server.py must expand /home/USER placeholders");
+assert(serverSource.includes("ensure_pairing_token"), "server.py must create a pairing token when the file is missing");
+assert(serverSource.includes(".expanduser()"), "server.py must expand ~ in helper paths");
+
+const exampleConfig = readFileSync(join(root, "helper-service-1.1.0", "config.example.json"), "utf8");
+assert(exampleConfig.includes("~/.config/ai-tts-helper/token"), "config.example.json must use a tilde token path");
+assert(!exampleConfig.includes("/home/USER"), "config.example.json must not use a /home/USER placeholder");
 
 const backgroundSource = readFileSync(join(extensionDir, "background.js"), "utf8");
 const optionsSource = readFileSync(join(extensionDir, "options.js"), "utf8");

@@ -9,6 +9,7 @@ token
 *.token
 *.log
 *.tmp
+*.docx
 
 # Local full-tree snapshot for external review (not a Store package)
 AI-Neural-Reader.zip

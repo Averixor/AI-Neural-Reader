@@ -11,7 +11,8 @@ for command_name in curl sha256sum; do
 done
 
 gist_id="e5b5ce0cd67d6480cd79d481f0f6de4d"
-gist_version=$(curl -sf "https://api.github.com/gists/$gist_id/commits" | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4)
+gist_version=$(curl --silent --show-error --fail --connect-timeout 15 --retry 5 --retry-delay 2 \
+  "https://api.github.com/gists/$gist_id/commits" | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4)
 if [ -z "$gist_version" ]; then
   printf 'Failed to resolve helper Gist revision.\n' >&2
   exit 1
@@ -25,7 +26,7 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-curl --fail --location --retry 3 --silent --show-error \
+curl --fail --location --connect-timeout 15 --retry 5 --retry-delay 2 --silent --show-error \
   --output "$download_dir/MANIFEST.sha256" "$release_base/MANIFEST.sha256"
 
 while IFS= read -r line || [ -n "$line" ]; do
@@ -36,7 +37,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   if [ -z "$release_file" ] || [ -f "$download_dir/$release_file" ]; then
     continue
   fi
-  curl --fail --location --retry 3 --silent --show-error \
+  curl --fail --location --connect-timeout 15 --retry 5 --retry-delay 2 --silent --show-error \
     --output "$download_dir/$release_file" "$release_base/$release_file"
 done < "$download_dir/MANIFEST.sha256"
 

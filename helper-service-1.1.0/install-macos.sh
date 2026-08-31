@@ -62,9 +62,29 @@ for documentation_file in README.md THIRD-PARTY-NOTICES.md config.example.json; 
   fi
 done
 
-if [ ! -x "$edge_venv/bin/python" ]; then
-  python3 -m venv "$edge_venv"
-fi
+ensure_venv() {
+  venv_path=$1
+  venv_label=$2
+
+  if [ -x "$venv_path/bin/python" ] &&
+      "$venv_path/bin/python" -m pip --version >/dev/null 2>&1; then
+    return
+  fi
+
+  if [ -e "$venv_path" ]; then
+    printf 'Repairing incomplete %s virtual environment: %s\n' "$venv_label" "$venv_path"
+    rm -rf -- "$venv_path"
+  fi
+
+  python3 -m venv "$venv_path"
+  if ! "$venv_path/bin/python" -m pip --version >/dev/null 2>&1; then
+    rm -rf -- "$venv_path"
+    printf '%s\n' "Python created the $venv_label virtual environment without pip." >&2
+    return 1
+  fi
+}
+
+ensure_venv "$edge_venv" "Edge TTS"
 "$edge_venv/bin/python" -m pip install --disable-pip-version-check --quiet --requirement "$script_dir/requirements-edge.txt"
 
 download_verified() {
@@ -74,17 +94,17 @@ download_verified() {
   if [ -f "$destination" ] && printf '%s  %s\n' "$expected_hash" "$destination" | shasum -a 256 --check --status; then
     return
   fi
+  printf 'Downloading %s\n' "${destination##*/}"
   partial="$destination.part"
-  curl --fail --location --retry 3 --output "$partial" "$source_url"
+  curl --fail --location --connect-timeout 15 --retry 5 --retry-delay 2 \
+    --output "$partial" "$source_url"
   printf '%s  %s\n' "$expected_hash" "$partial" | shasum -a 256 --check --status
   mv -f -- "$partial" "$destination"
   chmod 600 "$destination"
 }
 
 if [ "$with_piper" -eq 1 ]; then
-  if [ ! -x "$piper_venv/bin/python" ]; then
-    python3 -m venv "$piper_venv"
-  fi
+  ensure_venv "$piper_venv" "Piper"
   "$piper_venv/bin/python" -m pip install --disable-pip-version-check --quiet --requirement "$script_dir/requirements-piper.txt"
   download_verified \
     "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/tetiana/high/uk_UA-tetiana-high.onnx" \

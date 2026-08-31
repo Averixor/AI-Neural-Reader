@@ -10,6 +10,7 @@ import hmac
 import json
 import logging
 import re
+import secrets
 import tempfile
 from collections import OrderedDict
 from pathlib import Path
@@ -175,22 +176,56 @@ def signed_hz(value: int) -> str:
     return f"{value:+d}Hz"
 
 
+def expand_helper_path(value: str) -> Path:
+    text = str(value or "").strip()
+    if not text:
+        return Path()
+    home = str(Path.home())
+    if text.startswith("/home/USER"):
+        text = f"{home}{text[len('/home/USER'):]}"
+    return Path(text).expanduser()
+
+
+def ensure_pairing_token(token_path: Path) -> str:
+    token_path.parent.mkdir(parents=True, exist_ok=True)
+    if token_path.is_file():
+        token = token_path.read_text(encoding="utf-8").strip()
+        if len(token) >= 32:
+            return token
+    token = secrets.token_hex(32)
+    token_path.write_text(f"{token}\n", encoding="utf-8")
+    token_path.chmod(0o600)
+    return token
+
+
 def load_config(path: Path) -> dict[str, Any]:
     config = json.loads(path.read_text(encoding="utf-8"))
-    token_path = Path(config["token_file"])
-    token = token_path.read_text(encoding="utf-8").strip()
-    if len(token) < 32:
-        raise ValueError("TTS helper token is missing or too short")
+    raw_token = str(config.get("token_file") or "").strip()
+    token_path = expand_helper_path(raw_token) if raw_token else Path.home() / ".config/ai-tts-helper/token"
+    config["token_file"] = str(token_path)
+    token = ensure_pairing_token(token_path)
     config["token"] = token
-    if not str(config.get("premium_allowlist_file") or "").strip():
+    allowlist = str(config.get("premium_allowlist_file") or "").strip()
+    if allowlist:
+        config["premium_allowlist_file"] = str(expand_helper_path(allowlist))
+    else:
         config["premium_allowlist_file"] = str(Path.home() / ".config/ai-tts-helper/premium-allowlist.txt")
     premium_raw = str(config.get("premium_token_file") or "").strip()
     premium = ""
     if premium_raw:
-        premium_path = Path(premium_raw)
+        premium_path = expand_helper_path(premium_raw)
+        config["premium_token_file"] = str(premium_path)
         if premium_path.is_file():
             premium = premium_path.read_text(encoding="utf-8").strip()
     config["premium_token"] = premium if len(premium) >= 32 else ""
+    piper = dict(config.get("piper") or {})
+    if piper.get("python"):
+        piper["python"] = str(expand_helper_path(str(piper["python"])))
+    models = {}
+    for language, model_path in (piper.get("models") or {}).items():
+        models[language] = str(expand_helper_path(str(model_path)))
+    piper["models"] = models
+    config["piper"] = piper
     return config
 
 

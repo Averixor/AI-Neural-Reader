@@ -42,15 +42,31 @@ foreach ($doc in @("README.md", "THIRD-PARTY-NOTICES.md", "config.example.json")
   if (Test-Path $source) { Copy-Item -Force $source (Join-Path $AppDir $doc) }
 }
 
-if (-not (Test-Path (Join-Path $EdgeVenv "Scripts\python.exe"))) {
-  python -m venv $EdgeVenv
+function Test-VenvPip($VenvPython) {
+  if (-not (Test-Path $VenvPython)) { return $false }
+  & $VenvPython -m pip --version 2>$null | Out-Null
+  return $LASTEXITCODE -eq 0
 }
+
+function Ensure-Venv($VenvPath) {
+  $venvPython = Join-Path $VenvPath "Scripts\python.exe"
+  if (Test-VenvPip $venvPython) { return }
+  if (Test-Path $VenvPath) {
+    Write-Output "Repairing incomplete virtual environment: $VenvPath"
+    Remove-Item -Recurse -Force $VenvPath
+  }
+  python -m venv $VenvPath
+  if (-not (Test-VenvPip $venvPython)) {
+    if (Test-Path $VenvPath) { Remove-Item -Recurse -Force $VenvPath }
+    throw "Python created a virtual environment without pip: $VenvPath"
+  }
+}
+
+Ensure-Venv $EdgeVenv
 & (Join-Path $EdgeVenv "Scripts\python.exe") -m pip install --disable-pip-version-check --quiet --requirement (Join-Path $ScriptDir "requirements-edge.txt")
 
 if ($WithPiper) {
-  if (-not (Test-Path (Join-Path $PiperVenv "Scripts\python.exe"))) {
-    python -m venv $PiperVenv
-  }
+  Ensure-Venv $PiperVenv
   & (Join-Path $PiperVenv "Scripts\python.exe") -m pip install --disable-pip-version-check --quiet --requirement (Join-Path $ScriptDir "requirements-piper.txt")
   function Download-Verified($Url, $Destination, $ExpectedHash) {
     if ((Test-Path $Destination) -and ((Get-FileHash $Destination -Algorithm SHA256).Hash.ToLower() -eq $ExpectedHash.ToLower())) { return }

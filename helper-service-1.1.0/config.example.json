@@ -1,7 +1,8 @@
 {
+  "_comment": "Example only. install.sh writes ~/.config/ai-tts-helper/config.json with real paths. Do not copy this file over the live config.",
   "host": "127.0.0.1",
   "port": 8765,
-  "token_file": "/home/USER/.config/ai-tts-helper/token",
+  "token_file": "~/.config/ai-tts-helper/token",
   "enable_stats_endpoint": true,
   "default_language": "uk",
   "default_voices": {
@@ -13,17 +14,17 @@
     "fr": "fr-FR-DeniseNeural",
     "pl": "pl-PL-ZofiaNeural"
   },
-  "premium_token_file": "/home/USER/.config/ai-tts-helper/premium-token",
-  "premium_allowlist_file": "/home/USER/.config/ai-tts-helper/premium-allowlist.txt",
+  "premium_token_file": "~/.config/ai-tts-helper/premium-token",
+  "premium_allowlist_file": "~/.config/ai-tts-helper/premium-allowlist.txt",
   "edge_attempts": 1,
   "edge_connect_timeout_seconds": 5,
   "edge_receive_timeout_seconds": 15,
   "edge_total_timeout_seconds": 12,
   "piper": {
-    "python": "/home/USER/.local/share/ai-neural-reader/venv-piper/bin/python",
+    "python": "~/.local/share/ai-neural-reader/venv-piper/bin/python",
     "models": {
-      "uk": "/home/USER/.local/share/ai-neural-reader/models/uk_UA-tetiana-high.onnx",
-      "ru": "/home/USER/.local/share/ai-neural-reader/models/ru_RU-irina-medium.onnx"
+      "uk": "~/.local/share/ai-neural-reader/models/uk_UA-tetiana-high.onnx",
+      "ru": "~/.local/share/ai-neural-reader/models/ru_RU-irina-medium.onnx"
     }
   }
 }
