@@ -11,7 +11,7 @@
 ## Package — Zero Setup line (2.0.0)
 
 - ZIP: `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (**build locally** — ~65 MB class with RU ♀ bootstrap only; not tracked in git)
-- SHA-256: `fb95ef782320ea0a85f733e424c179d8da569e843893613e881ea7cf527b87da` (rebuild with `sh tools/build-release.sh` then check `CHECKSUMS.txt`)
+- SHA-256: `1554954f0e5b43668ad356926ee6cea5bfebabfa1f9e2cd3bd7b57122c975898` (rebuild with `sh tools/build-release.sh` then check `CHECKSUMS.txt`)
 - Source: `extension-2.0.0/` (manifest `2.0.0`; bundled Local Neural **RU ♀ only**; **14 HQ packages** via `voice-packages/*/voice-package.json` + `voice-catalog.js` + download manager)
 - **CWS upload rule:** Store ZIP must contain **exactly one** `manifest.json` (root MV3 only). Voice descriptors use `voice-package.json` — see [CWS-PRIVACY-FORM.md](CWS-PRIVACY-FORM.md).
 - Product gate: `node tools/voice-product-gate.mjs` (required for 14-voice release)
