@@ -57,10 +57,14 @@
     const voiceId = catalog?.normalizeVoiceId?.(opts.voice, language) || opts.voice;
     if (voiceId && globalThis.AI_NTTS_VOICE_PACKAGE_MANAGER) {
       const ready = await AI_NTTS_VOICE_PACKAGE_MANAGER.status(voiceId);
-      if (ready.state === "download" || ready.state === "error") {
+      if (ready.state !== "ready") {
         const ensured = await AI_NTTS_VOICE_PACKAGE_MANAGER.ensureReady(voiceId);
-        if (!ensured.ok) {
-          return { ok: false, error: ensured.error || "voice package unavailable", errorCode: "package_missing" };
+        if (!ensured.ok && ensured.state !== "ready") {
+          return {
+            ok: false,
+            error: ensured.error || `Local Neural package not ready for ${voiceId}. Download the voice package first.`,
+            errorCode: ensured.errorCode || "package_missing"
+          };
         }
       }
     }

@@ -1,0 +1,87 @@
+2026
+24
+28
+3
+30
+42
+5
+a
+AI
+aloud
+am
+apples
+are
+at
+August
+brown
+Can
+can
+Can you hear me clearly? Where are you right now?
+check
+clearly
+connection
+degrees
+dog
+error
+everything
+finally
+fox
+Great
+Great to hear that everything works! You can finally listen to long texts offline.
+have
+hear
+Hello
+Hello world!
+How
+How are you today?
+I
+I have 42 apples.
+is
+jumps
+lazy
+listen
+local
+long
+me
+meeting
+model
+Neural
+neural
+now
+occurred
+of
+offline
+over
+Please
+please
+plus
+PM
+quick
+Read
+Read this aloud, please.
+Reader
+right
+Schedule
+Schedule a meeting at 3:30 PM.
+synthesis
+temperature
+texts
+that
+The
+the
+The quick brown fox jumps over the lazy dog.
+this
+to
+Today
+today
+Today is August 28, 2026. The temperature is plus 24.5 degrees.
+Unfortunately
+Unfortunately, a synthesis error occurred. Please check the model connection.
+voice
+Welcome
+Welcome! I am the local neural voice of AI Neural Reader.
+Where
+works
+world
+You
+you

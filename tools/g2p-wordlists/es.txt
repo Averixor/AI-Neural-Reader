@@ -1,0 +1,77 @@
+2026
+24
+28
+5
+a
+agosto
+ahora
+AI
+atención
+bien
+Buenos
+Buenos días.
+come
+conexión
+de
+del
+Desafortunadamente
+Desafortunadamente, ocurrió un error de síntesis. Por favor, verifica la conexión del modelo.
+días
+El
+El niño come manzanas.
+error
+es
+escuchar
+estás
+favor
+fin
+funciona
+Gracias
+Gracias por su atención.
+grados
+Hoy
+Hoy es 28 de agosto de 2026. La temperatura es de más 24,5 grados.
+internet
+La
+la
+largos
+local
+Madrid
+manzanas
+Mañana
+Mañana viajaremos a Madrid.
+modelo
+mundo
+más
+Neural
+neuronal
+niño
+ocurrió
+oyes
+por
+Por
+puedes
+que
+Reader
+sin
+Soy
+su
+síntesis
+temperatura
+textos
+todo
+un
+verifica
+viajaremos
+voz
+¡Bienvenido
+¡Bienvenido! Soy la voz neuronal local de AI Neural Reader.
+¡Hola
+¡Hola mundo!
+¡Qué
+¡Qué bien que todo funciona! Por fin puedes escuchar textos largos sin internet.
+¿Cómo
+¿Cómo estás?
+¿Dónde
+¿Me
+¿Me oyes bien? ¿Dónde estás ahora?

@@ -1,0 +1,82 @@
+2026
+24
+28
+5
+allez
+août
+Aujourd'hui
+Aujourd'hui, c'est le 28 août 2026. La température est de plus 24,5 degrés.
+beaucoup
+bien
+Bienvenue
+Bienvenue ! Je suis la voix neuronale locale d'AI Neural Reader.
+Bonjour
+Bonjour le monde!
+c'est
+café
+ce
+Comme
+Comme c'est bien que tout fonctionne ! On peut enfin écouter de longs textes hors ligne.
+Comment
+Comment allez-vous?
+connexion
+d'AI
+de
+degrés
+Demain
+Demain nous irons à Paris.
+du
+en
+enfin
+erreur
+est
+Est
+Est-ce que vous m'entendez bien ? Où êtes-vous en ce moment ?
+fonctionne
+hors
+irons
+Je
+Je voudrais un café, s'il vous plaît.
+La
+la
+le
+ligne
+locale
+longs
+m'entendez
+Malheureusement
+Malheureusement, une erreur de synthèse s'est produite. Veuillez vérifier la connexion du modèle.
+Merci
+Merci beaucoup.
+modèle
+moment
+monde
+Neural
+neuronale
+nous
+On
+Où
+Paris
+peut
+plaît
+plus
+produite
+que
+Reader
+s'est
+s'il
+suis
+synthèse
+température
+textes
+tout
+un
+une
+Veuillez
+voix
+voudrais
+vous
+vérifier
+à
+écouter
+êtes

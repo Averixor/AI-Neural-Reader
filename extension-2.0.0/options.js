@@ -67,6 +67,8 @@
     servicePollTimer = null;
   }
 
+  let lastPremiumActive = false;
+
   function applyReadyStatus(summary) {
     const dot = document.getElementById("ready-dot");
     const title = document.getElementById("ready-title");
@@ -75,6 +77,7 @@
     const system = summary?.system || summary || {};
     const localNeural = summary?.localNeural || { byLanguage: {} };
     const voicePackages = summary?.voicePackages || { byVoiceId: {} };
+    lastPremiumActive = Boolean(summary?.premium?.active);
     const systemLanguages = Object.entries(system.byLanguage || {})
       .filter(([, ok]) => ok)
       .map(([lang]) => lang.toUpperCase());
@@ -82,16 +85,15 @@
     const ruReady = ["ready", "packaged"].includes(localStates.ru?.state)
       || voicePackages.byVoiceId?.["ru-RU-DariyaNeural"]?.state === "ready";
     renderModelStatus(localNeural, voicePackages);
-    renderVoicePackageStates(voicePackages);
+    renderVoicePackageStates(voicePackages, lastPremiumActive);
     const anyDownloading = Object.values(voicePackages.byVoiceId || {}).some((s) => s.state === "downloading");
     setReadyPolling(anyDownloading);
     if (system.anyVoice || ruReady) {
       dot.className = "dot ok";
       title.textContent = "Базове озвучування готово";
-      const systemText = systemLanguages.length
-        ? `Системні голоси: ${systemLanguages.join(", ")}.`
-        : "Системних голосів не знайдено.";
-      detail.textContent = `${systemText} Можна читати вже зараз. HQ-голоси завантажуються лише для обраних вами (розділ «Голоси»).`;
+      detail.textContent = lastPremiumActive
+        ? "UA/RU безкоштовно · EN/ES/DE/FR/PL: Local Neural HQ (Premium активний)."
+        : "UA/RU: Local Neural безкоштовно. EN/ES/DE/FR/PL: System TTS Chrome (Premium для HQ Local Neural).";
       return;
     }
     dot.className = "dot error";
@@ -99,16 +101,24 @@
     detail.textContent = localNeural.error || "Немає System TTS і bundled RU. Завантажте HQ-пакет або перевірте Chrome voices.";
   }
 
-  function renderVoicePackageStates(voicePackages = {}) {
+  function renderVoicePackageStates(voicePackages = {}, premiumActive = lastPremiumActive) {
     const byVoiceId = voicePackages.byVoiceId || {};
     let activeDownload = null;
     for (const el of document.querySelectorAll(".pkg-state[data-voice]")) {
       const voiceId = el.getAttribute("data-voice");
+      const entry = shared.VOICE_CATALOG?.entryForVoice?.(voiceId);
+      const language = entry?.language || "";
+      const needsPremium = language && shared.requiresPremiumForNeural(language);
       const state = byVoiceId[voiceId] || { state: "download", approxMb: null };
       const selected = isVoiceSelected(voiceId);
       const mb = state.approxMb || "?";
       el.dataset.state = state.state;
       el.dataset.selected = selected ? "1" : "0";
+      if (needsPremium && !premiumActive) {
+        el.textContent = selected ? "Premium — System TTS без ключа" : "Premium для HQ Local Neural";
+        el.title = shared.premiumRequiredMessage(language);
+        continue;
+      }
       if (state.state === "ready") {
         el.textContent = state.source === "bootstrap"
           ? (selected ? "Готово · у комплекті" : "У комплекті")
@@ -439,7 +449,7 @@
     if (/Failed to fetch|NetworkError|ERR_CONNECTION_REFUSED|unreachable/i.test(message)) {
       return "Локальна служба ще не підключена. Відкрийте налаштування AI Neural Reader — там покрокова інструкція для вашої ОС.";
     }
-    if (/premium required/i.test(message)) {
+    if (/premium|Premium/i.test(message)) {
       return "Ця мова входить у Premium. Вставте ліцензійний ключ нижче.";
     }
     if (/unauthorized/i.test(message)) {
@@ -524,22 +534,18 @@
       return;
     }
     await chrome.storage.local.set({ [premiumStorageKey]: license });
-    const status = await chrome.runtime.sendMessage({ type: "AI_NTTS_CONNECTION_STATUS" });
-    if (status?.state !== "connected") {
+    const status = await chrome.runtime.sendMessage({ type: "AI_NTTS_PREMIUM_STATUS" });
+    const premium = status?.premium || {};
+    if (!premium.active) {
       result.className = "hint error";
-      result.textContent = status?.state === "unauthorized"
-        ? "Спочатку виправте pairing token."
-        : "Спочатку під’єднайте локальну службу.";
-      return;
-    }
-    if (!status.premium) {
-      result.className = "hint error";
-      result.textContent = "Ключ не в allowlist helper. Додайте SHA-256 ключа в premium-allowlist.txt або premium-token.";
+      result.textContent = premium.configured
+        ? "Ключ не в allowlist розширення. Додайте SHA-256 у config.js (premiumAllowlistHashes) перед релізом."
+        : "Allowlist порожній — додайте SHA-256 ключа в config.js (tools/issue-premium-key.py).";
       return;
     }
     result.className = "hint ok";
-    result.textContent = "Premium активовано: EN, ES, DE, FR і PL.";
-    await checkService();
+    result.textContent = "Premium активовано: EN, ES, DE, FR і PL — Local Neural HQ.";
+    await refreshReadyStatus({ quiet: true });
   }
 
   async function clearPremium() {
@@ -547,8 +553,8 @@
     document.getElementById("premiumLicense").value = "";
     const result = document.getElementById("premium-result");
     result.className = "hint";
-    result.textContent = "Premium вимкнено. Залишаються українська та російська.";
-    await checkService();
+    result.textContent = "Premium вимкнено. UA/RU залишаються безкоштовними; EN/ES/DE/FR/PL — System TTS.";
+    await refreshReadyStatus({ quiet: true });
   }
 
   async function clearToken() {
@@ -599,19 +605,30 @@
     const settings = readForm();
     const requestId = `options-${Date.now()}-${crypto.randomUUID()}`;
     const samples = {
-      uk: "Вітаю! Це природний український голос для ваших AI-чатів.",
-      ru: "Здравствуйте! Это естественный русский голос для ваших AI-чатов.",
-      en: "Hello. This is a natural English voice for your AI chats.",
-      es: "Hola. Esta es una voz natural en español para tus chats de IA.",
-      de: "Hallo. Das ist eine natürliche deutsche Stimme für Ihre KI-Chats.",
-      fr: "Bonjour. Voici une voix française naturelle pour vos chats IA.",
-      pl: "Cześć. To naturalny polski głos do twoich czatów AI."
+      uk: "Вітаю! Я — локальний нейронний голос AI Neural Reader. Радий вас почути.",
+      ru: "Здравствуйте! Я локальный нейронный голос AI Neural Reader.",
+      en: "Welcome! I am the local neural voice of AI Neural Reader.",
+      es: "¡Bienvenido! Soy la voz neuronal local de AI Neural Reader.",
+      de: "Willkommen! Ich bin die lokale neuronale Stimme von AI Neural Reader.",
+      fr: "Bienvenue ! Je suis la voix neuronale locale d'AI Neural Reader.",
+      pl: "Witaj! Jestem lokalnym głosem neuronowym AI Neural Reader."
     };
     const text = samples[language] || samples.en;
     button.disabled = true;
     result.className = "hint";
-    result.textContent = "Створюю аудіо…";
+    result.textContent = "Готую голос…";
     try {
+      const voiceId = shared.voiceForLanguage(settings, language);
+      if (voiceId) {
+        const pkg = await chrome.runtime.sendMessage({
+          type: "AI_NTTS_VOICE_PACKAGE_ENSURE",
+          voiceId
+        });
+        if (!pkg?.ok && pkg?.state !== "ready") {
+          throw new Error(pkg?.error || `Пакет голосу ${voiceId} ще не завантажено.`);
+        }
+      }
+      result.textContent = "Створюю аудіо…";
       const response = await chrome.runtime.sendMessage({
         type: "AI_NTTS_SPEAK",
         requestId,
@@ -671,10 +688,18 @@
       for (const input of document.querySelectorAll(`input[name="${name}"]`)) {
         input.addEventListener("change", async () => {
           scheduleSave();
+          const result = document.getElementById("test-result");
           try {
-            await ensureSelectedVoicePackage(input.value);
-          } catch (_) {
-            // status refresh still runs below
+            const pkg = await ensureSelectedVoicePackage(input.value);
+            if (pkg && !pkg.ok && pkg.state !== "ready" && pkg.error) {
+              result.className = "hint error";
+              result.textContent = `Помилка: ${friendlyServiceError(pkg.error)}`;
+            }
+          } catch (error) {
+            if (result) {
+              result.className = "hint error";
+              result.textContent = `Помилка: ${friendlyServiceError(error)}`;
+            }
           }
         });
       }

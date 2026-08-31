@@ -30,6 +30,25 @@ rule-based G2P. The adaptation adds explicit Cyrillic transliteration and a
 small browser API. It is approximate by design and does not include eSpeak-NG
 or any GPL runtime.
 
+## Ukrainian G2P (`uk-g2p.js`)
+
+- Implementation: extension-local MIT module aligned with espeak-ng `uk` output
+  for Piper `phoneme_type: espeak` models (`uk_UA-tetiana-high`, `uk_UA-mykyta-high`).
+- Rules derived from espeak-ng Ukrainian spelling tables; validated against Piper
+  phonemization reference output.
+
+## @piper-plus/g2p 0.4.2 — EN/ES/FR phonemizers
+
+- Project: [ayutaz/piper-plus](https://github.com/ayutaz/piper-plus) (`src/wasm/g2p`)
+- Package: `@piper-plus/g2p@0.4.2`
+- Files used: bundled browser builds in `runtime/en-g2p.js`, `runtime/es-g2p.js`,
+  `runtime/fr-g2p.js` (generated via `tools/bundle-espeak-g2p.mjs`)
+- License: MIT; see `licenses/piper-plus-g2p-0.4.2-MIT.txt`.
+
+German and Polish use extension-local MIT rule modules (`de-g2p.js`, `pl-g2p.js`).
+All espeak-mode voices route through `runtime/espeak-g2p.js`. No GPL eSpeak-NG
+WASM is bundled in the Store build.
+
 ## Piper voice models
 
 - Repository: [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)

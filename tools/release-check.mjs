@@ -372,12 +372,20 @@ checkExtensionZip({
     "neural/runtime/ort.wasm.min.js",
     "neural/runtime/ort-wasm-simd.wasm",
     "neural/runtime/ru-g2p.js",
+    "neural/runtime/uk-g2p.js",
+    "neural/runtime/en-g2p.js",
+    "neural/runtime/es-g2p.js",
+    "neural/runtime/fr-g2p.js",
+    "neural/runtime/de-g2p.js",
+    "neural/runtime/pl-g2p.js",
+    "neural/runtime/espeak-g2p.js",
     "neural/models/ru/ru_RU-irina-medium.onnx",
     "neural/models/ru/ru_RU-irina-medium.onnx.json",
     "neural/ASSETS.sha256",
     "neural/THIRD-PARTY-NOTICES.md",
     "neural/licenses/onnxruntime-1.18.0-MIT.txt",
     "neural/licenses/phonemize-2.0.0-MIT.txt",
+    "neural/licenses/piper-plus-g2p-0.4.2-MIT.txt",
     "neural/licenses/piper-voices-MIT.txt",
     "neural/licenses/ru_RU-irina-medium.MODEL_CARD"
   ],
@@ -425,7 +433,7 @@ assert(options20.includes('selectedPkg?.source === "bootstrap"'), "2.0 options m
 assert(options20.includes("voice-download-cancel"), "2.0 options must expose download cancel UI");
 assert(options20.includes("AI_NTTS_VOICE_PACKAGE_CANCEL"), "2.0 options must request download cancellation");
 assert(options20.includes("Базове озвучування готово"), "2.0 options must clarify base playback readiness");
-  assert(offscreenHtml20.includes("voice-catalog.js") && offscreenHtml20.includes("neural/runtime/ort.wasm.min.js") && offscreenHtml20.includes("neural/runtime/ru-g2p.js"), "2.0 offscreen runtime order is incomplete");
+  assert(offscreenHtml20.includes("voice-catalog.js") && offscreenHtml20.includes("neural/runtime/ort.wasm.min.js") && offscreenHtml20.includes("neural/runtime/ru-g2p.js") && offscreenHtml20.includes("neural/runtime/espeak-g2p.js"), "2.0 offscreen runtime order is incomplete");
 assert(!offscreenHtml20.includes("piper_phonemize"), "2.0 still bundles the removed GPL-risk phonemizer path");
 assert(manifest20.content_security_policy?.extension_pages === "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';", "2.0 WASM CSP is incorrect");
 

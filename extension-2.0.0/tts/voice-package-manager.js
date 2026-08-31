@@ -199,6 +199,19 @@
     const entry = catalog.entryForVoice(voiceId);
     if (!entry) return { ok: false, state: "error", error: "unknown voice" };
 
+    const language = entry.language;
+    if (language && !AI_NTTS_SHARED.isFreeLanguage(language)) {
+      const premiumActive = await AI_NTTS_PREMIUM.isActive();
+      if (!premiumActive) {
+        return {
+          ok: false,
+          state: "error",
+          error: AI_NTTS_SHARED.premiumRequiredMessage(language),
+          errorCode: "premium_required"
+        };
+      }
+    }
+
     if (!force) {
       const current = await status(entry.voiceId);
       if (current.state === "ready") return { ok: true, ...current };

@@ -60,7 +60,7 @@ See `UPLOAD-MAP.md` and `HELPER-SETUP.md` for Dashboard fields and per-OS comman
 - Permissions: `activeTab`, `contextMenus`, `offscreen`, `scripting`, `storage`, `tts`, `unlimitedStorage`; `activeTab` + `scripting` inject the packaged reader/page-monitor only after a context-menu action, without persistent `<all_urls>` access. Loopback + Hugging Face host permissions remain for optional Legacy Helper and HQ package download.
 - CSP: `script-src 'self' 'wasm-unsafe-eval'` for bundled ONNX Runtime Web.
 - Store ZIP: `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (build locally; RU ♀ bootstrap only — multi-speaker UA removed).
-- Store 2.0 ZIP SHA-256 (last `build-release.sh`): `51a7e5795437a393501f448008db33ebb5b24026bd9b84fea4ced8f4b2a28674` — see `CHECKSUMS.txt` after rebuild.
+- Store 2.0 ZIP SHA-256 (last `build-release.sh`): `fb95ef782320ea0a85f733e424c179d8da569e843893613e881ea7cf527b87da` — see `CHECKSUMS.txt` after rebuild.
 - **CWS rule:** Store ZIP contains **exactly one** `manifest.json` (root). Voice package descriptors: `voice-packages/*/voice-package.json` (`release-check.mjs` enforces this).
 - Source tree: `extension-2.0.0/` + `voice-packages/*/voice-package.json`.
 - `node tools/tts-contract-check.mjs` — Zero Setup engine gate.

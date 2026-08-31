@@ -1,0 +1,78 @@
+2026
+24
+28
+5
+AI
+alles
+anhören
+aufgetreten
+August
+befinden
+Berlin
+beträgt
+bin
+Bitte
+bitte
+dass
+der
+die
+Die
+ein
+einen
+Endlich
+fahren
+funktioniert
+gerade
+Grad
+gut
+Guten
+Guten Tag.
+Hallo
+Hallo Welt!
+heute
+Heute
+Heute ist der 28. August 2026. Die Temperatur beträgt plus 24,5 Grad.
+hören
+Ich
+Ich möchte einen Kaffee, bitte.
+ist
+Kaffee
+kann
+Können
+Können Sie mich gut hören? Wo befinden Sie sich gerade?
+lange
+Leider
+Leider ist ein Synthesefehler aufgetreten. Bitte überprüfen Sie die Modellverbindung.
+lokale
+man
+mich
+Modellverbindung
+Morgen
+Morgen fahren wir nach Berlin.
+möchte
+nach
+Neural
+neuronale
+offline
+plus
+Reader
+schön
+Schönes
+Schönes Wetter heute.
+sich
+Sie
+Stimme
+Synthesefehler
+Tag
+Temperatur
+Texte
+von
+Welt
+Wetter
+Wie
+Wie schön, dass alles funktioniert! Endlich kann man lange Texte offline anhören.
+Willkommen
+Willkommen! Ich bin die lokale neuronale Stimme von AI Neural Reader.
+wir
+Wo
+überprüfen

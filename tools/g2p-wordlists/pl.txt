@@ -1,0 +1,67 @@
+2026
+24
+28
+5
+AI
+bardzo
+błąd
+Cześć
+Cześć!
+Czy
+Czy dobrze mnie słyszysz? Gdzie jesteś teraz?
+do
+dobry
+dobrze
+działa
+Dzień
+Dzień dobry.
+Dziękuję
+Dziękuję bardzo.
+Dziś
+Dziś jest 28 sierpnia 2026 roku. Temperatura wynosi plus 24,5 stopnia.
+długich
+Gdzie
+głosem
+Jak
+Jak się masz?
+jest
+Jestem
+jesteś
+Jutro
+Jutro pojedziemy do Warszawy.
+lokalnym
+masz
+mnie
+modelem
+można
+Neural
+neuronowym
+Niestety
+Niestety wystąpił błąd syntezy. Sprawdź połączenie z modelem.
+offline
+plus
+pojedziemy
+połączenie
+Reader
+roku
+sierpnia
+się
+Sprawdź
+stopnia
+syntezy
+słuchać
+słyszysz
+tekstów
+Temperatura
+teraz
+Warszawy
+Witaj
+Witaj! Jestem lokalnym głosem neuronowym AI Neural Reader.
+Wreszcie
+wszystko
+wynosi
+wystąpił
+z
+Świetnie
+Świetnie, że wszystko działa! Wreszcie można słuchać długich tekstów offline.
+że

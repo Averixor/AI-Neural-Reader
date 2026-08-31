@@ -30,9 +30,13 @@ unzip -Z1 AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip | grep manifest.json
 
 ## Single purpose (English)
 
+**Replace the entire field** with this paragraph only (do not mix with Website content or other Privacy texts):
+
 ```
 Help users follow changing web text: notify or refresh a user-selected active page when its visible content changes, and read user-selected or user-triggered assistant text aloud with on-device voices or an optional local helper.
 ```
+
+Source of truth for all Privacy copy-paste blocks: **`CHROME-WEB-STORE-PRIVACY.txt`**
 
 ---
 
@@ -72,14 +76,14 @@ Network access to huggingface.co and cdn-lfs*.huggingface.co downloads fixed Pip
 
 ## Host permissions justification (English)
 
-Paste for the host-permissions field (or per-host if the form splits them):
+**CWS limit: 1000 characters.** Use **COMPACT** (682 chars). Full three-paragraph version is ~1082 chars and will truncate.
+
+**Paste as-is:**
 
 ```
-Supported AI chat pages (ChatGPT, Gemini, Claude, DeepSeek, Grok/X, Qwen, Perplexity, Poe, Mistral, and Groq) — Permanently declared host access is limited to these sites and is used to inject chat playback controls and access assistant-response text after the user presses play or enables Auto Read. Page URLs, titles, chat names, and unrelated page content are not collected or sent to the developer. Selected-text playback and Page Update Monitor on other sites use temporary activeTab access only after the user invokes the matching context-menu command.
-
-http://127.0.0.1:8765/* — Connect only to the optional Legacy Helper that the user explicitly enables in Settings. Used for health checks, voice listing, speech synthesis, and aggregate stats on the user's own machine. Requires a pairing token stored in the Chrome profile. Not used in the default Zero Setup path.
-
-https://huggingface.co/* and https://cdn-lfs*.huggingface.co/* — Download fixed, SHA-256-verified Piper ONNX voice model files when the user selects a High Quality voice that is not bundled. Files are cached locally in IndexedDB and used for on-device speech synthesis. No chat text or browsing data is sent to Hugging Face; only static model binaries are requested.
+Supported AI chat pages (ChatGPT, Gemini, Claude, DeepSeek, Grok/X, Qwen, Perplexity, Poe, Mistral, Groq): inject playback UI and access assistant-response text only after play or Auto Read. No URLs, titles, or unrelated content collected. Selected-text and Page Update Monitor on other sites use activeTab after a context-menu command.
+http://127.0.0.1:8765/* — Legacy Helper for Advanced mode (opt-in + pairing token): local health, voices, synthesis, stats. Not used in Zero Setup.
+https://huggingface.co/* and https://cdn-lfs*.huggingface.co/* — Download SHA-256-verified Piper ONNX models for unbundled High-Quality voices; cache in IndexedDB. No text, history, or identifiers sent.
 ```
 
 ---

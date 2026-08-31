@@ -11,7 +11,10 @@
   let activeLoad = null;
   let inferenceQueue = Promise.resolve();
 
-  if (!globalThis.ort?.InferenceSession || typeof globalThis.AI_NTTS_RU_G2P?.phonemize !== "function") {
+  if (!globalThis.ort?.InferenceSession
+    || typeof globalThis.AI_NTTS_RU_G2P?.phonemize !== "function"
+    || typeof globalThis.AI_NTTS_ESPEAK_G2P?.phonemize !== "function"
+    || typeof globalThis.AI_NTTS_UK_G2P?.phonemize !== "function") {
     throw new Error("Local Neural runtime did not load");
   }
 
@@ -71,6 +74,7 @@
         speakerId: null,
         directText: false,
         phonemeMode: entry.phonemeMode,
+        espeakVoice: entry.espeakVoice || entry.language,
         source: "cache"
       });
     }
@@ -89,6 +93,7 @@
         speakerId: null,
         directText: Boolean(bundled.directText),
         phonemeMode: entry.phonemeMode,
+        espeakVoice: entry.espeakVoice || entry.language,
         source: "bootstrap"
       });
     }
@@ -258,45 +263,35 @@
     return ids;
   }
 
-  /**
-   * MIT-safe approximate phonemizer for espeak-trained Piper models.
-   * Maps NFC text + common IPA-ish characters present in phoneme_id_map.
-   * Quality is below native espeak-ng; package download + inference path is validated.
-   */
-  function espeakApproxIds(text, config) {
+  function espeakPhonemeIds(text, config, espeakVoice) {
     const idMap = config.phoneme_id_map || {};
     const pad = idMap._?.[0] ?? 0;
     const bos = idMap["^"]?.[0] ?? 1;
     const eos = idMap["$"]?.[0] ?? 2;
-    const spaceIds = idMap[" "] || idMap["ˈ"] || [];
+    const spaceIds = idMap[" "] || [];
+    const phonemes = AI_NTTS_ESPEAK_G2P.phonemize(text, espeakVoice).replace(/\u0361/gu, "");
     const ids = [bos];
-    const normalized = String(text || "").normalize("NFC").toLowerCase();
-    let mappedCount = 0;
-    for (const character of normalized) {
-      if (/\s/u.test(character)) {
-        if (spaceIds.length) {
-          ids.push(...spaceIds, pad);
-          mappedCount += 1;
-        }
+    const unsupported = new Set();
+    for (const character of phonemes) {
+      const mapped = idMap[character] || (/\s/u.test(character) ? spaceIds : null);
+      if (!mapped?.length) {
+        if (!/[\p{P}\p{S}]/u.test(character)) unsupported.add(character);
         continue;
       }
-      const mapped = idMap[character];
-      if (mapped?.length) {
-        ids.push(...mapped, pad);
-        mappedCount += 1;
-      }
+      ids.push(...mapped, pad);
     }
     ids.push(eos);
-    if (mappedCount < 1 || ids.length <= 2) {
-      throw new Error("Local Neural espeak package needs a full phonemizer for this text");
+    if (unsupported.size) {
+      throw new Error(`Local Neural espeak phonemizer produced unsupported symbols: ${[...unsupported].join(" ")}`);
     }
+    if (ids.length <= 2) throw new Error("Local Neural espeak phonemizer returned no phonemes");
     return ids;
   }
 
   function idsForChunk(voice, text) {
     if (voice.descriptor.directText) return directTextIds(text, voice.config);
     if (voice.descriptor.phonemeMode === "ru-g2p") return phonemeTextIds(text, voice.config);
-    return espeakApproxIds(text, voice.config);
+    return espeakPhonemeIds(text, voice.config, voice.descriptor.espeakVoice || voice.descriptor.language);
   }
 
   async function inferChunk(voice, text, options) {

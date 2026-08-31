@@ -1,0 +1,392 @@
+{
+  "uk": [
+    {
+      "text": "Вітаю!",
+      "phonemes": "βiːt̪ˈaju!"
+    },
+    {
+      "text": "привіт",
+      "phonemes": "prɪβˈiːt̪"
+    },
+    {
+      "text": "українська",
+      "phonemes": "ukrˈajiːnska"
+    },
+    {
+      "text": "щось",
+      "phonemes": "ʃtʃˈos"
+    },
+    {
+      "text": "ґудзик",
+      "phonemes": "ɡudzˈɪk"
+    },
+    {
+      "text": "єдиний",
+      "phonemes": "jɛdˈɪnɪj"
+    },
+    {
+      "text": "їжак",
+      "phonemes": "jiːʒˈak"
+    },
+    {
+      "text": "груба",
+      "phonemes": "hrˈuba"
+    },
+    {
+      "text": "вода",
+      "phonemes": "βˈoda"
+    },
+    {
+      "text": "жінка",
+      "phonemes": "ʒˈiːnka"
+    },
+    {
+      "text": "чоловік",
+      "phonemes": "tʃoloβˈiːk"
+    },
+    {
+      "text": "сьогодні",
+      "phonemes": "sʲohˈodɲiː"
+    },
+    {
+      "text": "м'який",
+      "phonemes": "mjˈakɪj"
+    },
+    {
+      "text": "п'ять",
+      "phonemes": "pjˈat"
+    },
+    {
+      "text": "зірка",
+      "phonemes": "zˈiːrka"
+    },
+    {
+      "text": "хата",
+      "phonemes": "xˈat̪a"
+    },
+    {
+      "text": "любов",
+      "phonemes": "ʎˈuboβ"
+    },
+    {
+      "text": "ніч",
+      "phonemes": "ɲˈiːtʃ"
+    },
+    {
+      "text": "день",
+      "phonemes": "dˈɛɲ"
+    },
+    {
+      "text": "кінь",
+      "phonemes": "kˈiːɲ"
+    },
+    {
+      "text": "Українська мова належить до слав'янської групи.",
+      "phonemes": "ukrˈajiːnska mˈoβa nalˈɛʒɪt dˈo slaβjanskˈojiː hrˈupɪ."
+    },
+    {
+      "text": "Сьогодні 28 серпня 2026 року.",
+      "phonemes": "sʲohˈodɲiː dvˈatsjatvˈiːsiːm sˈɛrpɲa dβˈa tˈesjatʃa dvˈatsjatʃˈiːst rˈoku."
+    },
+    {
+      "text": "Чи чуєте ви мене добре?",
+      "phonemes": "tʃˈɪ tʃujˈɛt̪ɛ βˈɪ mˈɛnɛ dˈobrɛ?"
+    },
+    {
+      "text": "Вітаю! Я — локальний нейронний голос AI Neural Reader. Радий вас почути.",
+      "phonemes": "βiːt̪ˈaju!jˈa; lokˈaʎnɪj nɛjrˈonnɪj hˈolos ˈeɪ ˈaɪ njˈuːɹəl ɹˈiːdə.rˈadɪj βˈas potʃˈut̪ɪ."
+    },
+    {
+      "text": "Як чудово, що все працює! Це справжній прорив — нарешті можна слухати довгі тексти без інтернету.",
+      "phonemes": "jˈak tʃudˈoβo, ʃtʃˈo fsˈɛ pratsjˈujɛ!tsˈɛ sprˈaβʒɲiːj prˈorɪβ; narˈɛʃt̪iː mˈoʒna sluxˈat̪ɪ dˈofhiː t̪ˈɛkst̪ɪ bˈɛz iːnt̪ˈɛrnɛt̪u."
+    },
+    {
+      "text": "На жаль, сталася помилка синтезу. Будь ласка, перевірте підключення моделі та спробуйте ще раз.",
+      "phonemes": "nˈa ʒˈaʎ, st̪alˈasja pomˈɪlka sɪnt̪ˈɛzu.bˈud lˈaska, pɛrˈɛβiːrt̪ɛ piːtkʎˈutʃɛnɲa modˈɛʎiː t̪ˈa sprobˈujt̪ɛ ʃtʃˈɛ rˈaz."
+    },
+    {
+      "text": "Чи чуєте ви мене добре? Де ви зараз знаходитесь?",
+      "phonemes": "tʃˈɪ tʃujˈɛt̪ɛ βˈɪ mˈɛnɛ dˈobrɛ?dˈɛ βˈɪ zˈaraz znaxodˈɪt̪ɛs?"
+    },
+    {
+      "text": "Сьогодні 28 серпня 2026 року. Температура плюс 24,5 градуса.",
+      "phonemes": "sʲohˈodɲiː dvˈatsjatvˈiːsiːm sˈɛrpɲa dβˈa tˈesjatʃa dvˈatsjatʃˈiːst rˈoku.t̪ɛmpɪrˈat̪ura pʎˈuz dvˈatsjattʃotˈere pjˈat hradˈusa."
+    }
+  ],
+  "ru": [
+    {
+      "text": "Привет, мир!",
+      "phonemes": "prʲivʲˈet, mʲˈir!"
+    },
+    {
+      "text": "Сегодня 28 августа 2026 года.",
+      "phonemes": "sʲivˈodnʲʌ dvˈɑtsatʲvˈosʲimʲ ˈɑvɡusta dvʲˈe tˈysʲitʃʲi dvˈɑtsatʲʃˈɛsʲtʲ ɡˈoda."
+    },
+    {
+      "text": "Ёж, съешь ещё этих мягких французских булок.",
+      "phonemes": "jˈɵʃ, sjjˈeʃ jɪɕˈɵ ˈɛtʲix mʲˈɑxkʲix frantsˈusskʲix bˈuɭʌk."
+    },
+    {
+      "text": "Проверка змішаного Chrome API тексту: українські літери і, ї, є та ґ.",
+      "phonemes": "prʌvʲˈerka zmiʃˈɑnʌvʌ kɹˈəʊm ˈeɪ pˈiːʲ ˈaɪ tʲˈekstu: ukrˈɑjinsʲki ɭitʲˈerʲɪ ˈi, jˈi, jˈɛ tˈɑ ɡ."
+    },
+    {
+      "text": "Москва",
+      "phonemes": "mʌskvˈɑ"
+    },
+    {
+      "text": "человек",
+      "phonemes": "tʃʲiɭʌvʲˈek"
+    },
+    {
+      "text": "хорошо",
+      "phonemes": "xʌrʌʃˈo"
+    },
+    {
+      "text": "спасибо",
+      "phonemes": "spasʲˈibʌ"
+    },
+    {
+      "text": "пожалуйста",
+      "phonemes": "pʌʒˈɑɭusta"
+    },
+    {
+      "text": "Здравствуйте! Я локальный нейронный голос AI Neural Reader.",
+      "phonemes": "zdrˈɑstvujtʲi!ˈja ɭʌkˈɑɭnyj nʲijrˈonnyj ɡˈoɭʌs ˈeɪ ˈaɪ njˈuːɹəl ɹˈiːdə."
+    },
+    {
+      "text": "Как здорово, что всё работает! Наконец можно слушать длинные тексты без интернета.",
+      "phonemes": "kˈɑk zdʌrˈovʌ, ʃto fsʲˈɵ rabˈotʌjit!nʌkʌnʲˈets mˈoʒnʌ sɭˈuʃʌtʲ dɭʲˈinnyjɪ tʲˈeksty bʲˈes ɪntɛrnˈɛta."
+    },
+    {
+      "text": "К сожалению, произошла ошибка синтеза. Пожалуйста, проверьте подключение модели.",
+      "phonemes": "k sʌʒaɭʲˈenʲiju, prʌizʌʃɭˈɑ ʌʃˈypka sʲˈintɛza.pʌʒˈɑɭusta, prʌvʲˈerɪ^tʲi pʌtkɭʲu\"tʃʲˈenʲijɪ mʌdˈɛɭʲɪ."
+    },
+    {
+      "text": "Вы меня хорошо слышите? Где вы сейчас находитесь?",
+      "phonemes": "vˈy mʲinʲˈɑ xʌrʌʃˈo sɭˈyʃytʲi?ɡdʲˈe vˈy sʲijtʃʲˈɑs nʌxʌdʲˈitʲisʲ?"
+    },
+    {
+      "text": "Сегодня 28 августа 2026 года. Температура плюс 24,5 градуса.",
+      "phonemes": "sʲivˈodnʲʌ dvˈɑtsatʲvˈosʲimʲ ˈɑvɡusta dvʲˈe tˈysʲitʃʲi dvˈɑtsatʲʃˈɛsʲtʲ ɡˈoda.tʲimʲpʲiratˈura pɭʲˈu\"s dvˈɑtsʌtʲtʃʲɪtˈyrʲɪ ˈi pʲˈɑtʲdʲɪsʲˈɑtøx ɡrˈɑdusa."
+    }
+  ],
+  "en": [
+    {
+      "text": "Hello world!",
+      "phonemes": "həlˈoʊ wˈɜːld!"
+    },
+    {
+      "text": "How are you today?",
+      "phonemes": "hˌaʊ ɑːɹ juː tədˈeɪ?"
+    },
+    {
+      "text": "The quick brown fox jumps over the lazy dog.",
+      "phonemes": "ðə kwˈɪk bɹˈaʊn fˈɑːks dʒˈʌmps ˌoʊvɚ ðə lˈeɪzi dˈɑːɡ."
+    },
+    {
+      "text": "I have 42 apples.",
+      "phonemes": "aɪ hæv fˈɔːɹɾi tˈuː ˈæpəlz."
+    },
+    {
+      "text": "Schedule a meeting at 3:30 PM.",
+      "phonemes": "skˈɛdʒuːl ɐ mˈiːɾɪŋ æt θɹˈiː θˈɜːɾi pˌiːʲˈɛm."
+    },
+    {
+      "text": "Read this aloud, please.",
+      "phonemes": "ɹˈiːd ðɪs ɐlˈaʊd, plˈiːz."
+    },
+    {
+      "text": "Welcome! I am the local neural voice of AI Neural Reader.",
+      "phonemes": "wˈɛlkʌm!aɪɐm ðə lˈoʊkəl nˈʊɹɹəl vˈɔɪs ʌv ˌeɪˈaɪ nˈʊɹɹəl ɹˈiːdɚ."
+    },
+    {
+      "text": "Great to hear that everything works! You can finally listen to long texts offline.",
+      "phonemes": "ɡɹˈeɪt tə hˈɪɹ ðæt ˈɛvɹɪθˌɪŋ wˈɜːks!juː kæn fˈaɪnəli lˈɪsən tə lˈɔŋ tˈɛksts ˈɔflaɪn."
+    },
+    {
+      "text": "Unfortunately, a synthesis error occurred. Please check the model connection.",
+      "phonemes": "ʌnfˈɔːɹtʃənətli, ɐ sˈɪnθəsˌɪs ˈɛɹɚɹ əkˈɜːd.plˈiːz tʃˈɛk ðə mˈɑːdəl kənˈɛkʃən."
+    },
+    {
+      "text": "Can you hear me clearly? Where are you right now?",
+      "phonemes": "kæn juː hˈɪɹ mˌiː klˈɪɹli?wˌɛɹ ɑːɹ juː ɹˈaɪt nˈaʊ?"
+    },
+    {
+      "text": "Today is August 28, 2026. The temperature is plus 24.5 degrees.",
+      "phonemes": "tədˈeɪ ɪz ˈɔːɡəst twˈɛntiʲ ˈeɪt, tˈuː θˈaʊzənd twˈɛnti sˈɪks.ðə tˈɛmpɹɪtʃɚɹ ɪz plˈʌs twˈɛnti fˈɔːɹ pɔɪnt fˈaɪv dᵻɡɹˈiːz."
+    }
+  ],
+  "es": [
+    {
+      "text": "¡Hola mundo!",
+      "phonemes": "ˈola mˈundo!"
+    },
+    {
+      "text": "Buenos días.",
+      "phonemes": "bwˈenos ðˈiʲas."
+    },
+    {
+      "text": "¿Cómo estás?",
+      "phonemes": "kˈomo estˈas?"
+    },
+    {
+      "text": "Gracias por su atención.",
+      "phonemes": "ɡɾˈaθjas poɾ su ˌatenθjˈon."
+    },
+    {
+      "text": "El niño come manzanas.",
+      "phonemes": "el nˈiɲo kˈome manθˈanas."
+    },
+    {
+      "text": "Mañana viajaremos a Madrid.",
+      "phonemes": "maɲˈana βjˌaxaɾˈemos a maðɾˈid."
+    },
+    {
+      "text": "¡Bienvenido! Soy la voz neuronal local de AI Neural Reader.",
+      "phonemes": "bjˌembenˈiðo!sˈoɪ la βˈoθ nˌeʊɾonˈal lokˈal ðe ˌaˈi neʊɾˈal rˌeaðˈeɾ."
+    },
+    {
+      "text": "¡Qué bien que todo funciona! Por fin puedes escuchar textos largos sin internet.",
+      "phonemes": "kˈe βjˈen ke tˈoðo funθjˈona!poɾ fˈim pwˈeðes ˌeskutʃˈaɾ tˈekstos lˈaɾɣos sin ˌinteɾnˈet."
+    },
+    {
+      "text": "Desafortunadamente, ocurrió un error de síntesis. Por favor, verifica la conexión del modelo.",
+      "phonemes": "dˌesafˌoɾtunˈaðamˈente, ˌokuriʲˈo ˈun erˈoɾ ðe sˈintesis.poɾ faβˈoɾ, bˌeɾifˈika la kˌoneksjˈon del moðˈelo."
+    },
+    {
+      "text": "¿Me oyes bien? ¿Dónde estás ahora?",
+      "phonemes": "me ˈoʝes βjˈen?dˈonde estˈas aˈoɾa?"
+    },
+    {
+      "text": "Hoy es 28 de agosto de 2026. La temperatura es de más 24,5 grados.",
+      "phonemes": "ˈoɪ ˈes βˌeɪntiʲˈotʃo ðe aɣˈosto ðe ðˈos mˈil βeɪntisˈeɪs.la tˌempeɾatˈuɾa ˈes ðe mˈas βˌeɪntikwˈatɾo kˌoma θˈinko ɣɾˈaðos."
+    }
+  ],
+  "de": [
+    {
+      "text": "Hallo Welt!",
+      "phonemes": "hˈaloː vˈɛlt!"
+    },
+    {
+      "text": "Guten Tag.",
+      "phonemes": "ɡˈuːtən tˈɑːk."
+    },
+    {
+      "text": "Schönes Wetter heute.",
+      "phonemes": "ʃˈøːnəs vˈɛtɜ hˈɔøtə."
+    },
+    {
+      "text": "Ich möchte einen Kaffee, bitte.",
+      "phonemes": "ɪç mˈœçtə ˌaɪnən kˈafeː, bˈɪtə."
+    },
+    {
+      "text": "Morgen fahren wir nach Berlin.",
+      "phonemes": "mˈɔɾɡən fˈɑːrən viːɾ nɑːx bɛɾlˈiːn."
+    },
+    {
+      "text": "Willkommen! Ich bin die lokale neuronale Stimme von AI Neural Reader.",
+      "phonemes": "vɪlkˈɔmən!ɪç bɪn diː loːkˈɑːlə nˌɔøroːnˈɑːlə ʃtˈɪmə fɔn ˌɑːˈiː nɔørˈɑːl ɹˈiːdə."
+    },
+    {
+      "text": "Wie schön, dass alles funktioniert! Endlich kann man lange Texte offline anhören.",
+      "phonemes": "viː ʃˈøːn, das ˈaləs fʊŋktsjˌoːnˈiːɾt!ˈɛntlɪç kˌan man lˈaŋə tˈɛkstə ˈɒflaɪn ˈanhˌøːrən."
+    },
+    {
+      "text": "Leider ist ein Synthesefehler aufgetreten. Bitte überprüfen Sie die Modellverbindung.",
+      "phonemes": "lˈaɪdɜ ɪst aɪn zˈʏnteːzˌeːfeːlɜ ˈaʊfɡətrˌeːtən.bˈɪtə ˌyːbɜprˈyːfən ziː diː mˈoːdɛlfɛɾbˌɪndʊŋ."
+    },
+    {
+      "text": "Können Sie mich gut hören? Wo befinden Sie sich gerade?",
+      "phonemes": "kˌœnən ziː mɪç ɡˈuːt hˈøːrən?vˌoː bəfˈɪndən ziː zɪç ɡərˈɑːdə?"
+    },
+    {
+      "text": "Heute ist der 28. August 2026. Die Temperatur beträgt plus 24,5 Grad.",
+      "phonemes": "hˈɔøtə ɪst dɛɾ ˈaxt ʊnttsvˈantsɪç.ˈaʊɡʊst tsvˈaɪ tˈaʊzənt zˈɛks ʊnttsvˈantsɪç.diː tˌɛmpeːratˈuːɾ bətrˈɛːkt plˈʊs fˈiːɾ ʊnttsvˈantsɪç kˌɔmɑː fˈʏnf ɡrˈɑːt."
+    }
+  ],
+  "fr": [
+    {
+      "text": "Bonjour le monde!",
+      "phonemes": "bɔ̃ʒˈuʁ lə- mˈɔ̃d!"
+    },
+    {
+      "text": "Comment allez-vous?",
+      "phonemes": "kɔmˌɑ̃ alˈevˈu?"
+    },
+    {
+      "text": "Merci beaucoup.",
+      "phonemes": "mɛʁsˈi bokˈu."
+    },
+    {
+      "text": "Je voudrais un café, s'il vous plaît.",
+      "phonemes": "ʒə- vudʁˈɛz œ̃ kafˈe, sil vu plˈɛ."
+    },
+    {
+      "text": "Demain nous irons à Paris.",
+      "phonemes": "dəmˈɛ̃ nuz iʁˈɔ̃z a paʁˈi."
+    },
+    {
+      "text": "Bienvenue ! Je suis la voix neuronale locale d'AI Neural Reader.",
+      "phonemes": "bjɛ̃vnˈy!ʒə- syˌi la- vwˈa nøʁonˈal lokˈal dˈe nøʁˈal ɹˈiːdə."
+    },
+    {
+      "text": "Comme c'est bien que tout fonctionne ! On peut enfin écouter de longs textes hors ligne.",
+      "phonemes": "kɔm sɛ bjˈɛ̃ kə tu fɔ̃ksjˈɔn!ɔ̃ pˈøt ɑ̃fˌɛ̃ ekutˈe də- lˈɔ̃ tˈɛkst ˈɔʁ lˈiɲ."
+    },
+    {
+      "text": "Malheureusement, une erreur de synthèse s'est produite. Veuillez vérifier la connexion du modèle.",
+      "phonemes": "maløʁøzmˈɑ̃, yn ɛʁˈœʁ də- sɛ̃tˈɛz sɛ pʁodyˈit.vœjˈe veʁifjˈe la- kɔnɛksjˈɔ̃ dy- modˈɛl."
+    },
+    {
+      "text": "Est-ce que vous m'entendez bien ? Où êtes-vous en ce moment ?",
+      "phonemes": "ɛs kə vu mɑ̃tɑ̃dˈe bjˈɛ̃?u ˈɛtvuz ɑ̃ sə- momˈɑ̃?"
+    },
+    {
+      "text": "Aujourd'hui, c'est le 28 août 2026. La température est de plus 24,5 degrés.",
+      "phonemes": "oʒuʁdyˈi, sɛ lə- vɛ̃tyˈit ˈut dø mil vɛ̃tsˈis.la- tɑ̃peʁatˈyʁ ɛ də- ply vɛ̃tkatʁ viʁɡyl sˈɛ̃k dəɡʁˈe."
+    }
+  ],
+  "pl": [
+    {
+      "text": "Cześć!",
+      "phonemes": "tʃˈɛɕtɕ!"
+    },
+    {
+      "text": "Dzień dobry.",
+      "phonemes": "dʑˈɛɲ dˈɔbrɨ."
+    },
+    {
+      "text": "Jak się masz?",
+      "phonemes": "jˈak ɕɛ mˈaʃ?"
+    },
+    {
+      "text": "Dziękuję bardzo.",
+      "phonemes": "dʑɛŋkˈujɛ bˈardʑɔ."
+    },
+    {
+      "text": "Jutro pojedziemy do Warszawy.",
+      "phonemes": "jˈutrɔ pˌɔjɛdʑˈɛmɨ dɔ varʃˈavɨ."
+    },
+    {
+      "text": "Witaj! Jestem lokalnym głosem neuronowym AI Neural Reader.",
+      "phonemes": "vˈitaj!jˌɛstɛm lɔkˈalnɨm ɡwˈɔsɛm nˌɛwrɔnˈɔvɨm ˌaˈi nˈɛwral rɛˈadɛr."
+    },
+    {
+      "text": "Świetnie, że wszystko działa! Wreszcie można słuchać długich tekstów offline.",
+      "phonemes": "ɕfʲˈɛtɲʲɛ, ʒˈɛ fʃˈɨstkɔ dʑˈawa!vrˈɛʃtɕɛ mˈɔʒna swˈuxadʑ dwˈuɡʲix tˈɛkstuf ɔfflˈinɛ."
+    },
+    {
+      "text": "Niestety wystąpił błąd syntezy. Sprawdź połączenie z modelem.",
+      "phonemes": "ɲʲɛstˈɛtɨ vɨstˈɔmpiw bwˈɔnt sɨntˈɛzɨ.sprˈaftɕ pˌɔwɔntʃˈɛɲʲɛ z mɔdˈɛlɛm."
+    },
+    {
+      "text": "Czy dobrze mnie słyszysz? Gdzie jesteś teraz?",
+      "phonemes": "tʃɨ dˈɔbʒɛ mɲʲɛ swˈɨʃɨʃ?ɡdʑˈɛ jˌɛstɛɕ tˈɛras?"
+    },
+    {
+      "text": "Dziś jest 28 sierpnia 2026 roku. Temperatura wynosi plus 24,5 stopnia.",
+      "phonemes": "dʑˈiɕ jɛzd dvadʑˈɛɕtɕaˈɔɕɛm ɕˈɛrpɲʲa dvˈa tɨɕˈɔntsɛ dvadʑˈɛɕtɕaʃˈɛɕtɕ rˈɔku.tˌɛmpɛratˈura vɨnˈɔɕi plˈuz dvadʑˈɛɕtɕatʃtˈɛrɨ pʃɛtɕˈinɛk pʲˈɛɲtɕ stˈɔpɲʲa."
+    }
+  ]
+}

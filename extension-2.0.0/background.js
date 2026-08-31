@@ -9,6 +9,7 @@ importScripts(
   "tts/model-manager.js",
   "tts/voice-package-manager.js",
   "tts/legacy-helper.js",
+  "tts/premium.js",
   "tts/backend-manager.js"
 );
 
@@ -793,7 +794,7 @@ async function playSelection(text, tabId = null, overlayReady = false) {
 }
 
 async function readinessSummary() {
-  const [system, localNeural, voicePackages] = await Promise.all([
+  const [system, localNeural, voicePackages, premium] = await Promise.all([
     AI_NTTS_SYSTEM_TTS.availabilitySummary(),
     AI_NTTS_MODEL_MANAGER.summary().catch((error) => ({
       ok: false,
@@ -804,9 +805,10 @@ async function readinessSummary() {
       ok: false,
       error: String(error?.message || error),
       byVoiceId: {}
-    }))
+    })),
+    AI_NTTS_PREMIUM.status().catch(() => ({ active: false, formatted: false, configured: false }))
   ]);
-  return { ok: true, system, localNeural, voicePackages };
+  return { ok: true, system, localNeural, voicePackages, premium };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -859,6 +861,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type === "AI_NTTS_CONNECTION_STATUS") {
     connectionStatus().then(sendResponse);
+    return true;
+  }
+  if (message?.type === "AI_NTTS_PREMIUM_STATUS") {
+    AI_NTTS_PREMIUM.status().then((premium) => sendResponse({ ok: true, premium }));
     return true;
   }
   if (message?.type === "AI_NTTS_PAIR_STATUS") {

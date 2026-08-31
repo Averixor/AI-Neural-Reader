@@ -13,6 +13,8 @@ globalThis.AI_NTTS_CONFIG = Object.freeze({
   tokenStorageKey: "helperToken",
   premiumStorageKey: "premiumLicense",
   premiumContactUrl: "mailto:averixor@outlook.com?subject=AI%20Neural%20Reader%20Premium",
+  /** SHA-256 digests of issued Premium keys (tools/issue-premium-key.py). */
+  premiumAllowlistHashes: Object.freeze([]),
   helperSetupUrl: "https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d",
   helperGistRawBase: GIST_RAW,
   helperGistId: GIST_ID

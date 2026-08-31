@@ -139,9 +139,17 @@ async function testBackendSelection() {
     localState: "packaged",
     systemVoice: false,
     helper: false,
+    premiumActive: false,
     prepCalls: 0
   };
   const context = makeContext({
+    AI_NTTS_SHARED: {
+      isFreeLanguage: (language) => ["uk", "ru"].includes(language),
+      premiumRequiredMessage: (language) => `Premium required for ${language}`
+    },
+    AI_NTTS_PREMIUM: {
+      isActive: async () => state.premiumActive
+    },
     AI_NTTS_LOCAL_NEURAL: {
       isSupported: () => state.localSupported,
       speak: async () => ({ ok: true, backend: "local-neural", sessionId: "local" })
@@ -189,8 +197,9 @@ async function testBackendSelection() {
   state.helper = false;
 
   state.localState = "packaged";
-  assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend, "system");
-  assert.equal(state.prepCalls, 1, "system TTS should trigger background Local Neural preparation");
+  assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend, "local-neural");
+  assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend, "local-neural");
+  assert.equal(state.prepCalls, 0, "packaged UA/RU must not fall back to System TTS");
 
   state.systemVoice = false;
   assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend, "local-neural");
@@ -199,8 +208,8 @@ async function testBackendSelection() {
   state.helper = true;
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
-    "legacy",
-    "Legacy Helper must win when Local Neural is still preparing and System TTS is unavailable"
+    "local-neural",
+    "UA/RU stay on Local Neural while preparing (no System TTS fallback)"
   );
 
   state.helper = false;
@@ -221,6 +230,36 @@ async function testBackendSelection() {
   state.systemVoice = true;
   const system = await context.AI_NTTS_BACKEND_MANAGER.speak("hello", { language: "en" });
   assert.equal(system.backend, "system");
+
+  state.prepCalls = 0;
+  state.localSupported = true;
+  state.localState = "ready";
+  state.systemVoice = true;
+  state.premiumActive = false;
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("en")).backend,
+    "system",
+    "EN without Premium must use System TTS"
+  );
+  assert(state.prepCalls >= 1, "background prep may warm EN model while on System TTS");
+
+  state.premiumActive = true;
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("en")).backend,
+    "local-neural",
+    "EN with Premium must use Local Neural"
+  );
+
+  state.premiumActive = false;
+  state.systemVoice = false;
+  state.helper = false;
+  state.localState = "error";
+  const blocked = await context.AI_NTTS_BACKEND_MANAGER.speak("hello", {
+    language: "en",
+    voice: "en-US-JennyNeural"
+  });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.errorCode, "premium_required");
 }
 
 async function testConcurrentModelState() {
@@ -250,22 +289,73 @@ async function testConcurrentModelState() {
 
 function testRussianG2P() {
   const context = makeContext();
+  load("neural/runtime/g2p-core.js", context);
+  load("neural/runtime/ru-g2p-data.js", context);
   load("neural/runtime/ru-g2p.js", context);
   const config = JSON.parse(source("neural/models/ru/ru_RU-irina-medium.onnx.json"));
   const samples = [
     "Привет, мир!",
     "Сегодня 28 августа 2026 года.",
-    "Ёж, съешь ещё этих мягких французских булок."
+    "Ёж, съешь ещё этих мягких французских булок.",
+    "Проверка змішаного Chrome API тексту: українські літери і, ї, є та ґ."
   ];
   for (const sample of samples) {
     const phonemes = context.AI_NTTS_RU_G2P.phonemize(sample).replace(/\u0361/gu, "");
     assert(phonemes.length > 3, `empty phonemes for: ${sample}`);
-    assert(!/[А-Яа-яЁё]/u.test(phonemes), `Cyrillic leaked into phonemes: ${phonemes}`);
+    assert(!/[А-Яа-яЁёІіЇїЄєҐґ]/u.test(phonemes), `Cyrillic leaked into phonemes: ${phonemes}`);
     const unsupported = [...new Set([...phonemes].filter((character) => (
       !config.phoneme_id_map[character] && !/[\p{P}\p{S}\s]/u.test(character)
     )))];
     assert.deepEqual(unsupported, [], `unsupported Russian phonemes: ${unsupported.join(" ")}`);
   }
+}
+
+function testUkrainianG2P() {
+  const context = makeContext();
+  load("neural/runtime/g2p-core.js", context);
+  load("neural/runtime/uk-g2p-data.js", context);
+  load("neural/runtime/uk-g2p.js", context);
+  const samples = [
+    "Вітаю!",
+    "привіт",
+    "українська",
+    "м'який",
+    "п'ять",
+    "Українська мова належить до слав'янської групи."
+  ];
+  for (const sample of samples) {
+    const phonemes = context.AI_NTTS_UK_G2P.phonemize(sample).replace(/\u0361/gu, "");
+    assert(phonemes.length > 3, `empty phonemes for: ${sample}`);
+    assert(!/[А-Яа-яІіЇїЄєҐґ]/u.test(phonemes), `Cyrillic leaked into phonemes: ${phonemes}`);
+    assert(phonemes.includes("ˈ"), `missing stress for: ${sample}`);
+  }
+}
+
+function testEspeakG2PRouter() {
+  const context = makeContext();
+  load("neural/runtime/g2p-core.js", context);
+  for (const file of [
+    "neural/runtime/uk-g2p-data.js",
+    "neural/runtime/en-g2p-data.js",
+    "neural/runtime/es-g2p-data.js",
+    "neural/runtime/fr-g2p-data.js",
+    "neural/runtime/de-g2p-data.js",
+    "neural/runtime/pl-g2p-data.js",
+    "neural/runtime/uk-g2p.js",
+    "neural/runtime/en-g2p.js",
+    "neural/runtime/es-g2p.js",
+    "neural/runtime/fr-g2p.js",
+    "neural/runtime/de-g2p.js",
+    "neural/runtime/pl-g2p.js",
+    "neural/runtime/espeak-g2p.js"
+  ]) {
+    load(file, context);
+  }
+  assert.equal(context.AI_NTTS_ESPEAK_G2P.normalizeVoice("en-us"), "en-us");
+  const uk = context.AI_NTTS_ESPEAK_G2P.phonemize("Вітаю!", "uk");
+  assert(uk.includes("β"), `uk espeak route failed: ${uk}`);
+  const en = context.AI_NTTS_ESPEAK_G2P.phonemize("Hello world!", "en-us");
+  assert(en.includes("h"), `en espeak route failed: ${en}`);
 }
 
 function testStaticContracts() {
@@ -296,6 +386,8 @@ function testStaticContracts() {
   const modelIds = catalogContext.AI_NTTS_VOICE_CATALOG.ENTRIES.map((e) => e.piper.modelId);
   assert.equal(new Set(modelIds).size, 14, "each voice must map to a unique piper modelId");
   assert(background.includes("voice-package-manager.js"), "background must load voice-package-manager");
+  assert(background.includes("tts/premium.js"), "background must load premium.js");
+  assert(shared.includes('FREE_LANGUAGES = Object.freeze(["uk", "ru"])'), "only uk/ru are free neural languages");
   assert(!messageCode.includes("dataUrl"), "audio dataUrl must not cross extension messages");
   assert(!messageCode.includes("AI_NTTS_PLAY_AUDIO"), "legacy audio message path must be removed");
   assert(!messageCode.includes("AI_NTTS_SYNTHESIZE"), "synthesis must remain inside offscreen");
@@ -313,11 +405,15 @@ await testPlaybackSessions();
 await testBackendSelection();
 await testConcurrentModelState();
 testRussianG2P();
+testUkrainianG2P();
+testEspeakG2PRouter();
 testStaticContracts();
 
 console.log("TTS contract check PASS");
 console.log("- system session events and controls");
-console.log("- Local Neural/System/Legacy selection order");
+console.log("- Local Neural/System/Legacy selection order + Premium gating");
 console.log("- concurrent UA/RU model preparation state");
 console.log("- Russian G2P model-symbol coverage");
+console.log("- Ukrainian espeak-aligned G2P");
+console.log("- espeak G2P router (uk/en/es/fr/de/pl)");
 console.log("- offscreen messaging and asset hashes");

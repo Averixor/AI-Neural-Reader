@@ -15,6 +15,9 @@ def main() -> None:
     print()
     print("SHA-256 (append to ~/.config/ai-tts-helper/premium-allowlist.txt on the helper):")
     print(digest)
+    print()
+    print("SHA-256 (append to extension-2.0.0/config.js premiumAllowlistHashes for Zero Setup):")
+    print(f'  "{digest}",')
 
 
 if __name__ == "__main__":

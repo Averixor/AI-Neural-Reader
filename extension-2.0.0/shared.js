@@ -126,7 +126,11 @@
 
   function premiumRequiredMessage(language) {
     const languageName = LANGUAGE_NAMES[language] || language;
-    return `Premium license required for ${languageName}. Open Settings and activate Premium.`;
+    return `Для ${languageName} потрібен Premium. Відкрийте налаштування та активуйте ключ.`;
+  }
+
+  function requiresPremiumForNeural(language) {
+    return !isFreeLanguage(language);
   }
 
   function voiceForLanguage(settings, language) {
@@ -288,6 +292,7 @@
     DEFAULT_SETTINGS,
     hasOfflineVoice,
     isFreeLanguage,
+    requiresPremiumForNeural,
     premiumRequiredMessage,
     voiceForLanguage,
     detectLanguage,
