@@ -1,5 +1,5 @@
 44a8655b5a4038b02669c98ccb434ee106500b52d64687f7404f7d34c77a1536  AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip
-c77ae710452d8daeab8a0a6dbcb06e648b0d6890fe90057a372ba389a8c57852  AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip
+a53e6958843d9f8fe8ad37a7bf8091a665e37e5cb51290c80ab0aa7dcfbbc80d  AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip
 cf0a5113e75fef31b720da41ed401b6b4b603b4d3721afe1c0410d6667391064  AI-Neural-Reader-Helper-1.1.0.tar.gz
 8b21eb2a1bed55596df05a761404c723bfc736ccbe506beb09c1a35727bfdd88  video/ai-neural-reader-promo-storyboard-ru-60s-1920x1080.mp4
 8e48426568160f9178d64abe2482f0d896cc79b84752cfb1b95b86990867f026  video/ai-neural-reader-promo-storyboard-ru-60s.vtt

@@ -35,8 +35,11 @@ const LEGACY_USAGE_KEYS = ["localUsageCounters", "analytics"];
 const ACTIVE_PLAYBACK_KEY = "activePlayback";
 const PLAYBACK_TERMINALS_KEY = "playbackTerminals";
 const UPDATE_NOTICE_KEY = "extensionUpdateNotice";
+const DISMISSED_UPDATE_VERSION_KEY = "dismissedUpdateVersion";
 const PAGE_MONITOR_KEY = "pageMonitorTabs";
 const MAX_PLAYBACK_TERMINALS = 12;
+const PLAYBACK_PREPARING_TIMEOUT_MS = 5 * 60 * 1000;
+const PLAYBACK_PLAYING_TIMEOUT_MS = 60000;
 const SUPPORTED_PAGE_REGEXES = SUPPORTED_PAGE_PATTERNS.map((pattern) => new RegExp(
   `^${pattern.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`
 ));
@@ -166,10 +169,27 @@ async function ensureSelectionReader(tabId) {
 }
 
 async function recentUpdateNotice() {
-  const stored = await chrome.storage.session.get({ [UPDATE_NOTICE_KEY]: null });
-  const notice = stored[UPDATE_NOTICE_KEY];
+  const [sessionStored, localStored] = await Promise.all([
+    chrome.storage.session.get({ [UPDATE_NOTICE_KEY]: null }),
+    chrome.storage.local.get({ [DISMISSED_UPDATE_VERSION_KEY]: "" })
+  ]);
+  const notice = sessionStored[UPDATE_NOTICE_KEY];
   if (!notice || Date.now() - Number(notice.updatedAt || 0) > 24 * 60 * 60 * 1000) return null;
+  if (String(notice.version || "") === String(localStored[DISMISSED_UPDATE_VERSION_KEY] || "")) {
+    return null;
+  }
   return notice;
+}
+
+async function dismissUpdateNotice(version = "") {
+  const sessionStored = await chrome.storage.session.get({ [UPDATE_NOTICE_KEY]: null });
+  const notice = sessionStored[UPDATE_NOTICE_KEY];
+  const dismissedVersion = String(version || notice?.version || chrome.runtime.getManifest().version || "");
+  await Promise.all([
+    chrome.storage.session.remove(UPDATE_NOTICE_KEY),
+    chrome.storage.local.set({ [DISMISSED_UPDATE_VERSION_KEY]: dismissedVersion })
+  ]);
+  return { ok: true, version: dismissedVersion };
 }
 
 async function announceExtensionUpdate(previousVersion) {
@@ -178,6 +198,11 @@ async function announceExtensionUpdate(previousVersion) {
     version: chrome.runtime.getManifest().version,
     updatedAt: Date.now()
   };
+  const dismissed = await chrome.storage.local.get({ [DISMISSED_UPDATE_VERSION_KEY]: "" });
+  // Re-announce only when the installed version differs from the last dismissed one.
+  if (String(dismissed[DISMISSED_UPDATE_VERSION_KEY] || "") === String(notice.version)) {
+    return;
+  }
   await chrome.storage.session.set({ [UPDATE_NOTICE_KEY]: notice });
   const tabs = await chrome.tabs.query({});
   await Promise.allSettled(tabs
@@ -731,7 +756,8 @@ async function speakChunk(message, sender) {
 }
 
 async function waitForPlayback(sessionId) {
-  const deadline = Date.now() + 60000;
+  const preparingDeadline = Date.now() + PLAYBACK_PREPARING_TIMEOUT_MS;
+  let playDeadline = null;
   while (true) {
     const status = await unifiedPlaybackStatus(sessionId);
     if (!["playing", "paused", "preparing"].includes(status.status)) {
@@ -739,9 +765,18 @@ async function waitForPlayback(sessionId) {
         ? { ok: true }
         : { ok: false, error: status.error || status.status };
     }
-    if (Date.now() >= deadline) {
-      await unifiedPlaybackControl("stop", sessionId).catch(() => undefined);
-      return { ok: false, error: "playback_timeout", errorCode: "playback_timeout" };
+    if (status.status === "preparing") {
+      if (Date.now() >= preparingDeadline) {
+        await unifiedPlaybackControl("stop", sessionId).catch(() => undefined);
+        return { ok: false, error: "playback_timeout", errorCode: "playback_timeout" };
+      }
+    } else {
+      // 60s play clock starts only after audio leaves preparing.
+      if (playDeadline === null) playDeadline = Date.now() + PLAYBACK_PLAYING_TIMEOUT_MS;
+      if (Date.now() >= playDeadline) {
+        await unifiedPlaybackControl("stop", sessionId).catch(() => undefined);
+        return { ok: false, error: "playback_timeout", errorCode: "playback_timeout" };
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
@@ -758,6 +793,7 @@ async function playSelection(text, tabId = null, overlayReady = false) {
   const clean = AI_NTTS_SHARED.cleanPlainText(text, settings).replace(/\s+/g, " ").trim();
   const chunks = AI_NTTS_SHARED.splitIntoChunks(clean);
   if (!chunks.length) return;
+  const updateNotice = await recentUpdateNotice();
   setActionErrorBadge(false);
   if (overlayReady) {
     await sendTabMessage(tabId, {
@@ -765,7 +801,7 @@ async function playSelection(text, tabId = null, overlayReady = false) {
       text: clean,
       volume: settings.volume,
       speed: settings.speed,
-      updateNotice: await recentUpdateNotice()
+      updateNotice
     });
   }
   let searchFrom = 0;
@@ -785,6 +821,14 @@ async function playSelection(text, tabId = null, overlayReady = false) {
         chunkCount: chunks.length
       });
     }
+    const live = await chrome.storage.local.get({
+      volume: settings.volume,
+      speed: settings.speed,
+      pitch: settings.pitch
+    });
+    const volume = Math.max(0, Math.min(1, Number(live.volume ?? settings.volume)));
+    const speed = Math.max(0.75, Math.min(2, Number(live.speed ?? settings.speed)));
+    const pitch = Number(live.pitch ?? settings.pitch);
     const language = settings.languageMode === "auto"
       ? AI_NTTS_SHARED.detectLanguage(chunk, settings.defaultLanguage)
       : settings.languageMode;
@@ -794,9 +838,9 @@ async function playSelection(text, tabId = null, overlayReady = false) {
       payload: {
         language,
         voice: AI_NTTS_SHARED.voiceForLanguage(settings, language),
-        speed: settings.speed,
-        pitch: settings.pitch,
-        volume: settings.volume
+        speed,
+        pitch,
+        volume
       }
     }, Number.isInteger(tabId) ? { tab: { id: tabId } } : null);
     if (!result?.ok) {
@@ -811,7 +855,7 @@ async function playSelection(text, tabId = null, overlayReady = false) {
       });
       throw new Error(result?.error || "TTS error");
     }
-    const completion = await waitForPlayback(result.sessionId);
+    const completion = await waitForPlayback(result.sessionId || sessionId);
     if (!completion.ok) {
       if (completion.error === "cancelled") {
         await sendTabMessage(tabId, { type: "AI_NTTS_SELECTION_READER_COMPLETE", status: "cancelled" });
@@ -995,8 +1039,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const volume = Math.max(0, Math.min(1, Number(message.value ?? 1)));
     chrome.storage.local.set({ volume }).then(async () => {
       const active = await readActivePlayback();
-      if (active?.playbackId === String(message.sessionId || "")) {
-        await sendToOffscreen("set-volume", { playbackId: active.playbackId, value: volume });
+      // Apply to whatever buffer session is active — overlay sessionId can be stale between chunks.
+      if (active?.playbackId) {
+        await sendToOffscreen("set-volume", { playbackId: active.playbackId, value: volume }).catch(() => undefined);
       }
       sendResponse({ ok: true, value: volume });
     }).catch((error) => sendResponse({ ok: false, error: String(error?.message || error) }));
@@ -1006,11 +1051,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const speed = Math.max(0.75, Math.min(2, Number(message.value ?? 1)));
     chrome.storage.local.set({ speed }).then(async () => {
       const active = await readActivePlayback();
-      if (active?.playbackId === String(message.sessionId || "")) {
-        await sendToOffscreen("set-rate", { playbackId: active.playbackId, value: speed });
+      if (active?.playbackId) {
+        await sendToOffscreen("set-rate", { playbackId: active.playbackId, value: speed }).catch(() => undefined);
       }
       sendResponse({ ok: true, value: speed });
     }).catch((error) => sendResponse({ ok: false, error: String(error?.message || error) }));
+    return true;
+  }
+  if (message?.type === "AI_NTTS_DISMISS_UPDATE_NOTICE") {
+    replyAsync(dismissUpdateNotice(String(message.version || "")), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_PAGE_MONITOR_SET" && Number.isInteger(sender?.tab?.id)) {

@@ -11,6 +11,8 @@
   let activeLoad = null;
   let inferenceQueue = Promise.resolve();
   let synthesisGeneration = 0;
+  /** Session-scoped keys `${packageId}:${modelId}` already SHA-verified this offscreen lifetime. */
+  const verifiedPackages = new Set();
 
   async function sha256Hex(buffer) {
     const digest = await crypto.subtle.digest("SHA-256", buffer);
@@ -24,6 +26,61 @@
       tx.objectStore(DB_STORE).delete(packageId);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error || new Error("IndexedDB delete failed"));
+    });
+  }
+
+  async function putCachedPackage(record) {
+    const db = await openPackageDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, "readwrite");
+      tx.objectStore(DB_STORE).put(record);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("IndexedDB put failed"));
+    });
+  }
+
+  function integrityKey(entry) {
+    return `${entry.packageId}:${entry.piper.modelId}`;
+  }
+
+  function cacheIntegrityTrusted(entry, cached) {
+    const key = integrityKey(entry);
+    if (verifiedPackages.has(key)) return true;
+    return cached?.integrityVerified === true
+      && cached.integrityModelId === entry.piper.modelId
+      && cached.integrityPackageId === entry.packageId;
+  }
+
+  async function markCachedPackageVerified(entry, cached) {
+    verifiedPackages.add(integrityKey(entry));
+    try {
+      await putCachedPackage({
+        ...cached,
+        integrityVerified: true,
+        integrityModelId: entry.piper.modelId,
+        integrityPackageId: entry.packageId,
+        integrityVerifiedAt: Date.now()
+      });
+    } catch (_error) {
+      // Session set still avoids re-hash for this offscreen document.
+    }
+  }
+
+  function cacheDescriptor(entry, cached) {
+    return Object.freeze({
+      voiceId: entry.voiceId,
+      language: entry.language,
+      packageId: entry.packageId,
+      modelId: entry.piper.modelId,
+      modelBuffer: cached.modelBuffer,
+      configBuffer: cached.configBuffer,
+      modelPath: null,
+      configPath: null,
+      speakerId: null,
+      directText: false,
+      phonemeMode: entry.phonemeMode,
+      espeakVoice: entry.espeakVoice || entry.language,
+      source: "cache"
     });
   }
 
@@ -94,11 +151,33 @@
   /**
    * Resolve model descriptor for status/UI or inference.
    * Integrity (SHA-256 of ~60–100 MB ONNX) runs only when verifyIntegrity=true
-   * (loadVoice / synthesize). Status polling must stay cheap.
+   * for untrusted IDB cache. Bootstrap packaged assets are never hashed at runtime.
+   * Status polling must stay cheap (verifyIntegrity defaults false).
    */
   async function resolveDescriptor(voiceId, { verifyIntegrity = false } = {}) {
     const entry = catalog.entryForVoice(voiceId);
     if (!entry) return null;
+
+    const bundled = catalog.bundledDescriptor(entry.voiceId);
+    // Prefer packaged bootstrap over IDB when loading for inference: CWS ZIP pins
+    // bytes; avoids freezing Settings/offscreen on a 60–100 MB SHA of a cached copy.
+    if (verifyIntegrity && bundled) {
+      return Object.freeze({
+        voiceId: entry.voiceId,
+        language: entry.language,
+        packageId: entry.packageId,
+        modelId: bundled.voiceIdInternal,
+        modelBuffer: null,
+        configBuffer: null,
+        modelPath: bundled.modelPath,
+        configPath: bundled.configPath,
+        speakerId: null,
+        directText: Boolean(bundled.directText),
+        phonemeMode: entry.phonemeMode,
+        espeakVoice: entry.espeakVoice || entry.language,
+        source: "bootstrap"
+      });
+    }
 
     const cached = await readCachedPackage(entry.packageId);
     if (cached?.modelBuffer && cached?.configBuffer) {
@@ -107,46 +186,21 @@
       if (!modelOk) {
         await deleteCachedPackage(entry.packageId).catch(() => undefined);
       } else if (verifyIntegrity) {
+        if (cacheIntegrityTrusted(entry, cached)) {
+          return cacheDescriptor(entry, cached);
+        }
         const hashOk = await verifyCachedPackage(entry, cached);
         if (!hashOk) {
           await deleteCachedPackage(entry.packageId).catch(() => undefined);
         } else {
-          return Object.freeze({
-            voiceId: entry.voiceId,
-            language: entry.language,
-            packageId: entry.packageId,
-            modelId: entry.piper.modelId,
-            modelBuffer: cached.modelBuffer,
-            configBuffer: cached.configBuffer,
-            modelPath: null,
-            configPath: null,
-            speakerId: null,
-            directText: false,
-            phonemeMode: entry.phonemeMode,
-            espeakVoice: entry.espeakVoice || entry.language,
-            source: "cache"
-          });
+          await markCachedPackageVerified(entry, cached);
+          return cacheDescriptor(entry, cached);
         }
       } else {
-        return Object.freeze({
-          voiceId: entry.voiceId,
-          language: entry.language,
-          packageId: entry.packageId,
-          modelId: entry.piper.modelId,
-          modelBuffer: cached.modelBuffer,
-          configBuffer: cached.configBuffer,
-          modelPath: null,
-          configPath: null,
-          speakerId: null,
-          directText: false,
-          phonemeMode: entry.phonemeMode,
-          espeakVoice: entry.espeakVoice || entry.language,
-          source: "cache"
-        });
+        return cacheDescriptor(entry, cached);
       }
     }
 
-    const bundled = catalog.bundledDescriptor(entry.voiceId);
     if (bundled) {
       return Object.freeze({
         voiceId: entry.voiceId,

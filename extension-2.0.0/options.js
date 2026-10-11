@@ -741,6 +741,46 @@
     }
   }
 
+  async function waitForTestPlayback(sessionId, onStatus) {
+    const preparingDeadline = Date.now() + 5 * 60 * 1000;
+    let playDeadline = null;
+    while (true) {
+      const status = await chrome.runtime.sendMessage({
+        type: "AI_NTTS_PLAYBACK_STATUS",
+        sessionId
+      });
+      const state = status?.status || "";
+      if (typeof onStatus === "function") onStatus(state);
+      if (!["playing", "paused", "preparing"].includes(state)) {
+        if (state === "error" || state === "cancelled") {
+          throw new Error(status.error || state || "помилка відтворення");
+        }
+        return;
+      }
+      if (state === "preparing") {
+        if (Date.now() >= preparingDeadline) {
+          await chrome.runtime.sendMessage({
+            type: "AI_NTTS_PLAYBACK_CONTROL",
+            action: "stop",
+            sessionId
+          }).catch(() => undefined);
+          throw new Error("Час очікування підготовки моделі вичерпано");
+        }
+      } else {
+        if (playDeadline === null) playDeadline = Date.now() + 90000;
+        if (Date.now() >= playDeadline) {
+          await chrome.runtime.sendMessage({
+            type: "AI_NTTS_PLAYBACK_CONTROL",
+            action: "stop",
+            sessionId
+          }).catch(() => undefined);
+          throw new Error("Час очікування відтворення вичерпано");
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+  }
+
   async function testVoice(language, button) {
     const result = document.getElementById("test-result");
     const settings = readForm();
@@ -759,6 +799,10 @@
     result.hidden = false;
     result.className = "hint";
     result.textContent = "Перевірка голосу…";
+    const wasReadyPolling = Boolean(readyPollTimer);
+    const wasServicePolling = Boolean(servicePollTimer);
+    setReadyPolling(false);
+    setServicePolling(false);
     try {
       const voiceId = shared.voiceForLanguage(settings, language);
       if (voiceId) {
@@ -777,7 +821,7 @@
           }
         }
       }
-      result.textContent = "Створюю аудіо…";
+      result.textContent = "Завантажую модель у пам’ять (перший раз може зайняти хвилину)…";
       const response = await chrome.runtime.sendMessage({
         type: "AI_NTTS_SPEAK",
         requestId,
@@ -795,38 +839,30 @@
       if (response.backend === "system") {
         result.textContent = "Звучить системний голос Chrome (Zero Setup).";
       } else if (response.backend === "local-neural") {
-        result.textContent = "Звучить Local Neural — синтез повністю на пристрої.";
+        result.textContent = "Готую Local Neural…";
       } else {
         result.textContent = "Звучить Legacy Helper (Advanced).";
       }
-      const sessionId = response.sessionId;
-      const deadline = Date.now() + 90000;
-      while (Date.now() < deadline) {
-        const status = await chrome.runtime.sendMessage({
-          type: "AI_NTTS_PLAYBACK_STATUS",
-          sessionId
-        });
-        if (!["playing", "paused", "preparing"].includes(status?.status)) {
-          if (status?.status === "error" || status?.status === "cancelled") {
-            throw new Error(status.error || status.status || "помилка відтворення");
+      await waitForTestPlayback(response.sessionId, (state) => {
+        if (state === "preparing") {
+          result.textContent = "Завантажую модель у пам’ять (перший раз може зайняти хвилину)…";
+        } else if (state === "playing" || state === "paused") {
+          if (response.backend === "local-neural") {
+            result.textContent = "Звучить Local Neural — синтез повністю на пристрої.";
+          } else if (response.backend === "system") {
+            result.textContent = "Звучить системний голос Chrome (Zero Setup).";
+          } else {
+            result.textContent = "Звучить Legacy Helper (Advanced).";
           }
-          break;
         }
-        await new Promise((resolve) => setTimeout(resolve, 400));
-      }
-      if (Date.now() >= deadline) {
-        await chrome.runtime.sendMessage({
-          type: "AI_NTTS_PLAYBACK_CONTROL",
-          action: "stop",
-          sessionId
-        }).catch(() => undefined);
-        throw new Error("Час очікування відтворення вичерпано");
-      }
+      });
     } catch (error) {
       result.className = "hint error";
       result.textContent = `Помилка: ${friendlyServiceError(error)}`;
     } finally {
       button.disabled = false;
+      if (wasReadyPolling) setReadyPolling(true);
+      if (wasServicePolling) setServicePolling(true);
     }
   }
 

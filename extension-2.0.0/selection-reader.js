@@ -57,6 +57,7 @@
     observer: null,
     reloadTimer: null,
     sourceWordRanges: [],
+    updateNoticeVersion: "",
     destroyed: false
   };
 
@@ -219,9 +220,15 @@
 
   function showUpdateNotice(notice) {
     if (!notice?.version) return;
+    state.updateNoticeVersion = String(notice.version);
     updateText.textContent = strings.updated.replace("{version}", String(notice.version));
     updateBanner.hidden = false;
     reveal();
+  }
+
+  function dismissUpdateNotice() {
+    send({ type: "AI_NTTS_DISMISS_UPDATE_NOTICE", version: String(state.updateNoticeVersion || "") });
+    updateBanner.hidden = true;
   }
 
   function normalizedWord(value) {
@@ -453,8 +460,13 @@
     speedValue.textContent = `${state.speed.toFixed(2)}×`;
     send({ type: "AI_NTTS_SELECTION_SET_SPEED", sessionId: state.sessionId, value: state.speed });
   });
-  refreshButton.addEventListener("click", () => location.reload());
-  laterButton.addEventListener("click", () => { updateBanner.hidden = true; });
+  refreshButton.addEventListener("click", () => {
+    dismissUpdateNotice();
+    location.reload();
+  });
+  laterButton.addEventListener("click", () => {
+    dismissUpdateNotice();
+  });
   close.addEventListener("click", () => {
     if (state.status === "playing" || state.status === "paused" || state.status === "preparing") {
       send({ type: "AI_NTTS_PLAYBACK_CONTROL", action: "stop", sessionId: state.sessionId });

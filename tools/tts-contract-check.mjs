@@ -572,8 +572,16 @@ function testSessionCacheContracts() {
 
   assert(background.includes("playback_timeout"), "waitForPlayback must expose playback_timeout");
   assert(
-    /Date\.now\(\)\s*\+\s*60000/.test(background) || background.includes("60000"),
-    "waitForPlayback must use a 60s deadline"
+    background.includes("PLAYBACK_PLAYING_TIMEOUT_MS") || background.includes("60000"),
+    "waitForPlayback must keep a 60s play deadline"
+  );
+  assert(
+    background.includes("playDeadline") && background.includes("preparingDeadline"),
+    "waitForPlayback must start the 60s play clock only after leaving preparing"
+  );
+  assert(
+    background.includes("PLAYBACK_PREPARING_TIMEOUT_MS") || /5\s*\*\s*60\s*\*\s*1000/.test(background),
+    "waitForPlayback must cap preparing separately from play"
   );
   const finalizeStart = background.indexOf("async function finalizeBufferStart");
   assert(finalizeStart >= 0, "finalizeBufferStart must exist");
@@ -601,6 +609,18 @@ function testSessionCacheContracts() {
   assert(
     /verifyIntegrity\s*=\s*false/.test(resolveDesc),
     "status path resolveDescriptor must default verifyIntegrity=false (avoid freezing Settings)"
+  );
+  assert(
+    piper.includes("integrityVerified") || piper.includes("verifiedPackages") || piper.includes("cacheIntegrityTrusted"),
+    "piper must reuse verified IDB integrity (avoid re-hashing ~60MB on every Listen)"
+  );
+  assert(
+    resolveDesc.includes("bootstrap") && resolveDesc.includes("bundled"),
+    "load path must prefer packaged bootstrap over hashing IDB for bundled voices"
+  );
+  assert(
+    background.includes("AI_NTTS_DISMISS_UPDATE_NOTICE") && background.includes("dismissedUpdateVersion"),
+    "update banner must be dismissable in storage"
   );
   assert(piper.includes("function cancelSynthesis"), "piper must expose cancelSynthesis");
   assert(piper.includes("synthesisGeneration"), "piper synthesize must honor generation cancel token");
