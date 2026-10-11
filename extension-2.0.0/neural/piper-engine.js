@@ -76,7 +76,27 @@
     });
   }
 
-  async function resolveDescriptor(voiceId) {
+  async function verifyCachedPackage(entry, cached) {
+    if (!cached?.modelBuffer || !cached?.configBuffer) return false;
+    if (cached.modelId !== entry.piper.modelId || cached.packageId !== entry.packageId) {
+      return false;
+    }
+    try {
+      const modelHash = await sha256Hex(cached.modelBuffer);
+      const jsonHash = await sha256Hex(cached.configBuffer);
+      return modelHash === String(entry.piper.sha256 || "").toLowerCase()
+        && jsonHash === String(entry.piper.jsonSha256 || "").toLowerCase();
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  /**
+   * Resolve model descriptor for status/UI or inference.
+   * Integrity (SHA-256 of ~60–100 MB ONNX) runs only when verifyIntegrity=true
+   * (loadVoice / synthesize). Status polling must stay cheap.
+   */
+  async function resolveDescriptor(voiceId, { verifyIntegrity = false } = {}) {
     const entry = catalog.entryForVoice(voiceId);
     if (!entry) return null;
 
@@ -84,17 +104,29 @@
     if (cached?.modelBuffer && cached?.configBuffer) {
       const modelOk = cached.modelId === entry.piper.modelId
         && cached.packageId === entry.packageId;
-      let hashOk = true;
-      try {
-        const modelHash = await sha256Hex(cached.modelBuffer);
-        const jsonHash = await sha256Hex(cached.configBuffer);
-        hashOk = modelHash === String(entry.piper.sha256 || "").toLowerCase()
-          && jsonHash === String(entry.piper.jsonSha256 || "").toLowerCase();
-      } catch (_error) {
-        hashOk = false;
-      }
-      if (!modelOk || !hashOk) {
+      if (!modelOk) {
         await deleteCachedPackage(entry.packageId).catch(() => undefined);
+      } else if (verifyIntegrity) {
+        const hashOk = await verifyCachedPackage(entry, cached);
+        if (!hashOk) {
+          await deleteCachedPackage(entry.packageId).catch(() => undefined);
+        } else {
+          return Object.freeze({
+            voiceId: entry.voiceId,
+            language: entry.language,
+            packageId: entry.packageId,
+            modelId: entry.piper.modelId,
+            modelBuffer: cached.modelBuffer,
+            configBuffer: cached.configBuffer,
+            modelPath: null,
+            configPath: null,
+            speakerId: null,
+            directText: false,
+            phonemeMode: entry.phonemeMode,
+            espeakVoice: entry.espeakVoice || entry.language,
+            source: "cache"
+          });
+        }
       } else {
         return Object.freeze({
           voiceId: entry.voiceId,
@@ -216,7 +248,7 @@
     if (activeLoad?.voiceId === normalizedId) return activeLoad.promise;
 
     const promise = (async () => {
-      const descriptor = await resolveDescriptor(normalizedId);
+      const descriptor = await resolveDescriptor(normalizedId, { verifyIntegrity: true });
       if (!descriptor) {
         throw new Error(`Local Neural package not ready for ${normalizedId}. Download the voice package first.`);
       }

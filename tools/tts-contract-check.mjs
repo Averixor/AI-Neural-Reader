@@ -589,8 +589,19 @@ function testSessionCacheContracts() {
 
   const resolveDescStart = piper.indexOf("async function resolveDescriptor");
   assert(resolveDescStart >= 0, "piper resolveDescriptor must exist");
-  const resolveDesc = piper.slice(resolveDescStart, resolveDescStart + 1800);
-  assert(resolveDesc.includes("sha256Hex"), "piper cache hit must verify SHA-256");
+  const resolveDesc = piper.slice(resolveDescStart, resolveDescStart + 2800);
+  assert(
+    resolveDesc.includes("verifyIntegrity") && piper.includes("verifyCachedPackage"),
+    "piper must gate SHA-256 behind verifyIntegrity for status vs load"
+  );
+  assert(
+    piper.includes("verifyIntegrity: true") || piper.includes("verifyIntegrity:true"),
+    "loadVoice must verify SHA-256 on IndexedDB cache before inference"
+  );
+  assert(
+    /verifyIntegrity\s*=\s*false/.test(resolveDesc),
+    "status path resolveDescriptor must default verifyIntegrity=false (avoid freezing Settings)"
+  );
   assert(piper.includes("function cancelSynthesis"), "piper must expose cancelSynthesis");
   assert(piper.includes("synthesisGeneration"), "piper synthesize must honor generation cancel token");
 
