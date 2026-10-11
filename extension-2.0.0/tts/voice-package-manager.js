@@ -103,6 +103,30 @@
     return buffer;
   }
 
+  function bufferByteLength(buffer) {
+    if (!buffer) return 0;
+    if (typeof buffer.byteLength === "number") return buffer.byteLength;
+    if (typeof buffer.size === "number") return buffer.size;
+    if (typeof buffer.length === "number") return buffer.length;
+    return 0;
+  }
+
+  function hasValidBuffers(record) {
+    if (!record) return false;
+    return bufferByteLength(record.modelBuffer) > 0 && bufferByteLength(record.configBuffer) > 0;
+  }
+
+  async function healStaleReadyMeta(entry, meta, cached) {
+    if (cached || entry.bootstrap) return;
+    if (meta[entry.packageId]?.state !== "ready") return;
+    await writeMeta(entry.packageId, {
+      state: "download",
+      progress: 0,
+      error: "",
+      voiceId: entry.voiceId
+    });
+  }
+
   async function cancelDownload(voiceId) {
     const entry = catalog.entryForVoice(voiceId);
     if (!entry) return { ok: false, state: "error", error: "unknown voice" };
@@ -147,7 +171,7 @@
         error: packageMeta.error || "download failed"
       };
     }
-    if (cached || packageMeta.state === "ready") {
+    if (cached) {
       return {
         voiceId: entry.voiceId,
         packageId: entry.packageId,
@@ -171,7 +195,8 @@
       packageId: entry.packageId,
       state: "download",
       approxMb: entry.piper.approxMb,
-      error: ""
+      error: "",
+      staleMeta: packageMeta.state === "ready"
     };
   }
 
@@ -181,16 +206,34 @@
       return { voiceId, state: "error", error: "unknown voice", approxMb: null };
     }
     const meta = await readMeta();
-    const cached = Boolean(await idbGet(entry.packageId));
-    return entryState(entry, meta, cached);
+    const cachedRecord = await idbGet(entry.packageId);
+    const cached = hasValidBuffers(cachedRecord);
+    if (cachedRecord && !cached) {
+      idbDelete(entry.packageId).catch(() => undefined);
+    }
+    await healStaleReadyMeta(entry, meta, cached);
+    const freshMeta = cached || entry.bootstrap ? meta : await readMeta();
+    return entryState(entry, freshMeta, cached);
   }
 
   async function summary() {
     const meta = await readMeta();
     const byVoiceId = {};
     for (const entry of catalog.ENTRIES) {
-      const cached = Boolean(await idbGet(entry.packageId));
+      const cachedRecord = await idbGet(entry.packageId);
+      const cached = hasValidBuffers(cachedRecord);
+      if (cachedRecord && !cached) {
+        idbDelete(entry.packageId).catch(() => undefined);
+      }
+      await healStaleReadyMeta(entry, meta, cached);
       byVoiceId[entry.voiceId] = entryState(entry, meta, cached);
+      if (!cached && !entry.bootstrap && meta[entry.packageId]?.state === "ready") {
+        byVoiceId[entry.voiceId] = entryState(
+          entry,
+          { ...meta, [entry.packageId]: { ...(meta[entry.packageId] || {}), state: "download" } },
+          false
+        );
+      }
     }
     return { ok: true, byVoiceId };
   }
@@ -214,7 +257,16 @@
 
     if (!force) {
       const current = await status(entry.voiceId);
-      if (current.state === "ready") return { ok: true, ...current };
+      if (current.state === "ready") {
+        if (current.source === "bootstrap" || entry.bootstrap) {
+          return { ok: true, ...current };
+        }
+        const cachedRecord = await idbGet(entry.packageId);
+        if (hasValidBuffers(cachedRecord)) {
+          return { ok: true, ...current };
+        }
+        await healStaleReadyMeta(entry, await readMeta(), false);
+      }
     }
 
     if (downloadPromises.has(entry.packageId)) {
@@ -313,24 +365,51 @@
     return promise;
   }
 
+  async function buffersMatchCatalog(entry, cached) {
+    if (!hasValidBuffers(cached)) return false;
+    if (cached.modelId && cached.modelId !== entry.piper.modelId) return false;
+    if (cached.packageId && cached.packageId !== entry.packageId) return false;
+    try {
+      const modelHash = await sha256Hex(cached.modelBuffer);
+      const jsonHash = await sha256Hex(cached.configBuffer);
+      return modelHash === String(entry.piper.sha256 || "").toLowerCase()
+        && jsonHash === String(entry.piper.jsonSha256 || "").toLowerCase();
+    } catch (_error) {
+      return false;
+    }
+  }
+
   async function resolveModel(voiceId) {
     const entry = catalog.entryForVoice(voiceId);
     if (!entry) return null;
 
     const cached = await idbGet(entry.packageId);
-    if (cached?.modelBuffer && cached?.configBuffer) {
-      return Object.freeze({
-        voiceId: entry.voiceId,
-        language: entry.language,
-        packageId: entry.packageId,
-        modelId: entry.piper.modelId,
-        modelBuffer: cached.modelBuffer,
-        configBuffer: cached.configBuffer,
-        speakerId: null,
-        phonemeMode: entry.phonemeMode,
-        directText: false,
-        source: "cache"
+    if (hasValidBuffers(cached)) {
+      const intact = await buffersMatchCatalog(entry, cached);
+      if (intact) {
+        return Object.freeze({
+          voiceId: entry.voiceId,
+          language: entry.language,
+          packageId: entry.packageId,
+          modelId: entry.piper.modelId,
+          modelBuffer: cached.modelBuffer,
+          configBuffer: cached.configBuffer,
+          speakerId: null,
+          phonemeMode: entry.phonemeMode,
+          directText: false,
+          source: "cache"
+        });
+      }
+      idbDelete(entry.packageId).catch(() => undefined);
+      await writeMeta(entry.packageId, {
+        state: "download",
+        progress: 0,
+        error: "",
+        voiceId: entry.voiceId
       });
+    } else if (cached) {
+      idbDelete(entry.packageId).catch(() => undefined);
+      await healStaleReadyMeta(entry, await readMeta(), false);
     }
 
     const bundled = catalog.bundledDescriptor(entry.voiceId);

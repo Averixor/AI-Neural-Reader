@@ -12,7 +12,8 @@ import logging
 import re
 import secrets
 import tempfile
-from collections import OrderedDict
+import time
+from collections import OrderedDict, defaultdict, deque
 from pathlib import Path
 from typing import Any
 
@@ -200,6 +201,7 @@ def ensure_pairing_token(token_path: Path) -> str:
 
 def load_config(path: Path) -> dict[str, Any]:
     config = json.loads(path.read_text(encoding="utf-8"))
+    config["_config_path"] = str(path)
     raw_token = str(config.get("token_file") or "").strip()
     token_path = expand_helper_path(raw_token) if raw_token else Path.home() / ".config/ai-tts-helper/token"
     config["token_file"] = str(token_path)
@@ -218,6 +220,14 @@ def load_config(path: Path) -> dict[str, Any]:
         if premium_path.is_file():
             premium = premium_path.read_text(encoding="utf-8").strip()
     config["premium_token"] = premium if len(premium) >= 32 else ""
+    origins = config.get("allowed_extension_origins") or []
+    if not isinstance(origins, list):
+        origins = []
+    config["allowed_extension_origins"] = [
+        str(origin).strip()
+        for origin in origins
+        if str(origin).strip().startswith("chrome-extension://")
+    ]
     piper = dict(config.get("piper") or {})
     if piper.get("python"):
         piper["python"] = str(expand_helper_path(str(piper["python"])))
@@ -227,6 +237,19 @@ def load_config(path: Path) -> dict[str, Any]:
     piper["models"] = models
     config["piper"] = piper
     return config
+
+
+def save_config_origins(config: dict[str, Any], origins: list[str]) -> None:
+    path = Path(str(config.get("_config_path") or ""))
+    if not path.is_file():
+        raise FileNotFoundError("helper config path is unavailable")
+    on_disk = json.loads(path.read_text(encoding="utf-8"))
+    on_disk["allowed_extension_origins"] = origins
+    temporary = path.with_suffix(".json.new")
+    temporary.write_text(json.dumps(on_disk, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.chmod(0o600)
+    temporary.replace(path)
+    config["allowed_extension_origins"] = origins
 
 
 def bounded_int(value: Any, default: int, minimum: int, maximum: int) -> int:
@@ -448,10 +471,17 @@ async def synthesize_uncached(options: dict[str, Any], app: web.Application) -> 
             return audio, "audio/wav", "piper"
 
 
+def origin_allowed(request: web.Request, origin: str) -> bool:
+    if not origin.startswith("chrome-extension://"):
+        return False
+    allowed = request.app["config"].get("allowed_extension_origins") or []
+    return origin in allowed
+
+
 @web.middleware
 async def cors_middleware(request: web.Request, handler: Any) -> web.StreamResponse:
     origin = request.headers.get("Origin", "")
-    allowed_origin = origin if origin.startswith("chrome-extension://") else ""
+    allowed_origin = origin if origin_allowed(request, origin) else ""
     if request.method == "OPTIONS":
         if origin and not allowed_origin:
             return json_error("origin is not allowed", 403)
@@ -468,7 +498,40 @@ async def cors_middleware(request: web.Request, handler: Any) -> web.StreamRespo
     return response
 
 
+class RateLimiter:
+    def __init__(self, max_per_minute: int = 30, max_queue: int = 8):
+        self.max_per_minute = max_per_minute
+        self.max_queue = max_queue
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._inflight = 0
+
+    def allow(self, key: str) -> bool:
+        now = time.monotonic()
+        bucket = self._hits[key]
+        while bucket and now - bucket[0] > 60:
+            bucket.popleft()
+        if len(bucket) >= self.max_per_minute:
+            return False
+        if self._inflight >= self.max_queue:
+            return False
+        bucket.append(now)
+        return True
+
+    def enter(self) -> None:
+        self._inflight += 1
+
+    def leave(self) -> None:
+        self._inflight = max(0, self._inflight - 1)
+
+
 async def health(request: web.Request) -> web.Response:
+    return web.json_response({"ok": True})
+
+
+async def health_details(request: web.Request) -> web.Response:
+    auth_error = require_token(request)
+    if auth_error:
+        return auth_error
     config = request.app["config"]
     return web.json_response(
         {
@@ -486,8 +549,32 @@ async def health(request: web.Request) -> web.Response:
             },
             "cache_entries": request.app["cache"].entries,
             "stats_enabled": bool(config.get("enable_stats_endpoint", False)),
+            "allowed_extension_origins": list(config.get("allowed_extension_origins") or []),
         }
     )
+
+
+async def register_origin(request: web.Request) -> web.Response:
+    auth_error = require_token(request)
+    if auth_error:
+        return auth_error
+    origin = str(request.headers.get("Origin", "")).strip()
+    if not re.fullmatch(r"chrome-extension://[a-p]{32}", origin):
+        try:
+            payload = await request.json()
+        except (json.JSONDecodeError, TypeError):
+            payload = {}
+        origin = str((payload or {}).get("origin") or "").strip()
+    if not re.fullmatch(r"chrome-extension://[a-p]{32}", origin):
+        return json_error("invalid chrome-extension origin", 400)
+    allowed = list(request.app["config"].get("allowed_extension_origins") or [])
+    if origin not in allowed:
+        allowed.append(origin)
+        try:
+            save_config_origins(request.app["config"], allowed)
+        except OSError as error:
+            return json_error(f"failed to persist origin: {error}", 500)
+    return web.json_response({"ok": True, "allowed_extension_origins": allowed})
 
 
 async def voices(request: web.Request) -> web.Response:
@@ -521,6 +608,10 @@ async def synthesize(request: web.Request) -> web.Response:
     auth_error = require_token(request)
     if auth_error:
         return auth_error
+    limiter: RateLimiter = request.app["rate_limiter"]
+    token_key = hashlib.sha256(str(request.app["config"]["token"]).encode("utf-8")).hexdigest()[:16]
+    if not limiter.allow(token_key):
+        return json_error("rate limit exceeded", 429)
     try:
         payload = await request.json()
         if not isinstance(payload, dict):
@@ -548,6 +639,7 @@ async def synthesize(request: web.Request) -> web.Response:
         )
 
     request_timeout = min(max(float(request.app["config"].get("request_timeout_seconds", 22)), 5), 24)
+    limiter.enter()
     try:
         audio, mime, backend = await asyncio.wait_for(
             synthesize_uncached(options, request.app),
@@ -563,6 +655,8 @@ async def synthesize(request: web.Request) -> web.Response:
         request.app["stats"].record_failure()
         LOGGER.exception("Synthesis failed")
         return json_error(str(error), 502)
+    finally:
+        limiter.leave()
 
     value = (audio, mime, backend)
     if not (options["backend"] == "auto" and backend == "piper"):
@@ -581,9 +675,12 @@ def build_app(config: dict[str, Any]) -> web.Application:
     app["cache"] = AudioCache()
     app["stats"] = UsageStats()
     app["synthesis_semaphore"] = asyncio.Semaphore(2)
+    app["rate_limiter"] = RateLimiter(max_per_minute=30, max_queue=8)
     app.router.add_get("/health", health)
+    app.router.add_get("/health/details", health_details)
     app.router.add_get("/voices", voices)
     app.router.add_get("/stats", stats)
+    app.router.add_post("/register-origin", register_origin)
     app.router.add_post("/synthesize", synthesize)
     app.router.add_options("/{tail:.*}", lambda request: web.Response(status=204))
     return app

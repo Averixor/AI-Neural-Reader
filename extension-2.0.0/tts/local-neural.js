@@ -14,6 +14,16 @@
     return SUPPORTED_LANGUAGES.includes(normalizeLanguage(language));
   }
 
+  function resolveVoiceId(languageOrVoice, languageHint = "") {
+    if (catalog?.BY_VOICE_ID?.[languageOrVoice]) return languageOrVoice;
+    const language = normalizeLanguage(languageHint || languageOrVoice);
+    if (!language) return "";
+    if (catalog?.normalizeVoiceId) {
+      return catalog.normalizeVoiceId(languageOrVoice, language);
+    }
+    return catalog?.DEFAULT_VOICE_BY_LANGUAGE?.[language] || "";
+  }
+
   function bridge() {
     if (!globalThis.AI_NTTS_OFFSCREEN_BRIDGE) {
       throw new Error("Local Neural offscreen bridge is unavailable");
@@ -21,32 +31,42 @@
     return globalThis.AI_NTTS_OFFSCREEN_BRIDGE;
   }
 
-  async function status(language) {
+  async function status(language, voiceId = null) {
     const normalized = normalizeLanguage(language);
     if (!normalized) {
       return { ok: true, supported: false, packaged: false, state: "unsupported", language: normalized };
     }
-    return bridge().modelStatus(normalized);
+    const asVoice = catalog?.BY_VOICE_ID?.[voiceId] || catalog?.BY_VOICE_ID?.[language];
+    const resolved = asVoice?.voiceId
+      || resolveVoiceId(voiceId, normalized)
+      || catalog?.DEFAULT_VOICE_BY_LANGUAGE?.[normalized]
+      || normalized;
+    return bridge().modelStatus(resolved);
   }
 
-  async function isModelReady(language) {
-    const result = await status(language);
-    return Boolean(result?.ok && (result?.state === "ready" || result?.state === "packaged"));
+  async function isModelReady(language, voiceId = null) {
+    const result = await status(language, voiceId);
+    return Boolean(result?.ok && result?.state === "ready");
   }
 
-  async function prepareModel(language) {
-    const normalized = normalizeLanguage(language);
-    if (!normalized) {
-      return { ok: false, supported: false, state: "unsupported", language: normalized };
+  async function prepareModel(languageOrVoice, voiceId = null) {
+    const asLanguageVoice = catalog?.BY_VOICE_ID?.[languageOrVoice];
+    const asExplicitVoice = catalog?.BY_VOICE_ID?.[voiceId];
+    const asVoice = asExplicitVoice || asLanguageVoice;
+    const language = asVoice ? asVoice.language : normalizeLanguage(languageOrVoice);
+    if (!language) {
+      return { ok: false, supported: false, state: "unsupported", language: languageOrVoice };
     }
-    const voiceId = catalog?.DEFAULT_VOICE_BY_LANGUAGE?.[normalized];
-    if (voiceId && globalThis.AI_NTTS_VOICE_PACKAGE_MANAGER) {
-      const pkg = await AI_NTTS_VOICE_PACKAGE_MANAGER.ensureReady(voiceId);
+    const resolved = asVoice?.voiceId
+      || resolveVoiceId(voiceId || languageOrVoice, language)
+      || catalog?.DEFAULT_VOICE_BY_LANGUAGE?.[language];
+    if (resolved && globalThis.AI_NTTS_VOICE_PACKAGE_MANAGER) {
+      const pkg = await AI_NTTS_VOICE_PACKAGE_MANAGER.ensureReady(resolved);
       if (!pkg.ok && pkg.state !== "ready") {
-        return { ok: false, state: pkg.state || "error", language: normalized, error: pkg.error };
+        return { ok: false, state: pkg.state || "error", language, voiceId: resolved, error: pkg.error };
       }
     }
-    return bridge().prepareModel(normalized);
+    return bridge().prepareModel(resolved || language);
   }
 
   async function speak(text, opts = {}, tabId = null) {
@@ -54,7 +74,7 @@
     if (!language) {
       return { ok: false, error: "Local Neural language unsupported", errorCode: "unsupported_language" };
     }
-    const voiceId = catalog?.normalizeVoiceId?.(opts.voice, language) || opts.voice;
+    const voiceId = resolveVoiceId(opts.voice, language) || opts.voice;
     if (voiceId && globalThis.AI_NTTS_VOICE_PACKAGE_MANAGER) {
       const ready = await AI_NTTS_VOICE_PACKAGE_MANAGER.status(voiceId);
       if (ready.state !== "ready") {

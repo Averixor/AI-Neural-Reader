@@ -228,7 +228,6 @@
       panel.querySelector(".ai-ntts-setup-command").textContent = installCommand;
     }
     panel.hidden = false;
-    openSetupOptions();
   }
 
   function handleInvalidatedContext(error, controls = null) {
@@ -240,26 +239,39 @@
     return true;
   }
 
-  function friendlyPlaybackError(error) {
+  function friendlyPlaybackError(error, platformGuide = null) {
     const message = String(error?.message || error || "");
     if (/no_system_voice|System voice unavailable/i.test(message)) {
-      return "Системний голос для цієї мови недоступний.";
+      return "Системний голос для цієї мови недоступний. Відкрийте Settings і завантажте Local Neural пакет.";
     }
-    if (/Local Neural|local_neural|model|WASM|ONNX|phonem/i.test(message)) {
-      return `Не вдалося підготувати Local Neural: ${message}. Перевірте статус у Settings і перезапустіть Chrome.`;
+    if (/Local Neural|local_neural|model|WASM|ONNX|phonem|package_missing|playback_timeout/i.test(message)) {
+      return `Не вдалося підготувати Local Neural: ${message}. Перевірте статус голосу в Settings.`;
     }
     if (/No TTS backend|no_tts_backend/i.test(message)) {
-      return "Для цієї мови немає системного голосу. Local Neural у комплекті підтримує українську та російську.";
+      return "Немає доступного бекенда TTS. Перевірте System TTS або завантажте Local Neural у Settings.";
     }
+    if (!settings.legacyHelperEnabled) {
+      if (/Failed to fetch|NetworkError|ERR_CONNECTION|unreachable/i.test(message)) {
+        return "Не вдалося завантажити голос або підготувати озвучення. Відкрийте Settings і перевірте статус пакетів.";
+      }
+      if (/premium required/i.test(message)) {
+        return "Ця мова входить у Premium. Відкрийте Settings і активуйте ліцензію.";
+      }
+      return message;
+    }
+    const guide = platformGuide || {};
+    const osName = guide.osName || "вашій ОС";
+    const tokenPath = guide.tokenPath || "~/.config/ai-tts-helper/token";
+    const terminalName = guide.terminalName || "терміналі";
     const state = helperIssueState(error);
     if (state === "unreachable") {
-      return "Локальна служба не встановлена або не запущена. Відкрили інструкцію — виконайте команду в терміналі Linux, потім під’єднайте token у Settings.";
+      return `Локальна служба не встановлена або не запущена (${osName}). Відкрийте інструкцію в панелі — виконайте команду в ${terminalName}, потім під’єднайте token у Settings.`;
     }
     if (state === "unpaired") {
       return "Служба працює, але token ще не під’єднано. Вставте pairing token у Settings і натисніть «Під’єднати».";
     }
     if (state === "unauthorized") {
-      return "Збережений token відхилено. Скопіюйте актуальний token з ~/.config/ai-tts-helper/token і під’єднайте знову.";
+      return `Збережений token відхилено. Скопіюйте актуальний token з ${tokenPath} і під’єднайте знову.`;
     }
     if (/premium required/i.test(message)) {
       return "Ця мова входить у Premium. Відкрийте Settings і активуйте ліцензію.";
@@ -550,17 +562,24 @@
         this.resetLocalState(failedControls, "error", "Оновіть сторінку");
         return;
       }
-      const message = friendlyPlaybackError(error);
       const state = helperIssueState(error);
-      if (
-        settings.legacyHelperEnabled &&
-        state !== "other" &&
-        !/no_system_voice|System voice unavailable|Local Neural|local_neural/i.test(rawMessage)
-      ) {
-        showSetupPanel(state);
+      const applyFailure = (message, platformGuide = null) => {
+        if (
+          settings.legacyHelperEnabled &&
+          state !== "other" &&
+          !/no_system_voice|System voice unavailable|Local Neural|local_neural|package_missing/i.test(rawMessage)
+        ) {
+          showSetupPanel(state);
+        }
+        const text = friendlyPlaybackError(error, platformGuide) || message;
+        showToast(`Помилка озвучування: ${text}`, "error");
+        this.resetLocalState(failedControls, "error", text);
+      };
+      if (settings.legacyHelperEnabled) {
+        currentPlatformGuide().then((guide) => applyFailure(rawMessage, guide)).catch(() => applyFailure(rawMessage));
+        return;
       }
-      showToast(`Помилка озвучування: ${message}`, "error");
-      this.resetLocalState(failedControls, "error", message);
+      applyFailure(rawMessage);
     }
   }
 
@@ -711,8 +730,8 @@
     settings = shared.normalizeSettings(stored);
     scanMessages(false);
     setTimeout(() => {
-      scanMessages(false);
       autoReadReady = true;
+      scanMessages(true);
     }, 2500);
   });
 
@@ -721,6 +740,10 @@
     const patch = {};
     for (const [key, change] of Object.entries(changes)) patch[key] = change.newValue;
     settings = shared.normalizeSettings({ ...settings, ...patch });
+    if (Object.prototype.hasOwnProperty.call(changes, "autoRead")) {
+      scheduleScan();
+      if (settings.autoRead && autoReadReady) scanMessages(true);
+    }
   });
 
   const pageObserver = new MutationObserver(scheduleScan);

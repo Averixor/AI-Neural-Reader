@@ -10,6 +10,26 @@
   let activeVoice = null;
   let activeLoad = null;
   let inferenceQueue = Promise.resolve();
+  let synthesisGeneration = 0;
+
+  async function sha256Hex(buffer) {
+    const digest = await crypto.subtle.digest("SHA-256", buffer);
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function deleteCachedPackage(packageId) {
+    const db = await openPackageDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, "readwrite");
+      tx.objectStore(DB_STORE).delete(packageId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("IndexedDB delete failed"));
+    });
+  }
+
+  function cancelSynthesis() {
+    synthesisGeneration += 1;
+  }
 
   if (!globalThis.ort?.InferenceSession
     || typeof globalThis.AI_NTTS_RU_G2P?.phonemize !== "function"
@@ -62,21 +82,36 @@
 
     const cached = await readCachedPackage(entry.packageId);
     if (cached?.modelBuffer && cached?.configBuffer) {
-      return Object.freeze({
-        voiceId: entry.voiceId,
-        language: entry.language,
-        packageId: entry.packageId,
-        modelId: entry.piper.modelId,
-        modelBuffer: cached.modelBuffer,
-        configBuffer: cached.configBuffer,
-        modelPath: null,
-        configPath: null,
-        speakerId: null,
-        directText: false,
-        phonemeMode: entry.phonemeMode,
-        espeakVoice: entry.espeakVoice || entry.language,
-        source: "cache"
-      });
+      const modelOk = cached.modelId === entry.piper.modelId
+        && cached.packageId === entry.packageId;
+      let hashOk = true;
+      try {
+        const modelHash = await sha256Hex(cached.modelBuffer);
+        const jsonHash = await sha256Hex(cached.configBuffer);
+        hashOk = modelHash === String(entry.piper.sha256 || "").toLowerCase()
+          && jsonHash === String(entry.piper.jsonSha256 || "").toLowerCase();
+      } catch (_error) {
+        hashOk = false;
+      }
+      if (!modelOk || !hashOk) {
+        await deleteCachedPackage(entry.packageId).catch(() => undefined);
+      } else {
+        return Object.freeze({
+          voiceId: entry.voiceId,
+          language: entry.language,
+          packageId: entry.packageId,
+          modelId: entry.piper.modelId,
+          modelBuffer: cached.modelBuffer,
+          configBuffer: cached.configBuffer,
+          modelPath: null,
+          configPath: null,
+          speakerId: null,
+          directText: false,
+          phonemeMode: entry.phonemeMode,
+          espeakVoice: entry.espeakVoice || entry.language,
+          source: "cache"
+        });
+      }
     }
 
     const bundled = catalog.bundledDescriptor(entry.voiceId);
@@ -365,11 +400,13 @@
     return run;
   }
 
-  async function prepare(languageOrVoice) {
-    const asVoice = catalog.BY_VOICE_ID[languageOrVoice];
+  async function prepare(languageOrVoice, explicitVoiceId = null) {
+    const preferred = explicitVoiceId || languageOrVoice;
+    const asVoice = catalog.BY_VOICE_ID[preferred] || catalog.BY_VOICE_ID[languageOrVoice];
     const voiceId = asVoice
       ? asVoice.voiceId
-      : catalog.DEFAULT_VOICE_BY_LANGUAGE[normalizeLanguage(languageOrVoice)];
+      : catalog.normalizeVoiceId?.(explicitVoiceId || "", normalizeLanguage(languageOrVoice))
+        || catalog.DEFAULT_VOICE_BY_LANGUAGE[normalizeLanguage(languageOrVoice)];
     if (!voiceId) return { ok: false, state: "unsupported", language: languageOrVoice };
     const voice = await withInferenceLock(() => loadVoice(voiceId));
     return {
@@ -383,13 +420,23 @@
 
   async function synthesize(text, options = {}) {
     const voiceId = resolveVoiceId(options);
+    const generation = synthesisGeneration;
     return withInferenceLock(async () => {
+      if (generation !== synthesisGeneration) {
+        throw new Error("cancelled");
+      }
       const voice = await loadVoice(voiceId);
       const chunks = splitText(text);
       if (!chunks.length) throw new Error("Local Neural received empty text");
       const parts = [];
       for (const chunk of chunks) {
+        if (generation !== synthesisGeneration) {
+          throw new Error("cancelled");
+        }
         parts.push(await inferChunk(voice, chunk, options));
+      }
+      if (generation !== synthesisGeneration) {
+        throw new Error("cancelled");
       }
       const sampleRate = Number(voice.config.audio?.sample_rate) || 22050;
       return {
@@ -402,13 +449,16 @@
     });
   }
 
-  async function status(languageOrVoice) {
-    const asVoice = catalog.BY_VOICE_ID[languageOrVoice];
+  async function status(languageOrVoice, explicitVoiceId = null) {
+    const preferred = explicitVoiceId || languageOrVoice;
+    const asVoice = catalog.BY_VOICE_ID[preferred] || catalog.BY_VOICE_ID[languageOrVoice];
     const language = asVoice ? asVoice.language : normalizeLanguage(languageOrVoice);
     if (!isSupported(language)) {
       return { ok: true, supported: false, state: "unsupported", language };
     }
-    const voiceId = asVoice?.voiceId || catalog.DEFAULT_VOICE_BY_LANGUAGE[language];
+    const voiceId = asVoice?.voiceId
+      || catalog.normalizeVoiceId?.(explicitVoiceId || "", language)
+      || catalog.DEFAULT_VOICE_BY_LANGUAGE[language];
     const descriptor = await resolveDescriptor(voiceId);
     if (activeVoice?.voiceId === voiceId) {
       return {
@@ -449,6 +499,7 @@
     isSupported,
     prepare,
     synthesize,
+    cancelSynthesis,
     status,
     splitText,
     resolveDescriptor,

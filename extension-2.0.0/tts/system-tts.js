@@ -29,7 +29,9 @@
     voicesCacheAt = 0;
   }
 
-  if (chrome.ttsEngine?.onVoicesChanged?.addListener) {
+  if (chrome.tts?.onVoicesChanged?.addListener) {
+    chrome.tts.onVoicesChanged.addListener(invalidateVoices);
+  } else if (chrome.ttsEngine?.onVoicesChanged?.addListener) {
     chrome.ttsEngine.onVoicesChanged.addListener(invalidateVoices);
   }
 
@@ -78,7 +80,12 @@
   }
 
   async function speak(text, opts = {}) {
-    await chrome.tts.speak(String(text || ""), buildSpeakOptions(opts));
+    try {
+      await chrome.tts.speak(String(text || ""), buildSpeakOptions(opts));
+    } catch (error) {
+      invalidateVoices();
+      throw error;
+    }
   }
 
   function pause() {

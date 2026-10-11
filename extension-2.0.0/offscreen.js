@@ -50,6 +50,9 @@
   }
 
   function stopCurrent(shouldNotify = true, reason = "cancelled") {
+    if (typeof AI_NTTS_PIPER?.cancelSynthesis === "function") {
+      AI_NTTS_PIPER.cancelSynthesis();
+    }
     if (!current) return false;
     const entry = current;
     current = null;
@@ -79,12 +82,12 @@
     };
   }
 
-  function helperHeaders(settings) {
+  function helperHeaders(settings, { premiumValidated = false } = {}) {
     const headers = {
       "Content-Type": "application/json",
       "X-AI-TTS-Token": settings.token
     };
-    if (settings.premiumLicense.length >= 32) {
+    if (premiumValidated && settings.premiumLicense) {
       headers["X-AI-TTS-Premium"] = settings.premiumLicense;
     }
     return headers;
@@ -95,7 +98,11 @@
     if (!settings.enabled) throw new Error("Legacy Helper is disabled");
     if (settings.token.length < 32) throw new Error("Legacy Helper is not paired");
     const language = String(opts.language || "");
-    if (language && !AI_NTTS_SHARED.isFreeLanguage(language) && settings.premiumLicense.length < 32) {
+    let premiumValidated = false;
+    if (typeof AI_NTTS_PREMIUM?.validateLicense === "function" && settings.premiumLicense) {
+      premiumValidated = await AI_NTTS_PREMIUM.validateLicense(settings.premiumLicense);
+    }
+    if (language && !AI_NTTS_SHARED.isFreeLanguage(language) && !premiumValidated) {
       throw new Error(AI_NTTS_SHARED.premiumRequiredMessage(language));
     }
     const payload = {
@@ -121,7 +128,7 @@
     try {
       const response = await fetch(`${AI_NTTS_CONFIG.serviceBaseUrl}/synthesize`, {
         method: "POST",
-        headers: helperHeaders(settings),
+        headers: helperHeaders(settings, { premiumValidated }),
         body: JSON.stringify(payload),
         signal: controller.signal,
         cache: "no-store"
@@ -279,34 +286,44 @@
     return { ok: true, value: speed };
   }
 
-  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.target !== "ai-ntts-offscreen") return false;
+    if (sender?.id !== chrome.runtime.id || sender.tab) {
+      sendResponse({ ok: false, error: "forbidden" });
+      return false;
+    }
     if (message.command === "model-status") {
-      Promise.resolve(AI_NTTS_PIPER.status(message.language))
+      const target = message.voiceId || message.language;
+      Promise.resolve(AI_NTTS_PIPER.status(target))
         .then(sendResponse)
         .catch((error) => sendResponse({
           ok: false,
-          supported: AI_NTTS_PIPER.isSupported(message.language),
+          supported: AI_NTTS_PIPER.isSupported(message.language || message.voiceId),
           state: "error",
           language: String(message.language || ""),
+          voiceId: String(message.voiceId || ""),
           error: errorText(error)
         }));
       return true;
     }
     if (message.command === "prepare-model") {
-      AI_NTTS_PIPER.prepare(message.language)
+      const target = message.voiceId || message.language;
+      AI_NTTS_PIPER.prepare(target)
         .then(sendResponse)
         .catch((error) => sendResponse({
           ok: false,
-          supported: AI_NTTS_PIPER.isSupported(message.language),
+          supported: AI_NTTS_PIPER.isSupported(message.language || message.voiceId),
           state: "error",
           language: String(message.language || ""),
+          voiceId: String(message.voiceId || ""),
           error: errorText(error)
         }));
       return true;
     }
     if (message.command === "speak-buffer") {
-      speakBuffer(message).then(sendResponse);
+      speakBuffer(message)
+        .then(sendResponse)
+        .catch((error) => sendResponse({ ok: false, error: errorText(error) }));
       return true;
     }
     if (message.command === "pause") {

@@ -154,14 +154,29 @@
     const systemLanguages = Object.entries(system.byLanguage || {})
       .filter(([, ok]) => ok)
       .map(([lang]) => lang.toUpperCase());
-    const localStates = localNeural.byLanguage || {};
-    const ruReady = ["ready", "packaged"].includes(localStates.ru?.state)
-      || voicePackages.byVoiceId?.["ru-RU-DariyaNeural"]?.state === "ready";
+    const selectedUk = readVoiceField("voiceUk");
+    const selectedRu = readVoiceField("voiceRu");
+    const selectedReady = [
+      ["uk", selectedUk],
+      ["ru", selectedRu]
+    ].some(([language, voiceId]) => {
+      if (!voiceId) return false;
+      const pkg = voicePackages.byVoiceId?.[voiceId];
+      if (pkg?.state === "ready" || pkg?.source === "bootstrap") return true;
+      const neural = localNeural.byLanguage?.[language];
+      return Boolean(
+        neural
+        && neural.voiceId === voiceId
+        && (neural.state === "ready" || neural.state === "packaged")
+      );
+    });
+    const ukSystem = Boolean(system.byLanguage?.uk);
+    const ruSystem = Boolean(system.byLanguage?.ru);
     renderModelStatus(localNeural, voicePackages);
     renderVoicePackageStates(voicePackages, lastPremiumActive);
     const anyDownloading = Object.values(voicePackages.byVoiceId || {}).some((s) => s.state === "downloading");
     setReadyPolling(anyDownloading);
-    if (system.anyVoice || ruReady) {
+    if (system.anyVoice || selectedReady || ukSystem || ruSystem) {
       dot.className = "dot ok";
       title.textContent = "Базове озвучування готово";
       detail.textContent = lastPremiumActive
@@ -171,7 +186,7 @@
     }
     dot.className = "dot error";
     title.textContent = "Потрібна перевірка Local Neural / System TTS";
-    detail.textContent = localNeural.error || "Немає System TTS і bundled RU. Завантажте HQ-пакет або перевірте Chrome voices.";
+    detail.textContent = localNeural.error || "Немає System TTS і готового обраного голосу. Завантажте HQ-пакет або перевірте Chrome voices.";
   }
 
   function renderVoicePackageStates(voicePackages = {}, premiumActive = lastPremiumActive) {
@@ -229,12 +244,14 @@
     const label = document.getElementById("voice-download-label");
     const cancel = document.getElementById("voice-download-cancel");
     if (!banner || !label || !cancel) return;
-    if (!activeDownload) {
+    if (!activeDownload?.voiceId) {
       banner.hidden = true;
-      cancel.disabled = false;
+      cancel.dataset.voice = "";
+      cancel.disabled = true;
       return;
     }
     banner.hidden = false;
+    cancel.disabled = false;
     label.textContent = `Завантажую обраний голос… ${activeDownload.progress}% (~${activeDownload.mb} МБ)`;
     cancel.dataset.voice = activeDownload.voiceId;
   }
@@ -311,18 +328,23 @@
       const voiceField = language === "uk" ? "voiceUk" : "voiceRu";
       const selectedVoiceId = readVoiceField(voiceField);
       const selectedPkg = selectedVoiceId ? byVoiceId[selectedVoiceId] : null;
+      const selectedIsBootstrap = selectedPkg?.source === "bootstrap";
       const labels = language === "uk"
         ? {
             ready: "Обраний голос готовий · Local Neural пріоритетний",
             preparing: "Готую обраний голос у пам’яті…",
-            packaged: "Обраний голос готовий (RU ♀ у комплекті)",
+            packaged: "Обраний голос зібраний локально / готовий до підготовки",
             download: "Обраний голос не завантажено — оберіть у «Голоси»",
             error: `Помилка: ${state.error || "модель недоступна"}`
           }
         : {
-            ready: "Выбранный голос готов · Local Neural приоритетный",
+            ready: selectedIsBootstrap
+              ? "Выбранный голос готов (RU ♀ в комплекте)"
+              : "Выбранный голос готов · Local Neural приоритетный",
             preparing: "Готовлю выбранный голос в памяти…",
-            packaged: "Выбранный голос готов (RU ♀ в комплекте)",
+            packaged: selectedIsBootstrap
+              ? "Выбранный голос готов (RU ♀ в комплекте)"
+              : "Выбранный голос собран локально / готов к подготовке",
             download: "Выбранный голос не загружен — выберите в «Голоса»",
             error: `Ошибка: ${state.error || "модель недоступна"}`
           };
@@ -468,7 +490,9 @@
       const steps = Array.isArray(guide.setupSteps) ? guide.setupSteps : [];
       setupSteps.replaceChildren(...steps.map((step, index) => {
         const item = document.createElement("li");
-        item.innerHTML = `<strong>Крок ${index + 1}.</strong> ${step}`;
+        const strong = document.createElement("strong");
+        strong.textContent = `Крок ${index + 1}. `;
+        item.append(strong, document.createTextNode(String(step || "")));
         return item;
       }));
     }
@@ -639,8 +663,16 @@
       }
       return;
     }
+    elements.legacyHelperEnabled.checked = true;
+    await chrome.storage.local.set({
+      legacyHelperEnabled: true,
+      helperDisabled: false
+    });
     result.className = "hint ok";
-    result.textContent = "Локальну службу під’єднано. Токен зберігається лише у цьому профілі Chrome.";
+    result.textContent = "Локальну службу під’єднано. Legacy Helper увімкнено. Токен зберігається лише у цьому профілі Chrome.";
+    await chrome.runtime.sendMessage({
+      type: "AI_NTTS_REGISTER_HELPER_ORIGIN"
+    }).catch(() => undefined);
     await checkService();
   }
 
@@ -832,8 +864,20 @@
     if (refreshReady) refreshReady.addEventListener("click", refreshReadyStatus);
     const cancelDownloadBtn = document.getElementById("voice-download-cancel");
     if (cancelDownloadBtn) {
-      cancelDownloadBtn.addEventListener("click", () => {
-        cancelVoiceDownload(cancelDownloadBtn.dataset.voice || readVoiceField("voiceUk") || readVoiceField("voiceRu"));
+      cancelDownloadBtn.addEventListener("click", async () => {
+        let voiceId = cancelDownloadBtn.dataset.voice || "";
+        if (!voiceId) {
+          const summary = await chrome.runtime.sendMessage({ type: "AI_NTTS_VOICE_PACKAGE_SUMMARY" }).catch(() => null);
+          const downloading = Object.entries(summary?.byVoiceId || {})
+            .filter(([, state]) => state?.state === "downloading")
+            .map(([id]) => id);
+          voiceId = downloading.length === 1 ? downloading[0] : "";
+        }
+        if (!voiceId) {
+          cancelDownloadBtn.disabled = true;
+          return;
+        }
+        cancelVoiceDownload(voiceId);
       });
     }
     for (const language of ["uk", "ru"]) {
@@ -842,18 +886,19 @@
         const result = document.getElementById("model-result");
         button.disabled = true;
         result.className = "hint";
-        const voiceId = language === "uk" ? "uk-UA-PolinaNeural" : "ru-RU-DariyaNeural";
+        const voiceField = language === "uk" ? "voiceUk" : "voiceRu";
+        const voiceId = readVoiceField(voiceField);
         result.textContent = language === "uk"
-          ? "Завантажую / готую український HQ-пакет…"
-          : "Готовлю русскую Local Neural…";
+          ? "Завантажую / готую обраний український голос…"
+          : "Загружаю / готовлю выбранный русский голос…";
         try {
-          if (language === "uk") {
-            const pkg = await ensureSelectedVoicePackage(voiceId);
-            if (!pkg?.ok && pkg?.state !== "ready") throw new Error(pkg?.error || "UA package download failed");
-          }
+          if (!voiceId) throw new Error("voice not selected");
+          const pkg = await ensureSelectedVoicePackage(voiceId);
+          if (!pkg?.ok && pkg?.state !== "ready") throw new Error(pkg?.error || "package download failed");
           const response = await chrome.runtime.sendMessage({
             type: "AI_NTTS_PREPARE_LOCAL_NEURAL",
-            language
+            language,
+            voiceId
           });
           if (!response?.ok) throw new Error(response?.error || "model preparation failed");
           result.className = "hint ok";

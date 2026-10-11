@@ -152,12 +152,20 @@ try:
 except (FileNotFoundError, json.JSONDecodeError):
     config = {}
 
+origins = config.get("allowed_extension_origins") or []
+if not isinstance(origins, list):
+    origins = []
 config.update({
     "host": "127.0.0.1",
     "port": int(config.get("port", 8765)),
     "token_file": str(token_path),
     "premium_allowlist_file": str(token_path.parent / "premium-allowlist.txt"),
-    "enable_stats_endpoint": bool(config.get("enable_stats_endpoint", True)),
+    "allowed_extension_origins": [
+        str(origin).strip()
+        for origin in origins
+        if str(origin).strip().startswith("chrome-extension://")
+    ],
+    "enable_stats_endpoint": bool(config.get("enable_stats_endpoint", False)),
     "default_language": config.get("default_language", "uk"),
     "request_timeout_seconds": 22,
     "edge_attempts": 1,
@@ -248,7 +256,6 @@ fi
 printf '%s\n' \
   "AI Neural Reader helper 1.1.0 is installed on macOS." \
   "Token file: $token_file" \
+  "Read token (keep it private): cat $token_file" \
   "Uninstall command: $app_dir/uninstall-macos.sh" \
-  "Pairing token (keep it private and paste it into extension Settings):"
-tr -d '\n' <"$token_file"
-printf '\n'
+  "Paste the token into extension Settings → pair → Legacy Helper enables automatically."

@@ -1,12 +1,18 @@
 const GIST_ID = "e5b5ce0cd67d6480cd79d481f0f6de4d";
 const GIST_API = `https://api.github.com/gists/${GIST_ID}`;
 const GIST_RAW = `https://gist.githubusercontent.com/Averixor/${GIST_ID}/raw`;
+/** SHA-256 of helper-service-1.1.0/install-helper*.{sh,ps1} — bump when bootstrap changes. */
+const HELPER_BOOTSTRAP_SHA256 = Object.freeze({
+  linux: "e5fee52cbffbf6ffa9940d7eaa2f004caafabdc8ba8c30b38ce5c6eaa2b6beef",
+  macos: "efa2f0fe5de4b29a21a4ec740579be616deb8dacb2b85a6274b16d9b51eb0655",
+  windows: "f5c1b85026a6848b45b0ebfa91398cf56ccfadd93d59d3569b238291d21fcadb"
+});
 const LINUX_HELPER_INSTALL =
-  `ver=$(curl -sf ${GIST_API}/commits | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4) && curl -fL -o /tmp/ai-neural-reader-install-helper.sh "${GIST_RAW}/$ver/install-helper.sh" && sh /tmp/ai-neural-reader-install-helper.sh`;
+  `ver=$(curl -sf ${GIST_API}/commits | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4) && curl -fL -o /tmp/ai-neural-reader-install-helper.sh "${GIST_RAW}/$ver/install-helper.sh" && echo "${HELPER_BOOTSTRAP_SHA256.linux}  /tmp/ai-neural-reader-install-helper.sh" | sha256sum -c - && sh /tmp/ai-neural-reader-install-helper.sh`;
 const MACOS_HELPER_INSTALL =
-  `ver=$(curl -sf ${GIST_API}/commits | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4) && curl -fL -o /tmp/ai-neural-reader-install-helper-macos.sh "${GIST_RAW}/$ver/install-helper-macos.sh" && bash /tmp/ai-neural-reader-install-helper-macos.sh`;
+  `ver=$(curl -sf ${GIST_API}/commits | grep -o '"version": "[^"]*"' | head -1 | cut -d'"' -f4) && curl -fL -o /tmp/ai-neural-reader-install-helper-macos.sh "${GIST_RAW}/$ver/install-helper-macos.sh" && echo "${HELPER_BOOTSTRAP_SHA256.macos}  /tmp/ai-neural-reader-install-helper-macos.sh" | shasum -a 256 -c - && bash /tmp/ai-neural-reader-install-helper-macos.sh`;
 const WINDOWS_HELPER_INSTALL =
-  `powershell -NoProfile -ExecutionPolicy Bypass -Command "$ver=(Invoke-RestMethod '${GIST_API}/commits')[0].version; $p=$env:TEMP\\ai-neural-reader-install-helper.ps1; Invoke-WebRequest -Uri '${GIST_RAW}/$ver/install-helper.ps1' -OutFile $p; & $p"`;
+  `powershell -NoProfile -ExecutionPolicy Bypass -Command "$ver=(Invoke-RestMethod '${GIST_API}/commits')[0].version; $p=$env:TEMP\\ai-neural-reader-install-helper.ps1; Invoke-WebRequest -Uri '${GIST_RAW}/$ver/install-helper.ps1' -OutFile $p; $h=(Get-FileHash $p -Algorithm SHA256).Hash.ToLower(); if($h -ne '${HELPER_BOOTSTRAP_SHA256.windows}'){ throw \"Bootstrap SHA-256 mismatch: $h\" }; & $p"`;
 
 globalThis.AI_NTTS_CONFIG = Object.freeze({
   serviceBaseUrl: "http://127.0.0.1:8765",
@@ -19,7 +25,8 @@ globalThis.AI_NTTS_CONFIG = Object.freeze({
   ]),
   helperSetupUrl: "https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d",
   helperGistRawBase: GIST_RAW,
-  helperGistId: GIST_ID
+  helperGistId: GIST_ID,
+  helperBootstrapSha256: HELPER_BOOTSTRAP_SHA256
 });
 
 globalThis.AI_NTTS_PLATFORM_GUIDES = Object.freeze({

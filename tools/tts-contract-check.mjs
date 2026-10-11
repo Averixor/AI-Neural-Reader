@@ -137,10 +137,12 @@ async function testBackendSelection() {
   const state = {
     localSupported: true,
     localState: "packaged",
+    voiceStates: {},
     systemVoice: false,
     helper: false,
     premiumActive: false,
-    prepCalls: 0
+    prepCalls: 0,
+    prepVoices: []
   };
   const context = makeContext({
     AI_NTTS_SHARED: {
@@ -155,15 +157,20 @@ async function testBackendSelection() {
       speak: async () => ({ ok: true, backend: "local-neural", sessionId: "local" })
     },
     AI_NTTS_MODEL_MANAGER: {
-      status: async () => ({
-        ok: state.localState !== "error",
-        supported: state.localSupported,
-        packaged: state.localSupported,
-        state: state.localState,
-        error: state.localState === "error" ? "model failed" : ""
-      }),
-      startBackgroundPrep: async () => {
+      status: async (_language, voiceId = null) => {
+        const resolvedState = (voiceId && state.voiceStates[voiceId]) || state.localState;
+        return {
+          ok: resolvedState !== "error",
+          supported: state.localSupported,
+          packaged: state.localSupported,
+          state: resolvedState,
+          voiceId: voiceId || "",
+          error: resolvedState === "error" ? "model failed" : ""
+        };
+      },
+      startBackgroundPrep: async (_language, voiceId = null) => {
         state.prepCalls += 1;
+        if (voiceId) state.prepVoices.push(voiceId);
         return { ok: true };
       }
     },
@@ -197,29 +204,59 @@ async function testBackendSelection() {
   state.helper = false;
 
   state.localState = "packaged";
-  assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend, "local-neural");
-  assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend, "local-neural");
-  assert.equal(state.prepCalls, 0, "packaged UA/RU must not fall back to System TTS");
+  state.systemVoice = true;
+  state.prepCalls = 0;
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
+    "system",
+    "packaged but not ready UA/RU must use System TTS when a system voice exists"
+  );
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend,
+    "system",
+    "packaged UA must prefer System TTS over Local Neural prep"
+  );
+  assert(state.prepCalls >= 1, "background prep may warm neural while on System TTS");
 
   state.systemVoice = false;
-  assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend, "local-neural");
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend,
+    "local-neural",
+    "without System TTS, packaged UA uses Local Neural prep path"
+  );
 
   state.localState = "preparing";
+  state.systemVoice = true;
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
+    "system",
+    "preparing UA/RU must fall back to System TTS when available"
+  );
+
+  state.systemVoice = false;
   state.helper = true;
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
-    "local-neural",
-    "UA/RU stay on Local Neural while preparing (no System TTS fallback)"
+    "legacy",
+    "without System TTS, Legacy Helper beats Local Neural prep path"
   );
 
   state.helper = false;
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
     "local-neural",
-    "paired-but-disabled helper must not override Local Neural preparation path"
+    "without System TTS or helper, preparing uses Local Neural prep path"
   );
 
   state.localState = "error";
+  state.systemVoice = true;
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
+    "system",
+    "neural error must fall back to System TTS when available"
+  );
+
+  state.systemVoice = false;
   state.helper = true;
   assert.equal((await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend, "legacy");
 
@@ -260,31 +297,324 @@ async function testBackendSelection() {
   });
   assert.equal(blocked.ok, false);
   assert.equal(blocked.errorCode, "premium_required");
+
+  state.localSupported = true;
+  state.systemVoice = true;
+  state.helper = false;
+  state.premiumActive = false;
+  state.voiceStates = {
+    "ru-RU-DariyaNeural": "ready",
+    "ru-RU-DmitryNeural": "download",
+    "uk-UA-PolinaNeural": "ready",
+    "uk-UA-OstapNeural": "download"
+  };
+  state.localState = "download";
+  state.prepCalls = 0;
+  state.prepVoices = [];
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru", "ru-RU-DariyaNeural")).backend,
+    "local-neural",
+    "ready female RU uses Local Neural"
+  );
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru", "ru-RU-DmitryNeural")).backend,
+    "system",
+    "male RU not ready must fall back to System TTS"
+  );
+  assert(state.prepVoices.includes("ru-RU-DmitryNeural"), "background prep must target selected male voice");
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk", "uk-UA-OstapNeural")).backend,
+    "system",
+    "male UA not ready must fall back to System TTS"
+  );
 }
 
 async function testConcurrentModelState() {
   const local = makeStorageArea();
   const context = makeContext({
     chrome: { storage: { local } },
+    AI_NTTS_VOICE_CATALOG: {
+      BY_VOICE_ID: {
+        "uk-UA-PolinaNeural": { voiceId: "uk-UA-PolinaNeural", language: "uk" },
+        "uk-UA-OstapNeural": { voiceId: "uk-UA-OstapNeural", language: "uk" },
+        "ru-RU-DariyaNeural": { voiceId: "ru-RU-DariyaNeural", language: "ru" },
+        "ru-RU-DmitryNeural": { voiceId: "ru-RU-DmitryNeural", language: "ru" }
+      },
+      DEFAULT_VOICE_BY_LANGUAGE: {
+        uk: "uk-UA-PolinaNeural",
+        ru: "ru-RU-DariyaNeural"
+      },
+      normalizeVoiceId: (voiceId, language) => voiceId
+        || (language === "uk" ? "uk-UA-PolinaNeural" : language === "ru" ? "ru-RU-DariyaNeural" : "")
+    },
+    AI_NTTS_SHARED: {
+      DEFAULT_SETTINGS: {
+        voiceUk: "uk-UA-PolinaNeural",
+        voiceRu: "ru-RU-DariyaNeural"
+      },
+      normalizeSettings: (raw) => raw,
+      voiceForLanguage: (settings, language) => (
+        language === "uk" ? settings.voiceUk : language === "ru" ? settings.voiceRu : ""
+      )
+    },
     AI_NTTS_LOCAL_NEURAL: {
       SUPPORTED_LANGUAGES: ["uk", "ru"],
       normalizeLanguage: (language) => (["uk", "ru"].includes(language) ? language : ""),
       isSupported: (language) => ["uk", "ru"].includes(language),
-      status: async (language) => ({ ok: true, supported: true, packaged: true, state: "packaged", language }),
-      prepareModel: async (language) => {
+      status: async (language, voiceId) => ({
+        ok: true,
+        supported: true,
+        packaged: true,
+        state: "packaged",
+        language,
+        voiceId: voiceId || `${language}-voice`
+      }),
+      prepareModel: async (language, voiceId) => {
         await new Promise((resolvePromise) => setTimeout(resolvePromise, language === "uk" ? 20 : 5));
-        return { ok: true, state: "ready", language, voiceId: `${language}-voice` };
+        return {
+          ok: true,
+          state: "ready",
+          language,
+          voiceId: voiceId || `${language}-voice`
+        };
       }
     }
   });
   load("tts/model-manager.js", context);
   await Promise.all([
-    context.AI_NTTS_MODEL_MANAGER.startBackgroundPrep("uk"),
-    context.AI_NTTS_MODEL_MANAGER.startBackgroundPrep("ru")
+    context.AI_NTTS_MODEL_MANAGER.startBackgroundPrep("uk", "uk-UA-PolinaNeural"),
+    context.AI_NTTS_MODEL_MANAGER.startBackgroundPrep("ru", "ru-RU-DariyaNeural")
   ]);
   const stored = await context.AI_NTTS_MODEL_MANAGER.readPrepState();
-  assert.equal(stored.uk.state, "ready");
-  assert.equal(stored.ru.state, "ready");
+  assert.equal(stored["uk:uk-UA-PolinaNeural"].state, "ready");
+  assert.equal(stored["ru:ru-RU-DariyaNeural"].state, "ready");
+
+  await Promise.all([
+    context.AI_NTTS_MODEL_MANAGER.startBackgroundPrep("uk", "uk-UA-PolinaNeural"),
+    context.AI_NTTS_MODEL_MANAGER.startBackgroundPrep("uk", "uk-UA-OstapNeural")
+  ]);
+  const afterGender = await context.AI_NTTS_MODEL_MANAGER.readPrepState();
+  assert.equal(afterGender["uk:uk-UA-PolinaNeural"].state, "ready");
+  assert.equal(afterGender["uk:uk-UA-OstapNeural"].state, "ready");
+  assert.notEqual(
+    afterGender["uk:uk-UA-PolinaNeural"].voiceId,
+    afterGender["uk:uk-UA-OstapNeural"].voiceId,
+    "female and male prep state must not overwrite each other"
+  );
+
+  local.values.voiceUk = "uk-UA-OstapNeural";
+  local.values.voiceRu = "ru-RU-DmitryNeural";
+  const summary = await context.AI_NTTS_MODEL_MANAGER.summary();
+  assert.equal(summary.byLanguage.uk.voiceId, "uk-UA-OstapNeural");
+  assert.equal(summary.byLanguage.ru.voiceId, "ru-RU-DmitryNeural");
+}
+
+function makeMemoryIndexedDb() {
+  const stores = new Map();
+  function store(name) {
+    if (!stores.has(name)) stores.set(name, new Map());
+    return stores.get(name);
+  }
+  return {
+    open(name, version) {
+      const request = {
+        result: null,
+        error: null,
+        onupgradeneeded: null,
+        onsuccess: null,
+        onerror: null
+      };
+      queueMicrotask(() => {
+        const db = {
+          objectStoreNames: { contains: (storeName) => stores.has(storeName) || storeName === "packages" },
+          createObjectStore(storeName) {
+            store(storeName);
+            return {};
+          },
+          transaction(storeName, mode) {
+            const data = store(storeName);
+            const tx = {
+              error: null,
+              oncomplete: null,
+              onerror: null,
+              objectStore() {
+                return {
+                  get(key) {
+                    const req = { result: data.has(key) ? data.get(key) : undefined, onsuccess: null, onerror: null };
+                    queueMicrotask(() => req.onsuccess?.());
+                    return req;
+                  },
+                  put(record) {
+                    data.set(record.packageId, record);
+                    return {};
+                  },
+                  delete(key) {
+                    data.delete(key);
+                    return {};
+                  }
+                };
+              }
+            };
+            queueMicrotask(() => {
+              if (mode) tx.oncomplete?.();
+            });
+            return tx;
+          }
+        };
+        store("packages");
+        request.result = db;
+        request.onupgradeneeded?.();
+        request.onsuccess?.();
+      });
+      return request;
+    }
+  };
+}
+
+async function testVoicePackageReadyValidation() {
+  const local = makeStorageArea({
+    voicePackageMeta: {
+      "uk-male-hq": { state: "ready", progress: 100, voiceId: "uk-UA-OstapNeural" }
+    }
+  });
+  const context = makeContext({
+    chrome: {
+      storage: { local },
+      runtime: { getURL: (path) => `https://extension.local/${path}` }
+    },
+    indexedDB: makeMemoryIndexedDb(),
+    crypto: {
+      randomUUID,
+      subtle: {
+        digest: async () => new Uint8Array(32).buffer
+      }
+    },
+    fetch: async () => ({ ok: false, status: 404 }),
+    AI_NTTS_SHARED: {
+      isFreeLanguage: (language) => ["uk", "ru"].includes(language),
+      premiumRequiredMessage: (language) => `Premium required for ${language}`
+    },
+    AI_NTTS_PREMIUM: { isActive: async () => true }
+  });
+  load("voice-catalog.js", context);
+  load("tts/voice-package-manager.js", context);
+  const vpm = context.AI_NTTS_VOICE_PACKAGE_MANAGER;
+
+  const emptyReady = await vpm.status("uk-UA-OstapNeural");
+  assert.equal(emptyReady.state, "download", "meta ready without IDB bytes must heal to download");
+  assert.equal(
+    local.values.voicePackageMeta["uk-male-hq"].state,
+    "download",
+    "stale ready meta must be rewritten to download"
+  );
+
+  const dbOpen = context.indexedDB.open("ai-ntts-voice-packages", 1);
+  await new Promise((resolvePromise) => {
+    dbOpen.onsuccess = () => resolvePromise();
+  });
+  const db = dbOpen.result;
+  await new Promise((resolvePromise, reject) => {
+    const tx = db.transaction("packages", "readwrite");
+    tx.objectStore("packages").put({
+      packageId: "uk-male-hq",
+      voiceId: "uk-UA-OstapNeural",
+      modelBuffer: new ArrayBuffer(0),
+      configBuffer: new ArrayBuffer(0)
+    });
+    tx.oncomplete = () => resolvePromise();
+    tx.onerror = () => reject(tx.error);
+  });
+  local.values.voicePackageMeta["uk-male-hq"] = {
+    state: "ready",
+    progress: 100,
+    voiceId: "uk-UA-OstapNeural"
+  };
+  const zeroLen = await vpm.status("uk-UA-OstapNeural");
+  assert.equal(zeroLen.state, "download", "zero-length IDB buffers must not count as ready");
+
+  await new Promise((resolvePromise, reject) => {
+    const tx = db.transaction("packages", "readwrite");
+    tx.objectStore("packages").put({
+      packageId: "uk-male-hq",
+      voiceId: "uk-UA-OstapNeural",
+      modelBuffer: new ArrayBuffer(16),
+      configBuffer: new ArrayBuffer(8)
+    });
+    tx.oncomplete = () => resolvePromise();
+    tx.onerror = () => reject(tx.error);
+  });
+  const valid = await vpm.status("uk-UA-OstapNeural");
+  assert.equal(valid.state, "ready", "non-empty IDB buffers mark package ready");
+
+  const badHashResolve = await vpm.resolveModel("uk-UA-OstapNeural");
+  assert(
+    !badHashResolve || badHashResolve.source !== "cache",
+    "resolveModel must reject IDB cache when SHA-256 does not match catalog"
+  );
+  assert.equal(
+    local.values.voicePackageMeta["uk-male-hq"].state,
+    "download",
+    "hash mismatch must heal package meta to download"
+  );
+
+  const bootstrap = await vpm.status("ru-RU-DariyaNeural");
+  assert.equal(bootstrap.state, "ready", "bootstrap RU female stays ready without IDB");
+  assert.equal(bootstrap.source, "bootstrap");
+}
+
+function testSessionCacheContracts() {
+  const background = source("background.js");
+  const piper = source("neural/piper-engine.js");
+  const vpm = source("tts/voice-package-manager.js");
+  const offscreen = source("offscreen.js");
+  const systemTts = source("tts/system-tts.js");
+  const playback = source("tts/playback-session.js");
+
+  assert(background.includes("playback_timeout"), "waitForPlayback must expose playback_timeout");
+  assert(
+    /Date\.now\(\)\s*\+\s*60000/.test(background) || background.includes("60000"),
+    "waitForPlayback must use a 60s deadline"
+  );
+  const finalizeStart = background.indexOf("async function finalizeBufferStart");
+  assert(finalizeStart >= 0, "finalizeBufferStart must exist");
+  const finalizeBlock = background.slice(finalizeStart, finalizeStart + 1200);
+  assert(
+    finalizeBlock.includes("appendPlaybackTerminal"),
+    "finalizeBufferStart must append terminal playback records"
+  );
+  assert(
+    finalizeBlock.includes("active?.playbackId") || finalizeBlock.includes("active.playbackId"),
+    "finalizeBufferStart must compare active playbackId for mismatch handling"
+  );
+
+  const resolveDescStart = piper.indexOf("async function resolveDescriptor");
+  assert(resolveDescStart >= 0, "piper resolveDescriptor must exist");
+  const resolveDesc = piper.slice(resolveDescStart, resolveDescStart + 1800);
+  assert(resolveDesc.includes("sha256Hex"), "piper cache hit must verify SHA-256");
+  assert(piper.includes("function cancelSynthesis"), "piper must expose cancelSynthesis");
+  assert(piper.includes("synthesisGeneration"), "piper synthesize must honor generation cancel token");
+
+  const resolveModelStart = vpm.indexOf("async function resolveModel");
+  assert(resolveModelStart >= 0, "VPM resolveModel must exist");
+  const resolveModel = vpm.slice(resolveModelStart - 400, resolveModelStart + 1400);
+  assert(
+    resolveModel.includes("sha256Hex") || resolveModel.includes("buffersMatchCatalog"),
+    "VPM resolveModel must verify SHA-256 on IndexedDB read"
+  );
+
+  const speakBufferIdx = offscreen.indexOf('message.command === "speak-buffer"');
+  assert(speakBufferIdx >= 0, "offscreen speak-buffer command must exist");
+  const speakBufferBlock = offscreen.slice(speakBufferIdx, speakBufferIdx + 500);
+  assert(speakBufferBlock.includes(".catch("), "speak-buffer must catch promise rejections");
+  assert(offscreen.includes("cancelSynthesis"), "stopCurrent must cancel Piper synthesis");
+
+  assert(
+    systemTts.includes("chrome.tts.onVoicesChanged") || systemTts.includes("chrome.tts?.onVoicesChanged"),
+    "system TTS must listen for chrome.tts.onVoicesChanged"
+  );
+  assert(playback.includes("startedAtEvent"), "system poll must track start events");
+  assert(playback.includes("heardSpeaking"), "system poll must track isSpeaking observations");
+  assert(playback.includes("never_started"), "system poll must error when speech never starts");
 }
 
 function testRussianG2P() {
@@ -401,19 +731,202 @@ function testStaticContracts() {
   });
 }
 
+function testOptionsUxContracts() {
+  const options = source("options.js");
+  const content = source("content.js");
+
+  const prepareStart = options.indexOf('getElementById(`prepare-${language}`).addEventListener("click"');
+  assert(prepareStart >= 0, "prepare-uk/ru click handlers must exist");
+  const prepareBlock = options.slice(prepareStart, prepareStart + 1200);
+  assert(prepareBlock.includes("readVoiceField"), "Prepare must use readVoiceField for selected voice");
+  assert(
+    prepareBlock.includes("ensureSelectedVoicePackage"),
+    "Prepare must call ensureSelectedVoicePackage for selected voice"
+  );
+  assert(
+    prepareBlock.includes("AI_NTTS_PREPARE_LOCAL_NEURAL") && prepareBlock.includes("voiceId"),
+    "Prepare must send selected voiceId to AI_NTTS_PREPARE_LOCAL_NEURAL"
+  );
+  assert(
+    !/uk-UA-PolinaNeural|ru-RU-DariyaNeural/.test(prepareBlock),
+    "Prepare handlers must not hardcode Polina/Dariya"
+  );
+
+  const saveTokenMatch = options.match(/async function saveToken\(\) \{[\s\S]*?\n  \}/);
+  assert(saveTokenMatch, "saveToken must exist");
+  assert(
+    /legacyHelperEnabled:\s*true/.test(saveTokenMatch[0]),
+    "successful token connect must enable legacyHelperEnabled"
+  );
+
+  assert(
+    content.includes("settings.legacyHelperEnabled"),
+    "content playback errors must consult legacyHelperEnabled"
+  );
+  assert(
+    /if\s*\(\s*!settings\.legacyHelperEnabled\s*\)/.test(content)
+      || /if\s*\(\s*settings\.legacyHelperEnabled\s*\)/.test(content),
+    "Zero Setup path must gate helper setup on legacyHelperEnabled"
+  );
+
+  const setupPanelMatch = content.match(/async function showSetupPanel[\s\S]*?\n  \}/);
+  assert(setupPanelMatch, "showSetupPanel must exist");
+  const setupBody = setupPanelMatch[0];
+  assert(
+    setupBody.includes('querySelector(".ai-ntts-setup-open")'),
+    "Settings open must be bound to setup-open button"
+  );
+  const autoOpen = setupBody.replace(
+    /querySelector\("\.ai-ntts-setup-open"\)[\s\S]*?openSetupOptions\(\);/,
+    ""
+  );
+  assert(
+    !autoOpen.includes("openSetupOptions()"),
+    "showSetupPanel must not auto-open options outside the button listener"
+  );
+
+  const cancelStart = options.indexOf('cancelDownloadBtn.addEventListener("click"');
+  assert(cancelStart >= 0, "voice-download-cancel handler must exist");
+  const cancelBlock = options.slice(cancelStart, cancelStart + 900);
+  assert(
+    !/readVoiceField\(\s*["']voiceUk["']\s*\)/.test(cancelBlock),
+    "cancel must not fall back to voiceUk"
+  );
+  assert(
+    !/readVoiceField\(\s*["']voiceRu["']\s*\)/.test(cancelBlock),
+    "cancel must not fall back to voiceRu"
+  );
+  assert(
+    cancelBlock.includes("dataset.voice") || cancelBlock.includes("downloading"),
+    "cancel must resolve voiceId from dataset or single downloading package"
+  );
+
+  assert(
+    !/selectedVoiceId === ["']ru-RU-DariyaNeural["']/.test(options),
+    "bootstrap label must use package source, not hardcoded Dariya voiceId"
+  );
+  assert(
+    options.includes('source === "bootstrap"') || options.includes("source === 'bootstrap'"),
+    "RU bootstrap status text must key off package source"
+  );
+}
+
+function testHelperSecurityContracts() {
+  const helperRoot = join(root, "helper-service-1.1.0");
+  const server = readFileSync(join(helperRoot, "server.py"), "utf8");
+  const config = source("config.js");
+  const background = source("background.js");
+  const offscreen = source("offscreen.js");
+  const installSh = readFileSync(join(helperRoot, "install.sh"), "utf8");
+  const installPs1 = readFileSync(join(helperRoot, "install.ps1"), "utf8");
+  const installMacos = readFileSync(join(helperRoot, "install-macos.sh"), "utf8");
+
+  assert(server.includes("def origin_allowed"), "server.py must define origin_allowed");
+  assert(server.includes("allowed_extension_origins"), "server.py must use allowed_extension_origins");
+  assert(server.includes("async def register_origin"), "server.py must expose register_origin");
+  assert(server.includes("class RateLimiter"), "server.py must define RateLimiter");
+  assert(
+    /RateLimiter\(\s*max_per_minute\s*=\s*30\s*,\s*max_queue\s*=\s*8\s*\)/.test(server),
+    "synthesize rate limit must be RateLimiter(max_per_minute=30, max_queue=8)"
+  );
+
+  const healthMatch = server.match(/async def health\([\s\S]*?\n(?:async def |def |class |@)/);
+  assert(healthMatch, "server.py health() must exist");
+  const healthBody = healthMatch[0];
+  assert(
+    /web\.json_response\(\s*\{\s*"ok":\s*True\s*\}\s*\)/.test(healthBody)
+      || /return web\.json_response\(\{"ok": True\}\)/.test(healthBody),
+    "public /health must return only { ok: true }"
+  );
+  assert(!healthBody.includes("premium_configured"), "public /health must not expose premium_configured");
+  assert(!/"service"\s*:/.test(healthBody), "public /health must not expose service");
+  assert(!/"version"\s*:/.test(healthBody), "public /health must not expose version");
+  assert(server.includes("async def health_details"), "service/version belong in /health/details");
+
+  assert(config.includes("HELPER_BOOTSTRAP_SHA256"), "config.js must pin HELPER_BOOTSTRAP_SHA256");
+  assert(config.includes("sha256sum"), "Linux install command must verify with sha256sum");
+  assert(config.includes("Get-FileHash"), "Windows install command must verify with Get-FileHash");
+
+  for (const [name, script] of [
+    ["install.sh", installSh],
+    ["install.ps1", installPs1],
+    ["install-macos.sh", installMacos]
+  ]) {
+    assert(
+      /Token file:/i.test(script),
+      `${name} must print Token file path without echoing token contents`
+    );
+    assert(
+      /Read token \(keep it private\):/i.test(script),
+      `${name} must print a read-command for the token file`
+    );
+    assert(
+      !/\becho\s+[\"']?\$\(cat\s+\$token_file\)/.test(script)
+        && !/\bcat\s+\$token_file\s*$/m.test(script.split("\n").filter((line) => !/Read token/i.test(line)).join("\n"))
+        && !/Write-Host\s+\(?\s*\(Get-Content/.test(script)
+        && !/Write-Output\s+\(?\s*\(Get-Content/.test(script),
+      `${name} must not print token file contents`
+    );
+  }
+  assert(installSh.includes("cat $token_file") || installSh.includes("cat \"$token_file\""), "install.sh read-command must use cat");
+  assert(installMacos.includes("cat $token_file") || installMacos.includes("cat \"$token_file\""), "install-macos.sh read-command must use cat");
+  assert(installPs1.includes("Get-Content"), "install.ps1 read-command must use Get-Content");
+
+  assert(background.includes("function isOwnExtensionSender"), "background.js must define isOwnExtensionSender");
+  assert(
+    /sender\.id\s*===\s*chrome\.runtime\.id/.test(background),
+    "background.js must compare sender.id to chrome.runtime.id"
+  );
+
+  assert(
+    /sender\?\.id\s*!==\s*chrome\.runtime\.id/.test(offscreen),
+    "offscreen.js must reject messages from foreign senders"
+  );
+  assert(
+    offscreen.includes("AI_NTTS_PREMIUM.validateLicense")
+      || /AI_NTTS_PREMIUM\?\.validateLicense/.test(offscreen),
+    "offscreen.js legacy synthesize must call validateLicense"
+  );
+  const legacyMatch = offscreen.match(/async function synthesizeLegacy[\s\S]*?\n  async function /);
+  assert(legacyMatch, "offscreen.js synthesizeLegacy must exist");
+  assert(
+    /validateLicense/.test(legacyMatch[0]),
+    "synthesizeLegacy must validate premium via validateLicense"
+  );
+  assert(
+    !/premiumLicense\.length\s*>=\s*32/.test(legacyMatch[0])
+      && !/X-AI-TTS-Premium[\s\S]{0,80}length\s*>=\s*32/.test(
+        offscreen.match(/function helperHeaders[\s\S]*?\n  async function /)?.[0] || ""
+      ),
+    "X-AI-TTS-Premium must not be set merely for premiumLicense.length >= 32"
+  );
+  assert(
+    /premiumValidated/.test(offscreen.match(/function helperHeaders[\s\S]*?\n  async function /)?.[0] || ""),
+    "helperHeaders must gate X-AI-TTS-Premium on premiumValidated"
+  );
+}
+
 await testPlaybackSessions();
 await testBackendSelection();
 await testConcurrentModelState();
+await testVoicePackageReadyValidation();
 testRussianG2P();
 testUkrainianG2P();
 testEspeakG2PRouter();
 testStaticContracts();
+testOptionsUxContracts();
+testSessionCacheContracts();
+testHelperSecurityContracts();
 
 console.log("TTS contract check PASS");
 console.log("- system session events and controls");
 console.log("- Local Neural/System/Legacy selection order + Premium gating");
-console.log("- concurrent UA/RU model preparation state");
+console.log("- concurrent UA/RU model preparation state (voice-keyed)");
+console.log("- voice package ready requires non-empty IDB bytes");
 console.log("- Russian G2P model-symbol coverage");
 console.log("- Ukrainian espeak-aligned G2P");
 console.log("- espeak G2P router (uk/en/es/fr/de/pl)");
 console.log("- offscreen messaging and asset hashes");
+console.log("- options/content UX contracts (A6–A8, B6–B9)");
+console.log("- session/cache contracts (A9, B1–B5)");
+console.log("- helper security contracts (A10, A11, B10–B13, C1)");

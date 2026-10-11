@@ -5,6 +5,7 @@
   const TERMINALS_KEY = "ttsSessionTerminals";
   const MAX_TERMINALS = 12;
   const POLL_SAFETY_MS = 2000;
+  const NEVER_STARTED_MS = 8000;
 
   let sessionWriteQueue = Promise.resolve();
   let pollTimer = null;
@@ -86,6 +87,10 @@
       if (!active || active.backend !== "system" || active.sessionId !== sessionId) return;
       const status = eventToStatus(event?.type);
       active.status = status;
+      if (event?.type === "start" || ["word", "sentence", "resume"].includes(event?.type)) {
+        active.startedAtEvent = true;
+        active.heardSpeaking = true;
+      }
       if (Number.isFinite(Number(event?.charIndex))) {
         active.charIndex = Math.max(0, Math.min(
           Number(active.textLength || 0),
@@ -121,7 +126,18 @@
           return;
         }
         if (active.status === "paused") return;
-        if (await AI_NTTS_SYSTEM_TTS.isSpeaking()) return;
+        const speaking = await AI_NTTS_SYSTEM_TTS.isSpeaking();
+        if (speaking) {
+          active.heardSpeaking = true;
+          await writeActiveSession(active);
+          return;
+        }
+        if (!active.heardSpeaking && !active.startedAtEvent) {
+          const age = Date.now() - Number(active.startedAt || 0);
+          if (age < NEVER_STARTED_MS) return;
+          await finalizeSystemSession(active, "error", "never_started");
+          return;
+        }
         await finalizeSystemSession(active, "ended");
       }).catch(() => undefined);
     }, POLL_SAFETY_MS);
@@ -152,7 +168,10 @@
       language,
       textLength: String(text || "").length,
       charIndex: 0,
-      error: ""
+      error: "",
+      startedAt: Date.now(),
+      startedAtEvent: false,
+      heardSpeaking: false
     };
     await withSessionLock(() => writeActiveSession(session));
     try {

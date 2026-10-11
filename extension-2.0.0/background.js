@@ -303,6 +303,31 @@ async function health() {
   }
 }
 
+async function registerHelperOrigin() {
+  const privateSettings = await readPrivateSettings();
+  if (privateSettings.token.length < 32) {
+    return { ok: false, error: "helper is not paired" };
+  }
+  const origin = `chrome-extension://${chrome.runtime.id}`;
+  try {
+    const response = await fetch(`${AI_NTTS_CONFIG.serviceBaseUrl}/register-origin`, {
+      method: "POST",
+      headers: {
+        ...helperHeaders(privateSettings),
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ origin }),
+      cache: "no-store"
+    });
+    if (!response.ok) {
+      return { ok: false, error: `HTTP ${response.status}` };
+    }
+    return await response.json();
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) };
+  }
+}
+
 async function connectionStatus() {
   const healthResult = await health();
   if (!healthResult?.ok) {
@@ -326,6 +351,7 @@ async function connectionStatus() {
     }
     const body = await response.json();
     if (!body?.ok) return { state: "unauthorized", version, errorCode: "unauthorized" };
+    registerHelperOrigin().catch(() => undefined);
     return {
       state: "connected",
       version,
@@ -471,7 +497,14 @@ function stopActiveBuffer(reason = "cancelled") {
 async function finalizeBufferStart(playbackId, backend, result) {
   return withPlaybackLock(async () => {
     const active = await readActivePlayback();
-    if (active?.playbackId !== playbackId) return;
+    if (active?.playbackId !== playbackId) {
+      if (!result?.ok) {
+        const status = result?.cancelled ? "cancelled" : "error";
+        const error = String(result?.error || (status === "cancelled" ? "cancelled" : "audio playback failed"));
+        await appendPlaybackTerminal(playbackId, status, backend, error);
+      }
+      return;
+    }
     if (!result?.ok) {
       const status = result?.cancelled ? "cancelled" : "error";
       const error = String(result?.error || (status === "cancelled" ? "cancelled" : "audio playback failed"));
@@ -653,11 +686,11 @@ async function unifiedPlaybackControl(action, sessionId) {
 }
 
 globalThis.AI_NTTS_OFFSCREEN_BRIDGE = Object.freeze({
-  modelStatus(language) {
-    return sendToOffscreen("model-status", { language });
+  modelStatus(languageOrVoice) {
+    return sendToOffscreen("model-status", { language: languageOrVoice, voiceId: languageOrVoice });
   },
-  prepareModel(language) {
-    return sendToOffscreen("prepare-model", { language });
+  prepareModel(languageOrVoice) {
+    return sendToOffscreen("prepare-model", { language: languageOrVoice, voiceId: languageOrVoice });
   },
   startBuffer,
   stopActiveBuffer
@@ -698,12 +731,17 @@ async function speakChunk(message, sender) {
 }
 
 async function waitForPlayback(sessionId) {
+  const deadline = Date.now() + 60000;
   while (true) {
     const status = await unifiedPlaybackStatus(sessionId);
     if (!["playing", "paused", "preparing"].includes(status.status)) {
       return status.status === "ended"
         ? { ok: true }
         : { ok: false, error: status.error || status.status };
+    }
+    if (Date.now() >= deadline) {
+      await unifiedPlaybackControl("stop", sessionId).catch(() => undefined);
+      return { ok: false, error: "playback_timeout", errorCode: "playback_timeout" };
     }
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
@@ -836,11 +874,31 @@ async function handleVoicePackageEnsure(message, sendResponse) {
   }
 }
 
+function isOwnExtensionSender(sender) {
+  return Boolean(sender && sender.id === chrome.runtime.id);
+}
+
+function isOffscreenSender(sender) {
+  if (!isOwnExtensionSender(sender)) return false;
+  const url = String(sender.url || sender.documentUrl || "");
+  const prefix = `chrome-extension://${chrome.runtime.id}/`;
+  return url.startsWith(prefix) && /offscreen\.html(?:[?#]|$)/.test(url);
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.target === "ai-ntts-offscreen") return false;
   if (message?.target === "ai-ntts-background" && message.type === "AI_NTTS_AUDIO_EVENT") {
+    if (!isOffscreenSender(sender)) return false;
     handleOffscreenEvent(message).catch((error) => logError("Offscreen event failed", error));
     return false;
+  }
+  if (!isOwnExtensionSender(sender)) {
+    sendResponse({ ok: false, error: "forbidden" });
+    return false;
+  }
+  if (message?.type === "AI_NTTS_REGISTER_HELPER_ORIGIN") {
+    replyAsync(registerHelperOrigin(), sendResponse);
+    return true;
   }
   if (message?.type === "AI_NTTS_SPEAK") {
     replyAsync(speakChunk(message, sender), sendResponse);
@@ -864,7 +922,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "AI_NTTS_PREPARE_LOCAL_NEURAL") {
-    replyAsync(AI_NTTS_MODEL_MANAGER.startBackgroundPrep(message.language), sendResponse);
+    replyAsync((async () => {
+      const language = String(message.language || "uk");
+      let voiceId = message.voiceId || message.voice || "";
+      if (!voiceId) {
+        const stored = await chrome.storage.local.get(AI_NTTS_SHARED.DEFAULT_SETTINGS);
+        const settings = AI_NTTS_SHARED.normalizeSettings(stored);
+        voiceId = AI_NTTS_SHARED.voiceForLanguage(settings, language);
+      }
+      return AI_NTTS_MODEL_MANAGER.startBackgroundPrep(language, voiceId);
+    })(), sendResponse);
     return true;
   }
   if (message?.type === "AI_NTTS_VOICE_PACKAGE_SUMMARY") {

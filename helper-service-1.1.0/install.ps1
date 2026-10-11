@@ -104,12 +104,16 @@ try:
     config = json.loads(config_path.read_text(encoding="utf-8"))
 except Exception:
     config = {}
+origins = config.get("allowed_extension_origins") or []
+if not isinstance(origins, list):
+    origins = []
 config.update({
     "host": "127.0.0.1",
     "port": int(config.get("port", 8765)),
     "token_file": str(token_path),
     "premium_allowlist_file": str(token_path.parent / "premium-allowlist.txt"),
-    "enable_stats_endpoint": bool(config.get("enable_stats_endpoint", True)),
+    "allowed_extension_origins": [str(o).strip() for o in origins if str(o).strip().startswith("chrome-extension://")],
+    "enable_stats_endpoint": bool(config.get("enable_stats_endpoint", False)),
     "default_language": config.get("default_language", "uk"),
     "request_timeout_seconds": 22,
     "edge_attempts": 1,
@@ -165,6 +169,6 @@ if ($TokenCreated -eq 1) { Write-Output "Created a new pairing token." }
 else { Write-Output "Existing pairing token preserved (re-run safe)." }
 Write-Output "AI Neural Reader helper 1.1.0 is installed on Windows."
 Write-Output "Token file: $TokenFile"
+Write-Output "Read token (keep it private): Get-Content -Raw `"$TokenFile`""
 Write-Output "Uninstall command: $(Join-Path $AppDir 'uninstall.ps1')"
-Write-Output "Pairing token (keep it private and paste it into extension Settings):"
-Write-Output -NoNewline (Get-Content -Raw $TokenFile)
+Write-Output "Paste the token into extension Settings to pair. Legacy Helper enables automatically."
