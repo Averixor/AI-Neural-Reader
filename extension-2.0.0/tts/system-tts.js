@@ -68,7 +68,7 @@
   function buildSpeakOptions(opts = {}) {
     const options = {
       rate: Math.max(0.1, Math.min(10, Number(opts.speed) || 1)),
-      volume: Math.max(0, Math.min(1, Number(opts.volume ?? 1)))
+      volume: 1
     };
     if (opts.voiceName) options.voiceName = opts.voiceName;
     const pitchOffset = Number(opts.pitch);

@@ -8,8 +8,8 @@
   const strings = uiLanguage.startsWith("uk")
     ? {
         title: "AI Neural Reader", ready: "Готово", playing: "Читає…", paused: "Пауза",
-        stopped: "Зупинено", error: "Помилка", pause: "Пауза", resume: "Продовжити",
-        stop: "Стоп", volume: "Гучність", speed: "Швидкість", refresh: "Оновити зараз",
+        stopped: "Зупинено", error: "Помилка", pause: "Пауза", resume: "Відтворити",
+        stop: "Стоп", speed: "Швидкість", refresh: "Оновити зараз", drag: "Перетягніть вікно",
         later: "Пізніше", monitor: "Монітор оновлень сторінки", prompt: "Запитувати",
         auto: "Автооновлення", interval: "Перевірка", disable: "Вимкнути",
         changed: "Доступне оновлення сторінки. Оновити зараз?", ignore: "Ігнорувати",
@@ -19,8 +19,8 @@
     : uiLanguage.startsWith("ru")
       ? {
           title: "AI Neural Reader", ready: "Готово", playing: "Читает…", paused: "Пауза",
-          stopped: "Остановлено", error: "Ошибка", pause: "Пауза", resume: "Продолжить",
-          stop: "Стоп", volume: "Громкость", speed: "Скорость", refresh: "Обновить сейчас",
+          stopped: "Остановлено", error: "Ошибка", pause: "Пауза", resume: "Воспроизвести",
+          stop: "Стоп", speed: "Скорость", refresh: "Обновить сейчас", drag: "Перетащите окно",
           later: "Позже", monitor: "Монитор обновлений страницы", prompt: "Спрашивать",
           auto: "Автообновление", interval: "Проверка", disable: "Выключить",
           changed: "Доступно обновление страницы. Обновить сейчас?", ignore: "Игнорировать",
@@ -29,8 +29,8 @@
         }
       : {
           title: "AI Neural Reader", ready: "Ready", playing: "Reading…", paused: "Paused",
-          stopped: "Stopped", error: "Error", pause: "Pause", resume: "Resume", stop: "Stop",
-          volume: "Volume", speed: "Speed", refresh: "Refresh now", later: "Later",
+          stopped: "Stopped", error: "Error", pause: "Pause", resume: "Play", stop: "Stop",
+          speed: "Speed", refresh: "Refresh now", later: "Later", drag: "Drag to move",
           monitor: "Page update monitor", prompt: "Ask first", auto: "Auto-refresh",
           interval: "Check", disable: "Disable", changed: "Page update available. Refresh now?",
           ignore: "Ignore", unsaved: "The page changed, but typed text was found. Auto-refresh is paused.",
@@ -58,6 +58,7 @@
     reloadTimer: null,
     sourceWordRanges: [],
     updateNoticeVersion: "",
+    drag: null,
     destroyed: false
   };
 
@@ -75,6 +76,7 @@
   root.setAttribute("aria-label", strings.title);
 
   const header = element("div", "ai-ntts-reader__header");
+  header.title = strings.drag || "Drag to move";
   const title = element("strong", "ai-ntts-reader__title", strings.title);
   const status = element("span", "ai-ntts-reader__status", strings.ready);
   const close = element("button", "ai-ntts-reader__close", "×");
@@ -107,14 +109,6 @@
   const pauseButton = element("button", "ai-ntts-reader__primary", `⏸ ${strings.pause}`);
   const stopButton = element("button", "ai-ntts-reader__button", `■ ${strings.stop}`);
   pauseButton.type = stopButton.type = "button";
-  const volumeLabel = element("label", "ai-ntts-reader__range-label", `${strings.volume} `);
-  const volume = element("input", "ai-ntts-reader__range");
-  volume.type = "range";
-  volume.min = "0";
-  volume.max = "1";
-  volume.step = "0.05";
-  volume.value = "1";
-  volumeLabel.append(volume);
   const speedLabel = element("label", "ai-ntts-reader__range-label", `${strings.speed} `);
   const speed = element("input", "ai-ntts-reader__range");
   speed.type = "range";
@@ -124,7 +118,7 @@
   speed.value = "1";
   const speedValue = element("span", "ai-ntts-reader__range-value", "1.00×");
   speedLabel.append(speed, speedValue);
-  controls.append(pauseButton, stopButton, volumeLabel, speedLabel, progressPercent);
+  controls.append(pauseButton, stopButton, speedLabel, progressPercent);
   readerSection.append(textTrack, progressLine, controls);
 
   const monitorSection = element("section", "ai-ntts-reader__monitor");
@@ -181,10 +175,58 @@
 
   function reveal() {
     root.hidden = false;
+    restorePanelPosition();
+  }
+
+  function clampPanelPosition(left, top) {
+    const margin = 8;
+    const width = root.offsetWidth || 520;
+    const height = root.offsetHeight || 240;
+    const maxLeft = Math.max(margin, window.innerWidth - width - margin);
+    const maxTop = Math.max(margin, window.innerHeight - height - margin);
+    return {
+      left: Math.min(maxLeft, Math.max(margin, left)),
+      top: Math.min(maxTop, Math.max(margin, top))
+    };
+  }
+
+  function applyPanelPosition(left, top) {
+    const pos = clampPanelPosition(left, top);
+    root.style.left = `${pos.left}px`;
+    root.style.top = `${pos.top}px`;
+    root.style.right = "auto";
+    root.style.bottom = "auto";
+    root.dataset.dragged = "1";
+    try {
+      sessionStorage.setItem("ai-ntts-reader-pos", JSON.stringify(pos));
+    } catch (_) {
+      // private mode / blocked storage
+    }
+    return pos;
+  }
+
+  function restorePanelPosition() {
+    try {
+      const raw = sessionStorage.getItem("ai-ntts-reader-pos");
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!Number.isFinite(Number(parsed?.left)) || !Number.isFinite(Number(parsed?.top))) return;
+      applyPanelPosition(Number(parsed.left), Number(parsed.top));
+    } catch (_) {
+      // ignore bad cache
+    }
+  }
+
+  function updatePauseButton() {
+    const paused = state.status === "paused";
+    pauseButton.textContent = paused ? `▶ ${strings.resume}` : `⏸ ${strings.pause}`;
+    pauseButton.setAttribute("aria-pressed", paused ? "true" : "false");
+    pauseButton.disabled = !state.sessionId
+      || !["playing", "paused", "preparing"].includes(state.status);
   }
 
   function statusText(value) {
-    if (value === "playing") return strings.playing;
+    if (value === "playing" || value === "preparing") return strings.playing;
     if (value === "paused") return strings.paused;
     if (value === "error") return strings.error;
     if (["cancelled", "ended", "stopped"].includes(value)) return strings.stopped;
@@ -212,7 +254,7 @@
     status.textContent = statusText(state.status);
     const wordIndex = (state.text.slice(0, wordStart).match(/\S+/gu) || []).length;
     highlightSourceWord(currentText.hidden ? -1 : wordIndex);
-    pauseButton.textContent = state.status === "paused" ? `▶ ${strings.resume}` : `⏸ ${strings.pause}`;
+    updatePauseButton();
     if (state.status === "playing" && !currentText.hidden) {
       currentText.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
@@ -312,7 +354,6 @@
     state.status = "playing";
     state.speed = Math.max(0.75, Math.min(2, Number(message.speed || 1)));
     state.estimatedAt = performance.now();
-    volume.value = String(Math.max(0, Math.min(1, Number(message.volume ?? 1))));
     speed.value = String(state.speed);
     speedValue.textContent = `${state.speed.toFixed(2)}×`;
     readerSection.hidden = false;
@@ -354,6 +395,7 @@
     state.status = String(message.status || "ended");
     if (state.status === "ended") state.position = state.text.length;
     if (state.status === "error" && message.error) status.title = String(message.error);
+    if (["cancelled", "ended", "error"].includes(state.status)) state.sessionId = "";
     renderText();
     if (state.status !== "playing" && state.status !== "paused") highlightSourceWord(-1);
   }
@@ -444,16 +486,64 @@
   }
 
   pauseButton.addEventListener("click", () => {
-    if (!state.sessionId) return;
+    if (!state.sessionId || !["playing", "paused", "preparing"].includes(state.status)) return;
     const action = state.status === "paused" ? "resume" : "pause";
-    send({ type: "AI_NTTS_PLAYBACK_CONTROL", action, sessionId: state.sessionId });
+    const previous = state.status;
+    // Optimistic toggle so the label switches immediately: Пауза ↔ Відтворити.
+    state.status = action === "pause" ? "paused" : "playing";
+    updatePauseButton();
+    status.textContent = statusText(state.status);
+    send({ type: "AI_NTTS_PLAYBACK_CONTROL", action, sessionId: state.sessionId }).then((result) => {
+      if (!result?.ok) {
+        state.status = previous;
+        updatePauseButton();
+        status.textContent = statusText(state.status);
+        return;
+      }
+      renderText();
+    });
   });
   stopButton.addEventListener("click", () => {
     if (!state.sessionId) return;
-    send({ type: "AI_NTTS_PLAYBACK_CONTROL", action: "stop", sessionId: state.sessionId });
+    const sessionId = state.sessionId;
+    send({ type: "AI_NTTS_PLAYBACK_CONTROL", action: "stop", sessionId }).then(() => {
+      state.status = "cancelled";
+      state.sessionId = "";
+      highlightSourceWord(-1);
+      renderText();
+    });
   });
-  volume.addEventListener("input", () => {
-    send({ type: "AI_NTTS_SELECTION_SET_VOLUME", sessionId: state.sessionId, value: Number(volume.value) });
+
+  header.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    if (event.target === close || close.contains(event.target)) return;
+    const rect = root.getBoundingClientRect();
+    state.drag = {
+      pointerId: event.pointerId,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top
+    };
+    header.classList.add("ai-ntts-reader__header--dragging");
+    try { header.setPointerCapture(event.pointerId); } catch (_) { /* ignore */ }
+    event.preventDefault();
+  });
+  header.addEventListener("pointermove", (event) => {
+    if (!state.drag || state.drag.pointerId !== event.pointerId) return;
+    applyPanelPosition(event.clientX - state.drag.offsetX, event.clientY - state.drag.offsetY);
+  });
+  const endDrag = (event) => {
+    if (!state.drag || state.drag.pointerId !== event.pointerId) return;
+    state.drag = null;
+    header.classList.remove("ai-ntts-reader__header--dragging");
+    try { header.releasePointerCapture(event.pointerId); } catch (_) { /* ignore */ }
+  };
+  header.addEventListener("pointerup", endDrag);
+  header.addEventListener("pointercancel", endDrag);
+  window.addEventListener("resize", () => {
+    if (root.dataset.dragged !== "1" || root.hidden) return;
+    const left = Number.parseFloat(root.style.left);
+    const top = Number.parseFloat(root.style.top);
+    if (Number.isFinite(left) && Number.isFinite(top)) applyPanelPosition(left, top);
   });
   speed.addEventListener("input", () => {
     state.speed = Number(speed.value);

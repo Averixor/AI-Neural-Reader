@@ -310,6 +310,11 @@
           configBuffer: files[configName],
           sha256: entry.piper.sha256,
           jsonSha256: entry.piper.jsonSha256,
+          // Files were fetchVerified against manifest digests — do not re-hash ~100MB on Listen.
+          integrityVerified: true,
+          integrityModelId: entry.piper.modelId,
+          integrityPackageId: entry.packageId,
+          integrityVerifiedAt: Date.now(),
           cachedAt: Date.now()
         });
         await writeMeta(entry.packageId, {
@@ -365,10 +370,25 @@
     return promise;
   }
 
+  function cacheAttestedByDownload(entry, cached) {
+    if (!hasValidBuffers(cached)) return false;
+    if (cached.modelId !== entry.piper.modelId || cached.packageId !== entry.packageId) return false;
+    if (cached.integrityVerified === true
+      && cached.integrityModelId === entry.piper.modelId
+      && cached.integrityPackageId === entry.packageId) {
+      return true;
+    }
+    // Legacy rows written after fetchVerified store catalog digests without the flag.
+    return String(cached.sha256 || "").toLowerCase() === String(entry.piper.sha256 || "").toLowerCase()
+      && String(cached.jsonSha256 || "").toLowerCase() === String(entry.piper.jsonSha256 || "").toLowerCase()
+      && Boolean(entry.piper.sha256 && entry.piper.jsonSha256);
+  }
+
   async function buffersMatchCatalog(entry, cached) {
     if (!hasValidBuffers(cached)) return false;
     if (cached.modelId && cached.modelId !== entry.piper.modelId) return false;
     if (cached.packageId && cached.packageId !== entry.packageId) return false;
+    if (cacheAttestedByDownload(entry, cached)) return true;
     try {
       const modelHash = await sha256Hex(cached.modelBuffer);
       const jsonHash = await sha256Hex(cached.configBuffer);

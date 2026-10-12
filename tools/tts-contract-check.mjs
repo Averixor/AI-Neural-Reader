@@ -208,44 +208,45 @@ async function testBackendSelection() {
   state.prepCalls = 0;
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
-    "system",
-    "packaged but not ready UA/RU must use System TTS when a system voice exists"
+    "local-neural",
+    "packaged bundled RU must prefer Local Neural over silent System TTS"
   );
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend,
-    "system",
-    "packaged UA must prefer System TTS over Local Neural prep"
+    "local-neural",
+    "packaged UA must prefer Local Neural over System TTS"
   );
-  assert(state.prepCalls >= 1, "background prep may warm neural while on System TTS");
+  assert.equal(state.prepCalls, 0, "Local Neural path does not need background System prep");
 
   state.systemVoice = false;
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend,
     "local-neural",
-    "without System TTS, packaged UA uses Local Neural prep path"
+    "without System TTS, packaged UA uses Local Neural"
   );
 
   state.localState = "preparing";
   state.systemVoice = true;
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
-    "system",
-    "preparing UA/RU must fall back to System TTS when available"
+    "local-neural",
+    "preparing UA/RU must keep Local Neural priority (not silent System TTS)"
   );
 
+  state.localState = "download";
   state.systemVoice = false;
   state.helper = true;
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
-    "legacy",
-    "without System TTS, Legacy Helper beats Local Neural prep path"
+    "local-neural",
+    "downloadable Local Neural still beats Legacy Helper for free languages"
   );
 
   state.helper = false;
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
     "local-neural",
-    "without System TTS or helper, preparing uses Local Neural prep path"
+    "download/preparing uses Local Neural prep path"
   );
 
   state.localState = "error";
@@ -278,7 +279,7 @@ async function testBackendSelection() {
     "system",
     "EN without Premium must use System TTS"
   );
-  assert(state.prepCalls >= 1, "background prep may warm EN model while on System TTS");
+  assert.equal(state.prepCalls, 0, "EN without Premium must not start Local Neural prep");
 
   state.premiumActive = true;
   assert.equal(
@@ -318,14 +319,13 @@ async function testBackendSelection() {
   );
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru", "ru-RU-DmitryNeural")).backend,
-    "system",
-    "male RU not ready must fall back to System TTS"
+    "local-neural",
+    "male RU downloadable package stays on Local Neural (ensureReady downloads it)"
   );
-  assert(state.prepVoices.includes("ru-RU-DmitryNeural"), "background prep must target selected male voice");
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk", "uk-UA-OstapNeural")).backend,
-    "system",
-    "male UA not ready must fall back to System TTS"
+    "local-neural",
+    "male UA downloadable package stays on Local Neural"
   );
 }
 
@@ -632,12 +632,32 @@ function testSessionCacheContracts() {
     resolveModel.includes("sha256Hex") || resolveModel.includes("buffersMatchCatalog"),
     "VPM resolveModel must verify SHA-256 on IndexedDB read"
   );
+  assert(
+    vpm.includes("integrityVerified: true") || vpm.includes("cacheAttestedByDownload"),
+    "VPM download must attest integrity so Listen skips re-hashing HQ ONNX"
+  );
 
   const speakBufferIdx = offscreen.indexOf('message.command === "speak-buffer"');
   assert(speakBufferIdx >= 0, "offscreen speak-buffer command must exist");
   const speakBufferBlock = offscreen.slice(speakBufferIdx, speakBufferIdx + 500);
   assert(speakBufferBlock.includes(".catch("), "speak-buffer must catch promise rejections");
   assert(offscreen.includes("cancelSynthesis"), "stopCurrent must cancel Piper synthesis");
+  assert(offscreen.includes("savePausedSnapshot"), "pause must persist audio snapshot across offscreen eviction");
+  assert(offscreen.includes("restoreFromSnapshot"), "resume must restore paused audio after offscreen recreation");
+  assert(offscreen.includes("keepalive-worker"), "offscreen must host a keepalive worker");
+  assert(offscreen.includes("KEEP_ALIVE_IDLE_MS"), "keepalive must cover inter-chunk synth gaps");
+  assert(
+    background.includes("Reason.WORKERS") && background.includes("Reason.AUDIO_PLAYBACK"),
+    "offscreen document must use AUDIO_PLAYBACK + WORKERS reasons"
+  );
+  assert(
+    piper.includes("wasm.proxy = true") || piper.includes("wasm.proxy=true"),
+    "ORT must prefer wasm proxy so inference does not stutter HTML audio"
+  );
+  assert(
+    !background.includes("AI_NTTS_BACKEND_MANAGER.prefetch(upcoming"),
+    "must not prefetch next chunk while current audio is playing (causes stutter)"
+  );
 
   assert(
     systemTts.includes("chrome.tts.onVoicesChanged") || systemTts.includes("chrome.tts?.onVoicesChanged"),
@@ -682,7 +702,9 @@ function testUkrainianG2P() {
     "українська",
     "м'який",
     "п'ять",
-    "Українська мова належить до слав'янської групи."
+    "Українська мова належить до слав'янської групи.",
+    // OOV selection text must not throw lexicon miss (letter fallback).
+    "Чудовий вечір для перевірки читання довільного тексту."
   ];
   for (const sample of samples) {
     const phonemes = context.AI_NTTS_UK_G2P.phonemize(sample).replace(/\u0361/gu, "");

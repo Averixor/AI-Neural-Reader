@@ -15,7 +15,10 @@
   const verifiedPackages = new Set();
 
   async function sha256Hex(buffer) {
+    // Yield so Options/offscreen can paint before/after a large digest.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const digest = await crypto.subtle.digest("SHA-256", buffer);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
 
@@ -46,9 +49,18 @@
   function cacheIntegrityTrusted(entry, cached) {
     const key = integrityKey(entry);
     if (verifiedPackages.has(key)) return true;
-    return cached?.integrityVerified === true
+    if (cached?.integrityVerified === true
       && cached.integrityModelId === entry.piper.modelId
-      && cached.integrityPackageId === entry.packageId;
+      && cached.integrityPackageId === entry.packageId) {
+      return true;
+    }
+    // VPM download path stores catalog digests after per-file fetchVerified — trust that
+    // attestation instead of re-hashing ~100MB ONNX on every UA Listen (freezes Settings).
+    return cached?.modelId === entry.piper.modelId
+      && cached?.packageId === entry.packageId
+      && String(cached?.sha256 || "").toLowerCase() === String(entry.piper.sha256 || "").toLowerCase()
+      && String(cached?.jsonSha256 || "").toLowerCase() === String(entry.piper.jsonSha256 || "").toLowerCase()
+      && Boolean(entry.piper.sha256 && entry.piper.jsonSha256);
   }
 
   async function markCachedPackageVerified(entry, cached) {
@@ -97,7 +109,9 @@
 
   ort.env.wasm.wasmPaths = runtimeBaseUrl;
   ort.env.wasm.numThreads = 1;
-  ort.env.wasm.proxy = false;
+  // Run ORT in a dedicated worker so long inference does not freeze the
+  // offscreen document's media pipeline (stutter / dropouts while speaking).
+  ort.env.wasm.proxy = true;
 
   const DB_NAME = "ai-ntts-voice-packages";
   const DB_STORE = "packages";
@@ -187,6 +201,10 @@
         await deleteCachedPackage(entry.packageId).catch(() => undefined);
       } else if (verifyIntegrity) {
         if (cacheIntegrityTrusted(entry, cached)) {
+          verifiedPackages.add(integrityKey(entry));
+          if (cached.integrityVerified !== true) {
+            markCachedPackageVerified(entry, cached).catch(() => undefined);
+          }
           return cacheDescriptor(entry, cached);
         }
         const hashOk = await verifyCachedPackage(entry, cached);
@@ -311,16 +329,34 @@
       let modelSource;
       if (descriptor.configBuffer && descriptor.modelBuffer) {
         config = JSON.parse(new TextDecoder().decode(descriptor.configBuffer));
+        // Copy off the IDB view, then yield so Settings can stay responsive before ORT load.
         modelSource = descriptor.modelBuffer.slice(0);
+        await new Promise((resolve) => setTimeout(resolve, 0));
       } else {
         config = await readJson(descriptor.configPath);
         modelSource = chrome.runtime.getURL(descriptor.modelPath);
       }
-      const session = await ort.InferenceSession.create(modelSource, {
-        executionProviders: ["wasm"],
-        graphOptimizationLevel: "all",
-        executionMode: "sequential"
-      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      let session;
+      try {
+        session = await ort.InferenceSession.create(modelSource, {
+          executionProviders: ["wasm"],
+          graphOptimizationLevel: "all",
+          executionMode: "sequential"
+        });
+      } catch (error) {
+        // Some Chromium builds reject the ORT proxy worker inside offscreen.
+        if (ort.env.wasm.proxy) {
+          ort.env.wasm.proxy = false;
+          session = await ort.InferenceSession.create(modelSource, {
+            executionProviders: ["wasm"],
+            graphOptimizationLevel: "all",
+            executionMode: "sequential"
+          });
+        } else {
+          throw error;
+        }
+      }
       activeVoice = {
         voiceId: descriptor.voiceId,
         language: descriptor.language,
@@ -520,6 +556,9 @@
           throw new Error("cancelled");
         }
         parts.push(await inferChunk(voice, chunk, options));
+        // Yield between Piper sub-chunks so audio callbacks can run if proxy
+        // is unavailable and inference shares the offscreen main thread.
+        await new Promise((resolve) => setTimeout(resolve, 0));
       }
       if (generation !== synthesisGeneration) {
         throw new Error("cancelled");

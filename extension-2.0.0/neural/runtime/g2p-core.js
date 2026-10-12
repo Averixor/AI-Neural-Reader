@@ -1,7 +1,8 @@
 (() => {
   "use strict";
 
-  // Shared Piper/espeak-aligned G2P engine: phrase-first, then word lexicon, then clause via Piper-built words.
+  // Shared Piper/espeak-aligned G2P engine: phrase-first, then word lexicon,
+  // then per-word fallback (letter rules) so arbitrary selection text does not fail.
 
   function normalizeText(text, lower) {
     return String(text || "").normalize("NFC").trim().toLocaleLowerCase(lower);
@@ -55,7 +56,7 @@
       const clauses = raw.split(/(?<=[.!?…])\s+/u).filter(Boolean);
       if (clauses.length > 1) {
         const assembled = clauses.map((clause) => lookupPhrase(clause) || phonemizeWords(clause)).filter(Boolean);
-        if (assembled.length === clauses.length) return joinTokens(assembled);
+        if (assembled.length) return joinTokens(assembled);
       }
       return "";
     }
@@ -74,11 +75,39 @@
       if (raw.includes("-")) {
         const parts = raw.split("-").map((part) => part.trim()).filter(Boolean);
         if (parts.length > 1) {
-          const mapped = parts.map((part) => lookupWord(part)).filter(Boolean);
+          const mapped = parts.map((part) => lookupWord(part) || fallbackWord(part)).filter(Boolean);
           if (mapped.length === parts.length) return mapped.join("");
         }
       }
       return "";
+    }
+
+    function defaultLatinFallback(token) {
+      const raw = String(token || "").normalize("NFC").toLocaleLowerCase(locale);
+      let out = "";
+      for (const character of raw) {
+        if (/[a-z0-9]/i.test(character)) out += character.toLowerCase();
+      }
+      if (!out) return "";
+      if (out.includes("ˈ")) return out;
+      let done = false;
+      return out.replace(/[aeiouy]/g, (vowel) => {
+        if (done) return vowel;
+        done = true;
+        return `ˈ${vowel}`;
+      });
+    }
+
+    function fallbackWord(token) {
+      if (typeof options.fallbackWord === "function") {
+        try {
+          const custom = String(options.fallbackWord(token, { locale }) || "");
+          if (custom) return custom;
+        } catch (_error) {
+          // fall through to latin default
+        }
+      }
+      return defaultLatinFallback(token);
     }
 
     function phonemizeWords(text) {
@@ -93,8 +122,11 @@
           parts.push(token.trim());
           continue;
         }
-        const mapped = lookupWord(token);
-        if (!mapped) return "";
+        const mapped = lookupWord(token) || fallbackWord(token);
+        if (!mapped) {
+          // Skip unknown token instead of failing the whole selection utterance.
+          continue;
+        }
         parts.push(mapped);
       }
       return joinTokens(parts);

@@ -478,7 +478,7 @@
         voice: shared.voiceForLanguage(settings, language),
         speed: settings.speed,
         pitch: settings.pitch,
-        volume: settings.volume
+        volume: 1
       };
       try {
         const response = await sendRuntimeMessage({
@@ -542,6 +542,7 @@
         }
         const response = await this.requestSpeak(this.queue.shift(), job);
         if (job !== this.job) return;
+        // No mid-playback prefetch: concurrent WASM synth causes stutter/dropout.
         await this.playResponse(response, job);
       }
       if (job === this.job) {

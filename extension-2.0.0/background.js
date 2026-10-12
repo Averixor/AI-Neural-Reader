@@ -72,6 +72,7 @@ function logError(label, error) {
 async function initialize() {
   const current = await chrome.storage.local.get(Object.keys(AI_NTTS_SHARED.DEFAULT_SETTINGS));
   const normalized = AI_NTTS_SHARED.normalizeSettings(current);
+  normalized.volume = 1;
   await chrome.storage.local.set(normalized);
   await chrome.storage.local.remove(LEGACY_USAGE_KEYS);
 }
@@ -428,8 +429,10 @@ async function ensureOffscreenDocument() {
   if (!offscreenCreating) {
     offscreenCreating = chrome.offscreen.createDocument({
       url: "offscreen.html",
-      reasons: [chrome.offscreen.Reason.AUDIO_PLAYBACK],
-      justification: "Run packaged Local Neural speech synthesis and play local audio"
+      // WORKERS keeps the document alive during long ONNX synthesis and pauses;
+      // AUDIO_PLAYBACK alone is closed by Chrome after 30s without audible audio.
+      reasons: [chrome.offscreen.Reason.AUDIO_PLAYBACK, chrome.offscreen.Reason.WORKERS],
+      justification: "Run packaged Local Neural speech synthesis, keep a worker alive during prep/pause, and play local audio"
     }).finally(() => { offscreenCreating = null; });
   }
   await offscreenCreating;
@@ -510,7 +513,8 @@ function stopActiveBuffer(reason = "cancelled") {
     await sendToOffscreen("stop", {
       playbackId: active.playbackId,
       notify: false,
-      reason
+      reason,
+      clearPrefetch: true
     }).catch(() => undefined);
     await appendPlaybackTerminal(active.playbackId, "cancelled", active.backend, reason);
     await clearActivePlayback(active.playbackId);
@@ -578,6 +582,7 @@ async function startBuffer({ backend, text, opts = {}, tabId = null }) {
 
   const speakPayload = {
     playbackId,
+    prefetchKey: playbackId,
     backend,
     text: normalizedText,
     opts: {
@@ -585,7 +590,7 @@ async function startBuffer({ backend, text, opts = {}, tabId = null }) {
       voice: opts.voice,
       speed: opts.speed,
       pitch: opts.pitch,
-      volume: opts.volume,
+      volume: 1,
       backend: opts.backend
     }
   };
@@ -604,6 +609,30 @@ async function startBuffer({ backend, text, opts = {}, tabId = null }) {
     cache: "miss",
     status: "preparing"
   };
+}
+
+async function prefetchBuffer({ backend, text, opts = {} }) {
+  const prefetchKey = String(opts.sessionId || opts.prefetchKey || crypto.randomUUID());
+  const normalizedText = String(text || "").trim();
+  if (!normalizedText) return { ok: false, error: "empty text", prefetchKey };
+  try {
+    const result = await sendToOffscreen("prefetch-buffer", {
+      prefetchKey,
+      backend,
+      text: normalizedText,
+      opts: {
+        language: opts.language,
+        voice: opts.voice,
+        speed: opts.speed,
+        pitch: opts.pitch,
+        volume: 1,
+        backend: opts.backend
+      }
+    });
+    return { ok: Boolean(result?.ok), prefetchKey, ...(result || {}) };
+  } catch (error) {
+    return { ok: false, prefetchKey, error: String(error?.message || error) };
+  }
 }
 
 async function playbackStatus(requestedPlaybackId) {
@@ -718,6 +747,7 @@ globalThis.AI_NTTS_OFFSCREEN_BRIDGE = Object.freeze({
     return sendToOffscreen("prepare-model", { language: languageOrVoice, voiceId: languageOrVoice });
   },
   startBuffer,
+  prefetchBuffer,
   stopActiveBuffer
 });
 
@@ -731,7 +761,7 @@ async function speakChunk(message, sender) {
     voice: payload.voice,
     speed: payload.speed,
     pitch: payload.pitch,
-    volume: payload.volume
+    volume: 1
   };
   if (sessionWasCancelled(opts.sessionId)) {
     return { ok: false, error: "cancelled", cancelled: true };
@@ -770,8 +800,11 @@ async function waitForPlayback(sessionId) {
         await unifiedPlaybackControl("stop", sessionId).catch(() => undefined);
         return { ok: false, error: "playback_timeout", errorCode: "playback_timeout" };
       }
+    } else if (status.status === "paused") {
+      // Freeze the play clock while paused so resume is not killed by the 60s budget.
+      playDeadline = null;
     } else {
-      // 60s play clock starts only after audio leaves preparing.
+      // 60s play clock runs only while actively playing (not paused/preparing).
       if (playDeadline === null) playDeadline = Date.now() + PLAYBACK_PLAYING_TIMEOUT_MS;
       if (Date.now() >= playDeadline) {
         await unifiedPlaybackControl("stop", sessionId).catch(() => undefined);
@@ -799,7 +832,7 @@ async function playSelection(text, tabId = null, overlayReady = false) {
     await sendTabMessage(tabId, {
       type: "AI_NTTS_SELECTION_READER_START",
       text: clean,
-      volume: settings.volume,
+      volume: 1,
       speed: settings.speed,
       updateNotice
     });
@@ -822,11 +855,9 @@ async function playSelection(text, tabId = null, overlayReady = false) {
       });
     }
     const live = await chrome.storage.local.get({
-      volume: settings.volume,
       speed: settings.speed,
       pitch: settings.pitch
     });
-    const volume = Math.max(0, Math.min(1, Number(live.volume ?? settings.volume)));
     const speed = Math.max(0.75, Math.min(2, Number(live.speed ?? settings.speed)));
     const pitch = Number(live.pitch ?? settings.pitch);
     const language = settings.languageMode === "auto"
@@ -840,7 +871,7 @@ async function playSelection(text, tabId = null, overlayReady = false) {
         voice: AI_NTTS_SHARED.voiceForLanguage(settings, language),
         speed,
         pitch,
-        volume
+        volume: 1
       }
     }, Number.isInteger(tabId) ? { tab: { id: tabId } } : null);
     if (!result?.ok) {
@@ -855,6 +886,9 @@ async function playSelection(text, tabId = null, overlayReady = false) {
       });
       throw new Error(result?.error || "TTS error");
     }
+    // Do NOT synthesize the next chunk while audio plays: ONNX/WASM on the
+    // offscreen thread starves the media pipeline → stutter, then dropout/error.
+    // Keepalive worker covers the short synth gap between chunks instead.
     const completion = await waitForPlayback(result.sessionId || sessionId);
     if (!completion.ok) {
       if (completion.error === "cancelled") {
@@ -948,6 +982,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     replyAsync(speakChunk(message, sender), sendResponse);
     return true;
   }
+  if (message?.type === "AI_NTTS_PREFETCH") {
+    replyAsync((async () => {
+      const text = String(message.text || message.payload?.text || "").trim();
+      if (!text) return { ok: false, error: "empty text" };
+      const payload = message.payload || {};
+      return AI_NTTS_BACKEND_MANAGER.prefetch(text, {
+        sessionId: String(message.sessionId || message.requestId || crypto.randomUUID()),
+        language: String(payload.language || "uk"),
+        voice: payload.voice,
+        speed: payload.speed,
+        pitch: payload.pitch,
+        volume: 1
+      });
+    })(), sendResponse);
+    return true;
+  }
   if (message?.type === "AI_NTTS_CANCEL") {
     const sessionId = String(message.requestId || message.sessionId || "");
     markSessionCancelled(sessionId);
@@ -1036,14 +1086,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "AI_NTTS_SELECTION_SET_VOLUME") {
-    const volume = Math.max(0, Math.min(1, Number(message.value ?? 1)));
-    chrome.storage.local.set({ volume }).then(async () => {
+    // Volume UI removed — always full level; use OS mixer instead.
+    chrome.storage.local.set({ volume: 1 }).then(async () => {
       const active = await readActivePlayback();
-      // Apply to whatever buffer session is active — overlay sessionId can be stale between chunks.
       if (active?.playbackId) {
-        await sendToOffscreen("set-volume", { playbackId: active.playbackId, value: volume }).catch(() => undefined);
+        await sendToOffscreen("set-volume", { playbackId: active.playbackId, value: 1 }).catch(() => undefined);
       }
-      sendResponse({ ok: true, value: volume });
+      sendResponse({ ok: true, value: 1 });
     }).catch((error) => sendResponse({ ok: false, error: String(error?.message || error) }));
     return true;
   }

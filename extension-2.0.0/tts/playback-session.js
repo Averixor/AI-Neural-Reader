@@ -179,7 +179,7 @@
         voiceName,
         speed: opts.speed,
         pitch: opts.pitch,
-        volume: opts.volume,
+        volume: 1,
         onEvent(event) {
           handleSystemEvent(sessionId, event).catch(() => undefined);
         }

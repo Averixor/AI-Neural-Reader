@@ -41,6 +41,16 @@
   padding: 12px 14px;
   border-bottom: 1px solid #303a42;
   background: #171d22;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#ai-ntts-selection-reader .ai-ntts-reader__header--dragging {
+  cursor: grabbing;
+}
+#ai-ntts-selection-reader .ai-ntts-reader__header .ai-ntts-reader__close {
+  cursor: pointer;
+  touch-action: auto;
 }
 
 #ai-ntts-selection-reader .ai-ntts-reader__title { font: 700 15px/1.2 inherit; color: #fff; }

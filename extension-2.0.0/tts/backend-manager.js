@@ -47,30 +47,25 @@
 
     if (neuralSupported) {
       neuralStatus = await AI_NTTS_MODEL_MANAGER.status(normalized, resolvedVoice);
-      const canUseNeural = neuralStateFullyReady(neuralStatus) && (freeNeural || premiumActive);
-      if (canUseNeural) {
-        return { backend: "local-neural", neuralStatus, premiumActive, freeNeural, voiceId: resolvedVoice };
-      }
+    }
+
+    // Local Neural is product priority whenever the voice is ready, packaged
+    // (bundled RU), or can be prepared/downloaded. Do not prefer Chrome system
+    // TTS first — on Linux those voices are often listed but produce no audio.
+    const neuralAllowed = neuralSupported && (freeNeural || premiumActive);
+    const neuralUsable = neuralAllowed
+      && neuralStatus?.state !== "error"
+      && (neuralStateFullyReady(neuralStatus) || neuralCanPrepare(neuralStatus));
+    if (neuralUsable) {
+      return { backend: "local-neural", neuralStatus, premiumActive, freeNeural, voiceId: resolvedVoice };
     }
 
     if (await AI_NTTS_SYSTEM_TTS.hasVoiceForLanguage(normalized)) {
-      if (neuralSupported) {
-        AI_NTTS_MODEL_MANAGER.startBackgroundPrep(normalized, resolvedVoice).catch(() => undefined);
-      }
       return { backend: "system", neuralStatus, premiumActive, freeNeural, voiceId: resolvedVoice };
     }
 
     if (await AI_NTTS_LEGACY_HELPER.isAvailable()) {
       return { backend: "legacy", neuralStatus, premiumActive, freeNeural, voiceId: resolvedVoice };
-    }
-
-    if (
-      neuralSupported
-      && neuralStatus?.state !== "error"
-      && neuralCanPrepare(neuralStatus)
-      && (freeNeural || premiumActive)
-    ) {
-      return { backend: "local-neural", neuralStatus, premiumActive, freeNeural, voiceId: resolvedVoice };
     }
 
     return { backend: "none", neuralStatus, premiumActive, freeNeural, voiceId: resolvedVoice };
@@ -111,5 +106,29 @@
     };
   }
 
-  globalThis.AI_NTTS_BACKEND_MANAGER = Object.freeze({ selectBackend, speak, hasPremiumAccess });
+  async function prefetch(text, opts = {}) {
+    const language = String(opts.language || "uk");
+    const voiceId = resolveVoiceId(normalizeLanguage(language), opts.voice);
+    const selection = await selectBackend(language, voiceId);
+    if (selection.backend !== "local-neural" && selection.backend !== "legacy") {
+      return { ok: false, skipped: true, backend: selection.backend };
+    }
+    const speakOpts = {
+      ...opts,
+      voice: selection.voiceId || voiceId || opts.voice,
+      sessionId: opts.sessionId || opts.prefetchKey || crypto.randomUUID()
+    };
+    return globalThis.AI_NTTS_OFFSCREEN_BRIDGE.prefetchBuffer({
+      backend: selection.backend,
+      text,
+      opts: speakOpts
+    });
+  }
+
+  globalThis.AI_NTTS_BACKEND_MANAGER = Object.freeze({
+    selectBackend,
+    speak,
+    prefetch,
+    hasPremiumAccess
+  });
 })();

@@ -4,7 +4,7 @@
   const shared = AI_NTTS_SHARED;
   const fieldIds = [
     "autoRead", "onlineConsent", "legacyHelperEnabled", "languageMode", "defaultLanguage",
-    "speed", "pitch", "volume", "readCode", "readLinks", "stripMarkdown"
+    "speed", "pitch", "readCode", "readLinks", "stripMarkdown"
   ];
   const voiceFieldIds = [
     "voiceUk", "voiceRu", "voiceEn", "voiceEs", "voiceDe", "voiceFr", "voicePl"
@@ -360,11 +360,13 @@
         element.textContent = labels[normalizedState] || labels.download;
       }
       const isReady = normalizedState === "ready";
+      const isBusy = normalizedState === "preparing" || selectedPkg?.state === "downloading";
       element.dataset.state = normalizedState;
-      button.disabled = isReady || normalizedState === "preparing" || selectedPkg?.state === "downloading";
+      button.disabled = isReady || isBusy;
+      button.classList.toggle("is-busy", isBusy);
       button.textContent = isReady
         ? "Уже готово"
-        : (normalizedState === "preparing" ? "Готую…" : "Підготувати зараз");
+        : (isBusy ? "Готую…" : "Підготувати зараз");
     }
   }
 
@@ -539,7 +541,7 @@
       voicePl: readVoiceField("voicePl"),
       speed: Number(elements.speed.value),
       pitch: Number(elements.pitch.value),
-      volume: Number(elements.volume.value),
+      volume: 1,
       readCode: elements.readCode.checked,
       readLinks: elements.readLinks.checked,
       stripMarkdown: elements.stripMarkdown.checked
@@ -558,7 +560,6 @@
 
   function updateRangeLabels() {
     document.getElementById("pitch-value").textContent = `${Number(elements.pitch.value)} Hz`;
-    document.getElementById("volume-value").textContent = `${Math.round(Number(elements.volume.value) * 100)}%`;
   }
 
   function scheduleSave() {
@@ -831,7 +832,7 @@
           voice: shared.voiceForLanguage(settings, language),
           speed: settings.speed,
           pitch: settings.pitch,
-          volume: settings.volume
+          volume: 1
         }
       });
       if (!response?.ok) throw new Error(response?.error || "помилка TTS");
