@@ -82,14 +82,19 @@ if ($WithPiper) {
 }
 
 $TokenCreated = 0
-if (-not (Test-Path $TokenFile) -or ((Get-Item $TokenFile).Length -lt 32)) {
-  python -c "import secrets; print(secrets.token_hex(32))" | Set-Content -NoNewline -Encoding ascii $TokenFile
+$NeedToken = $true
+if (Test-Path $TokenFile) {
+  $Existing = ((Get-Content -Raw $TokenFile) -replace '[^A-Za-z0-9]', '').ToUpper()
+  if ($Existing.Length -eq 6) { $NeedToken = $false }
+}
+if ($NeedToken) {
+  python -c "import secrets; a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; print(''.join(secrets.choice(a) for _ in range(6)))" | Set-Content -NoNewline -Encoding ascii $TokenFile
   $TokenCreated = 1
 }
 
 $Allowlist = Join-Path $ConfigDir "premium-allowlist.txt"
 if (-not (Test-Path $Allowlist)) {
-  Set-Content -Encoding utf8 $Allowlist "# SHA-256 of Premium licenses, one per line"
+  Set-Content -Encoding utf8 $Allowlist "# Premium codes (6 letters/digits), one per line"
 }
 
 $ConfigPy = @'
@@ -165,10 +170,12 @@ if (-not $NoStart) {
   if (-not $ready) { throw "The helper did not become ready. Check Task Scheduler → $TaskName" }
 }
 
-if ($TokenCreated -eq 1) { Write-Output "Created a new pairing token." }
-else { Write-Output "Existing pairing token preserved (re-run safe)." }
+$TokenValue = ((Get-Content -Raw $TokenFile) -replace '[^A-Za-z0-9]', '').ToUpper().Substring(0, [Math]::Min(6, ((Get-Content -Raw $TokenFile) -replace '[^A-Za-z0-9]', '').Length))
+if ($TokenCreated -eq 1) { Write-Output "Created a new 6-character Helper token." }
+else { Write-Output "Existing Helper token preserved (re-run safe)." }
 Write-Output "AI Neural Reader helper 1.1.0 is installed on Windows."
+Write-Output "Helper token (6 letters/digits): $TokenValue"
 Write-Output "Token file: $TokenFile"
-Write-Output "Read token (keep it private): Get-Content -Raw `"$TokenFile`""
+Write-Output "Show token again: Get-Content -Raw `"$TokenFile`""
 Write-Output "Uninstall command: $(Join-Path $AppDir 'uninstall.ps1')"
-Write-Output "Paste the token into extension Settings to pair. Legacy Helper enables automatically."
+Write-Output "Paste the 6-character code into Settings → Helper token → Connect."

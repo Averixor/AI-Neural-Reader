@@ -11,7 +11,7 @@ Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue | Out-Null
 Remove-Item -Recurse -Force $AppDir -ErrorAction SilentlyContinue
 if ($Purge) {
   Remove-Item -Recurse -Force $ConfigDir -ErrorAction SilentlyContinue
-  Write-Output "AI Neural Reader helper, models, configuration and pairing token were removed."
+  Write-Output "AI Neural Reader helper, models, configuration and Helper token were removed."
 } else {
   Write-Output "AI Neural Reader helper and models were removed. Configuration and token were kept in $ConfigDir."
 }

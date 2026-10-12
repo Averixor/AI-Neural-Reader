@@ -51,7 +51,13 @@
         "1206d8447b99632badeb63d6132241f76cf551874e5254eb8836db36aed7c85c",
         "c96a051028976afc74269f73470651384deb6872431f890cad3b6424d09e812b"
       ),
-      bootstrap: null,
+      bootstrap: Object.freeze({
+        modelId: "uk_UA-tetiana-high",
+        modelPath: "neural/models/uk/uk_UA-tetiana-high.onnx",
+        configPath: "neural/models/uk/uk_UA-tetiana-high.onnx.json",
+        directText: false,
+        interim: false
+      }),
       phonemeMode: "espeak",
       espeakVoice: "uk"
     }),

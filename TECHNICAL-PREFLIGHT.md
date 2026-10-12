@@ -8,7 +8,7 @@
 
 - Manifest V3; version `1.1.4`; minimum Chrome `116`; default locale `en`.
 - Store ZIP: `AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip`
-- Store ZIP SHA-256: `44a8655b5a4038b02669c98ccb434ee106500b52d64687f7404f7d34c77a1536`
+- Store ZIP SHA-256: `6ce5402e8c80010e4d687bdfce7418424ce7c5c98bce369a1f1fe118924bad53`
 - ZIP contains only extension runtime files (includes new `platform.js`).
 - No Python, installer scripts or helper service inside the Store ZIP.
 - Source tree: `extension-1.1.4/` (matches manifest version and Store ZIP).
@@ -26,7 +26,7 @@
 - Linux: `install.sh` / `install-helper.sh` / `uninstall.sh` (systemd user unit).
 - Windows: `install.ps1` / `install-helper.ps1` / `uninstall.ps1` (Scheduled Task).
 - macOS: `install-macos.sh` / `install-helper-macos.sh` / `uninstall-macos.sh` (LaunchAgent `com.ainr.tts-helper`).
-- Helper archive SHA-256: `6126ebceedff606eceba6d64739da97c8b6a33c715829ce5753d31dd9a2f9397`
+- Helper archive SHA-256: `aa09021e25a3f7cee759305ce1e6d9a3c1346c0988a52afd977259b9e2ddf057`
 - Public Gist synced via `tools/sync-gist.sh` — `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`
 - Bootstrap scripts verify `MANIFEST.sha256` before running platform installers.
 
@@ -35,7 +35,7 @@
 - Four connection states: unreachable / unpaired / unauthorized / connected.
 - Pairing via `chrome.storage.local` + `AI_NTTS_CONNECTION_STATUS` (no raw token in runtime messages).
 - Permissions: `storage`, `contextMenus`, `offscreen`; host permission loopback only.
-- 7 languages, 14 Neural voices, Premium gate for EN/ES/DE/FR/PL.
+- 7 languages, 14 Neural voices, Premium gate for EN/ES/DE/FR/PL (6-character Premium codes via `premiumAllowlistCodes`; Helper token also 6 characters).
 - Local reliability counters only; no product analytics.
 
 ## Owner-only publication steps
@@ -60,7 +60,7 @@ See `UPLOAD-MAP.md` and `HELPER-SETUP.md` for Dashboard fields and per-OS comman
 - Permissions: `activeTab`, `contextMenus`, `offscreen`, `scripting`, `storage`, `tts`, `unlimitedStorage`; `activeTab` + `scripting` inject the packaged reader/page-monitor only after a context-menu action, without persistent `<all_urls>` access. Loopback + Hugging Face host permissions remain for optional Legacy Helper and HQ package download.
 - CSP: `script-src 'self' 'wasm-unsafe-eval'` for bundled ONNX Runtime Web.
 - Store ZIP: `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (build locally; RU ♀ bootstrap only — multi-speaker UA removed).
-- Store 2.0 ZIP SHA-256 (last `build-release.sh`): `fb95ef782320ea0a85f733e424c179d8da569e843893613e881ea7cf527b87da` — see `CHECKSUMS.txt` after rebuild.
+- Store 2.0 ZIP SHA-256 (last `build-release.sh`): `aa4d1c625d8693cdaf0159c86f7a5f06b1c05e6df5a9e0a3c776ec5aeebca3c4` — see `CHECKSUMS.txt` after rebuild.
 - **CWS rule:** Store ZIP contains **exactly one** `manifest.json` (root). Voice package descriptors: `voice-packages/*/voice-package.json` (`release-check.mjs` enforces this).
 - Source tree: `extension-2.0.0/` + `voice-packages/*/voice-package.json`.
 - `node tools/tts-contract-check.mjs` — Zero Setup engine gate.
@@ -90,5 +90,5 @@ See `UPLOAD-MAP.md` and `HELPER-SETUP.md` for Dashboard fields and per-OS comman
 2. Update privacy policy Gist if text changed (`PRIVACY-POLICY.md` → `node tools/sync-privacy-gist.mjs`).
 3. Fill Privacy tab using [CWS-PRIVACY-FORM.md](CWS-PRIVACY-FORM.md).
 4. Upload `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (SHA from `CHECKSUMS.txt`).
-4. Update Store listing copy using `listings/*.md` **Zero Setup 2.0.0 upload note** sections.
-5. Submit for review from owner developer account.
+5. Update Store listing copy using `listings/*.md` **Zero Setup 2.0.0 upload note** sections.
+6. Submit for review from owner developer account.

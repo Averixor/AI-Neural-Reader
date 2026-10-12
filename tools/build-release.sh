@@ -61,6 +61,12 @@ store_zip_2_tmp="$build_root/store-2.0.zip"
 )
 mv -f -- "$store_zip_2_tmp" "$store_zip_2"
 
+# Keep Load unpacked folder identical to the 2.0.0 ZIP (gitignored mirror).
+store_unpacked_2="$repo_root/AI-Neural-Reader-2.0.0-Chrome-Web-Store"
+rm -rf -- "$store_unpacked_2"
+install -d "$store_unpacked_2"
+cp -a "$store_stage_2/." "$store_unpacked_2/"
+
 helper_tar_tmp="$build_root/helper.tar.gz"
 (
   cd "$build_root"
@@ -99,5 +105,6 @@ mv -f -- "$checksums_tmp" "$repo_root/CHECKSUMS.txt"
 
 printf 'Built %s\n' "$store_zip"
 printf 'Built %s\n' "$store_zip_2"
+printf 'Synced %s\n' "$store_unpacked_2"
 printf 'Built %s\n' "$helper_archive"
 sha256sum "$store_zip" "$store_zip_2" "$helper_archive"

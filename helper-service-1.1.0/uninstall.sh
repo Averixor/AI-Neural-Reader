@@ -35,7 +35,7 @@ rm -rf -- "$app_dir"
 
 if [ "$purge" -eq 1 ]; then
   rm -rf -- "$config_dir"
-  printf 'AI Neural Reader helper, models, configuration and pairing token were removed.\n'
+  printf 'AI Neural Reader helper, models, configuration and Helper token were removed.\n'
 else
   printf 'AI Neural Reader helper and models were removed. Configuration and token were kept in %s.\n' "$config_dir"
 fi

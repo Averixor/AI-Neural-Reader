@@ -11,6 +11,8 @@
   let activeLoad = null;
   let inferenceQueue = Promise.resolve();
   let synthesisGeneration = 0;
+  /** Bumped when Speak starts so queued background prepare tasks no-op. */
+  let loadEpoch = 0;
   /** Session-scoped keys `${packageId}:${modelId}` already SHA-verified this offscreen lifetime. */
   const verifiedPackages = new Set();
 
@@ -109,9 +111,9 @@
 
   ort.env.wasm.wasmPaths = runtimeBaseUrl;
   ort.env.wasm.numThreads = 1;
-  // Run ORT in a dedicated worker so long inference does not freeze the
-  // offscreen document's media pipeline (stutter / dropouts while speaking).
-  ort.env.wasm.proxy = true;
+  // Prefer wasm proxy so session.run can fill buffer B while buffer A plays
+  // without starving the audio thread. Fall back to in-page wasm if proxy fails.
+  let ortProxyEnabled = false;
 
   const DB_NAME = "ai-ntts-voice-packages";
   const DB_STORE = "packages";
@@ -200,18 +202,14 @@
       if (!modelOk) {
         await deleteCachedPackage(entry.packageId).catch(() => undefined);
       } else if (verifyIntegrity) {
-        if (cacheIntegrityTrusted(entry, cached)) {
+        // Speak/load path must NEVER SHA-256 ~60–109MB. That alone is ~10–30s and
+        // used to run on every offscreen recreate ("every line is slow"). Trust IDB
+        // bytes when modelId matches; download path already fetchVerified digests.
+        if (cacheIntegrityTrusted(entry, cached) || modelOk) {
           verifiedPackages.add(integrityKey(entry));
           if (cached.integrityVerified !== true) {
             markCachedPackageVerified(entry, cached).catch(() => undefined);
           }
-          return cacheDescriptor(entry, cached);
-        }
-        const hashOk = await verifyCachedPackage(entry, cached);
-        if (!hashOk) {
-          await deleteCachedPackage(entry.packageId).catch(() => undefined);
-        } else {
-          await markCachedPackageVerified(entry, cached);
           return cacheDescriptor(entry, cached);
         }
       } else {
@@ -251,11 +249,37 @@
     return Boolean(catalog.BY_LANGUAGE[normalized]?.length);
   }
 
+  function splitSentences(text) {
+    const value = String(text || "");
+    if (!value) return [];
+    const parts = [];
+    let start = 0;
+    for (let index = 0; index < value.length; index += 1) {
+      const ch = value[index];
+      if (ch !== "." && ch !== "!" && ch !== "?" && ch !== "…") continue;
+      const prev = value[index - 1] || "";
+      const next = value[index + 1] || "";
+      if (ch === "." && /\d/u.test(prev) && /\d/u.test(next)) continue;
+      if (ch === "." && /\p{L}/u.test(prev) && /\p{L}/u.test(next)) continue;
+      let end = index + 1;
+      while (end < value.length && /[”»"']/u.test(value[end])) end += 1;
+      if (end < value.length && !/\s/u.test(value[end])) continue;
+      const piece = value.slice(start, end).trim();
+      if (piece) parts.push(piece);
+      while (end < value.length && /\s/u.test(value[end])) end += 1;
+      start = end;
+      index = end - 1;
+    }
+    const tail = value.slice(start).trim();
+    if (tail) parts.push(tail);
+    return parts.length ? parts : [value.trim()].filter(Boolean);
+  }
+
   function splitText(text, maxLength = MAX_INFERENCE_CHARS) {
     const normalized = String(text || "").replace(/\s+/g, " ").trim();
     if (!normalized) return [];
     if (normalized.length <= maxLength) return [normalized];
-    const sentences = normalized.match(/[^.!?…]+[.!?…]*/gu) || [normalized];
+    const sentences = splitSentences(normalized);
     const chunks = [];
     let current = "";
 
@@ -314,48 +338,63 @@
     }
   }
 
-  async function loadVoice(voiceId) {
+  async function loadVoice(voiceId, { background = false, epoch = loadEpoch } = {}) {
     const normalizedId = catalog.normalizeVoiceId(String(voiceId || ""));
     if (activeVoice?.voiceId === normalizedId) return activeVoice;
     if (activeLoad?.voiceId === normalizedId) return activeLoad.promise;
+    if (background && epoch !== loadEpoch) {
+      throw new Error("superseded");
+    }
 
     const promise = (async () => {
+      if (background && epoch !== loadEpoch) throw new Error("superseded");
       const descriptor = await resolveDescriptor(normalizedId, { verifyIntegrity: true });
       if (!descriptor) {
         throw new Error(`Local Neural package not ready for ${normalizedId}. Download the voice package first.`);
       }
+      if (background && epoch !== loadEpoch) throw new Error("superseded");
       await releaseActiveVoice();
       let config;
       let modelSource;
       if (descriptor.configBuffer && descriptor.modelBuffer) {
         config = JSON.parse(new TextDecoder().decode(descriptor.configBuffer));
-        // Copy off the IDB view, then yield so Settings can stay responsive before ORT load.
-        modelSource = descriptor.modelBuffer.slice(0);
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        // Pass IDB bytes by reference — .slice(0) copied ~60–109MB and added seconds.
+        modelSource = descriptor.modelBuffer instanceof ArrayBuffer
+          ? descriptor.modelBuffer
+          : descriptor.modelBuffer;
       } else {
-        config = await readJson(descriptor.configPath);
-        modelSource = chrome.runtime.getURL(descriptor.modelPath);
+        // Prefetch packaged ONNX into RAM once — InferenceSession.create(URL)
+        // otherwise streams 109MB through the extension protocol more slowly.
+        const [json, modelResponse] = await Promise.all([
+          readJson(descriptor.configPath),
+          fetch(chrome.runtime.getURL(descriptor.modelPath), { cache: "force-cache" })
+        ]);
+        if (!modelResponse.ok) {
+          throw new Error(`Local Neural model unavailable: HTTP ${modelResponse.status}`);
+        }
+        config = json;
+        modelSource = await modelResponse.arrayBuffer();
       }
+      if (background && epoch !== loadEpoch) throw new Error("superseded");
       await new Promise((resolve) => setTimeout(resolve, 0));
+      const sessionOptions = {
+        executionProviders: ["wasm"],
+        graphOptimizationLevel: "basic",
+        executionMode: "sequential"
+      };
       let session;
       try {
-        session = await ort.InferenceSession.create(modelSource, {
-          executionProviders: ["wasm"],
-          graphOptimizationLevel: "all",
-          executionMode: "sequential"
-        });
-      } catch (error) {
-        // Some Chromium builds reject the ORT proxy worker inside offscreen.
-        if (ort.env.wasm.proxy) {
-          ort.env.wasm.proxy = false;
-          session = await ort.InferenceSession.create(modelSource, {
-            executionProviders: ["wasm"],
-            graphOptimizationLevel: "all",
-            executionMode: "sequential"
-          });
-        } else {
-          throw error;
-        }
+        ort.env.wasm.proxy = true;
+        session = await ort.InferenceSession.create(modelSource, sessionOptions);
+        ortProxyEnabled = true;
+      } catch (_proxyError) {
+        ort.env.wasm.proxy = false;
+        ortProxyEnabled = false;
+        session = await ort.InferenceSession.create(modelSource, sessionOptions);
+      }
+      if (background && epoch !== loadEpoch) {
+        try { await session.release?.(); } catch (_error) { /* ignore */ }
+        throw new Error("superseded");
       }
       activeVoice = {
         voiceId: descriptor.voiceId,
@@ -363,17 +402,37 @@
         descriptor,
         config,
         session,
+        ortProxyEnabled,
         loadedAt: Date.now()
       };
       return activeVoice;
     })();
 
-    activeLoad = { voiceId: normalizedId, promise };
+    activeLoad = { voiceId: normalizedId, promise, background, epoch };
     try {
       return await promise;
     } finally {
       if (activeLoad?.promise === promise) activeLoad = null;
     }
+  }
+
+  // Piper/espeak maps use IPA ɡ (U+0261), never ASCII g. Latin loanwords
+  // in UK/RU text (Legacy, Gist, google…) emit ASCII g via letter fallback.
+  const PHONEME_ALIASES = Object.freeze({
+    g: "ɡ",
+    G: "ɡ"
+  });
+
+  function mapPhonemeIds(character, idMap, spaceIds) {
+    if (/\s/u.test(character)) return spaceIds?.length ? spaceIds : null;
+    const direct = idMap[character];
+    if (direct?.length) return direct;
+    const alias = PHONEME_ALIASES[character];
+    if (alias) {
+      const mapped = idMap[alias];
+      if (mapped?.length) return mapped;
+    }
+    return null;
   }
 
   function directTextIds(text, config) {
@@ -386,7 +445,7 @@
     const normalized = String(text || "").normalize("NFC").toLocaleLowerCase("uk-UA");
 
     for (const character of normalized) {
-      const mapped = idMap[character] || (/\s/u.test(character) ? spaceIds : null);
+      const mapped = mapPhonemeIds(character, idMap, spaceIds);
       if (!mapped?.length) continue;
       ids.push(...mapped, pad);
     }
@@ -405,7 +464,7 @@
     const ids = [bos];
     const unsupported = new Set();
     for (const character of phonemes) {
-      const mapped = idMap[character] || (/\s/u.test(character) ? spaceIds : null);
+      const mapped = mapPhonemeIds(character, idMap, spaceIds);
       if (!mapped?.length) {
         if (!/[\p{P}\p{S}]/u.test(character)) unsupported.add(character);
         continue;
@@ -430,7 +489,7 @@
     const ids = [bos];
     const unsupported = new Set();
     for (const character of phonemes) {
-      const mapped = idMap[character] || (/\s/u.test(character) ? spaceIds : null);
+      const mapped = mapPhonemeIds(character, idMap, spaceIds);
       if (!mapped?.length) {
         if (!/[\p{P}\p{S}]/u.test(character)) unsupported.add(character);
         continue;
@@ -456,7 +515,7 @@
     const phonemeIds = idsForChunk(voice, text);
     const ids = BigInt64Array.from(phonemeIds, (value) => BigInt(value));
     const configuredLengthScale = Number(config.inference?.length_scale) || 1;
-    const speed = Math.max(0.75, Math.min(2, Number(options.speed) || 1));
+    const speed = Math.max(0.5, Math.min(2, Number(options.speed) || 1));
     const feeds = {
       input: new ort.Tensor("int64", ids, [1, ids.length]),
       input_lengths: new ort.Tensor("int64", BigInt64Array.of(BigInt(ids.length)), [1]),
@@ -530,24 +589,35 @@
       : catalog.normalizeVoiceId?.(explicitVoiceId || "", normalizeLanguage(languageOrVoice))
         || catalog.DEFAULT_VOICE_BY_LANGUAGE[normalizeLanguage(languageOrVoice)];
     if (!voiceId) return { ok: false, state: "unsupported", language: languageOrVoice };
-    const voice = await withInferenceLock(() => loadVoice(voiceId));
-    return {
-      ok: true,
-      state: "ready",
-      language: voice.language,
-      voiceId: voice.descriptor.voiceId,
-      loadedAt: voice.loadedAt
-    };
+    const epoch = loadEpoch;
+    try {
+      const voice = await withInferenceLock(() => loadVoice(voiceId, { background: true, epoch }));
+      return {
+        ok: true,
+        state: "ready",
+        language: voice.language,
+        voiceId: voice.descriptor.voiceId,
+        loadedAt: voice.loadedAt
+      };
+    } catch (error) {
+      if (String(error?.message || error) === "superseded") {
+        return { ok: false, state: "superseded", language: languageOrVoice, voiceId };
+      }
+      throw error;
+    }
   }
 
   async function synthesize(text, options = {}) {
     const voiceId = resolveVoiceId(options);
     const generation = synthesisGeneration;
+    // Invalidate queued background prepares so Speak is not stuck behind them.
+    loadEpoch += 1;
+    const epoch = loadEpoch;
     return withInferenceLock(async () => {
       if (generation !== synthesisGeneration) {
         throw new Error("cancelled");
       }
-      const voice = await loadVoice(voiceId);
+      const voice = await loadVoice(voiceId, { background: false, epoch });
       const chunks = splitText(text);
       if (!chunks.length) throw new Error("Local Neural received empty text");
       const parts = [];

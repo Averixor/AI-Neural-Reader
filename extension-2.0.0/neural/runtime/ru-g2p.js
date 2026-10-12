@@ -39,7 +39,10 @@
         out += RU_LETTERS[character];
         continue;
       }
-      if (/[a-z]/i.test(character)) out += character.toLowerCase();
+      if (/[a-z]/i.test(character)) {
+        const lower = character.toLowerCase();
+        out += lower === "g" ? "ɡ" : lower;
+      }
     }
     return addPrimaryStress(out);
   }

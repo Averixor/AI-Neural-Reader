@@ -7,34 +7,43 @@
   const uiLanguage = String(navigator.language || "en").toLowerCase();
   const strings = uiLanguage.startsWith("uk")
     ? {
-        title: "AI Neural Reader", ready: "Готово", playing: "Читає…", paused: "Пауза",
+        title: "AI Neural Reader", ready: "Готово", preparing: "Завантаження моделі…",
+        downloading: "Завантаження голосу {n}%…",
+        playing: "Читає…", paused: "Пауза",
         stopped: "Зупинено", error: "Помилка", pause: "Пауза", resume: "Відтворити",
         stop: "Стоп", speed: "Швидкість", refresh: "Оновити зараз", drag: "Перетягніть вікно",
         later: "Пізніше", monitor: "Монітор оновлень сторінки", prompt: "Запитувати",
         auto: "Автооновлення", interval: "Перевірка", disable: "Вимкнути",
         changed: "Доступне оновлення сторінки. Оновити зараз?", ignore: "Ігнорувати",
         unsaved: "Сторінка змінилася, але є введений текст. Автооновлення призупинено.",
-        updated: "Розширення оновлено до версії {version}. Оновити сторінку?"
+        updated: "Розширення оновлено до версії {version}. Оновити сторінку?",
+        prepareTimeout: "Завантаження зависло. Відкрийте Налаштування → Prepare, потім Listen знову."
       }
     : uiLanguage.startsWith("ru")
       ? {
-          title: "AI Neural Reader", ready: "Готово", playing: "Читает…", paused: "Пауза",
+          title: "AI Neural Reader", ready: "Готово", preparing: "Загрузка модели…",
+          downloading: "Загрузка голоса {n}%…",
+          playing: "Читает…", paused: "Пауза",
           stopped: "Остановлено", error: "Ошибка", pause: "Пауза", resume: "Воспроизвести",
           stop: "Стоп", speed: "Скорость", refresh: "Обновить сейчас", drag: "Перетащите окно",
           later: "Позже", monitor: "Монитор обновлений страницы", prompt: "Спрашивать",
           auto: "Автообновление", interval: "Проверка", disable: "Выключить",
           changed: "Доступно обновление страницы. Обновить сейчас?", ignore: "Игнорировать",
           unsaved: "Страница изменилась, но есть введённый текст. Автообновление приостановлено.",
-          updated: "Расширение обновлено до версии {version}. Обновить страницу?"
+          updated: "Расширение обновлено до версии {version}. Обновить страницу?",
+          prepareTimeout: "Загрузка зависла. Откройте Настройки → Prepare, затем Listen снова."
         }
       : {
-          title: "AI Neural Reader", ready: "Ready", playing: "Reading…", paused: "Paused",
+          title: "AI Neural Reader", ready: "Ready", preparing: "Loading model…",
+          downloading: "Downloading voice {n}%…",
+          playing: "Reading…", paused: "Paused",
           stopped: "Stopped", error: "Error", pause: "Pause", resume: "Play", stop: "Stop",
           speed: "Speed", refresh: "Refresh now", later: "Later", drag: "Drag to move",
           monitor: "Page update monitor", prompt: "Ask first", auto: "Auto-refresh",
           interval: "Check", disable: "Disable", changed: "Page update available. Refresh now?",
           ignore: "Ignore", unsaved: "The page changed, but typed text was found. Auto-refresh is paused.",
-          updated: "Extension updated to version {version}. Refresh this page?"
+          updated: "Extension updated to version {version}. Refresh this page?",
+          prepareTimeout: "Download stalled. Open Settings → Prepare, then Listen again."
         };
 
   const state = {
@@ -49,6 +58,9 @@
     speed: 1,
     lastExactAt: 0,
     estimatedAt: performance.now(),
+    heardAudio: false,
+    downloadProgress: null,
+    preparingSince: 0,
     monitor: { enabled: false, mode: "prompt", intervalSeconds: 15 },
     monitorBaseline: "",
     monitorCandidate: "",
@@ -109,15 +121,34 @@
   const pauseButton = element("button", "ai-ntts-reader__primary", `⏸ ${strings.pause}`);
   const stopButton = element("button", "ai-ntts-reader__button", `■ ${strings.stop}`);
   pauseButton.type = stopButton.type = "button";
-  const speedLabel = element("label", "ai-ntts-reader__range-label", `${strings.speed} `);
-  const speed = element("input", "ai-ntts-reader__range");
-  speed.type = "range";
-  speed.min = "0.75";
-  speed.max = "2";
-  speed.step = "0.05";
-  speed.value = "1";
-  const speedValue = element("span", "ai-ntts-reader__range-value", "1.00×");
-  speedLabel.append(speed, speedValue);
+  const SPEED_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  function snapSpeed(value) {
+    const n = Number(value);
+    const seed = Number.isFinite(n) ? n : 1;
+    let best = SPEED_PRESETS[0];
+    let bestDist = Math.abs(seed - best);
+    for (let i = 1; i < SPEED_PRESETS.length; i += 1) {
+      const preset = SPEED_PRESETS[i];
+      const dist = Math.abs(seed - preset);
+      if (dist < bestDist) {
+        best = preset;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+  function formatSpeed(value) {
+    return `${Number(value).toFixed(2)}×`;
+  }
+  const speedLabel = element("label", "ai-ntts-reader__select-label", `${strings.speed} `);
+  const speed = element("select", "ai-ntts-reader__select ai-ntts-reader__speed");
+  for (const preset of SPEED_PRESETS) {
+    const option = element("option", "", formatSpeed(preset));
+    option.value = String(preset);
+    if (preset === 1) option.selected = true;
+    speed.append(option);
+  }
+  speedLabel.append(speed);
   controls.append(pauseButton, stopButton, speedLabel, progressPercent);
   readerSection.append(textTrack, progressLine, controls);
 
@@ -226,7 +257,13 @@
   }
 
   function statusText(value) {
-    if (value === "playing" || value === "preparing") return strings.playing;
+    if (value === "preparing") {
+      if (Number.isFinite(state.downloadProgress)) {
+        return strings.downloading.replace("{n}", String(Math.max(0, Math.min(100, Math.round(state.downloadProgress)))));
+      }
+      return strings.preparing;
+    }
+    if (value === "playing") return strings.playing;
     if (value === "paused") return strings.paused;
     if (value === "error") return strings.error;
     if (["cancelled", "ended", "stopped"].includes(value)) return strings.stopped;
@@ -252,6 +289,7 @@
     progressFill.style.width = `${(progress * 100).toFixed(1)}%`;
     progressPercent.textContent = `${Math.round(progress * 100)}%`;
     status.textContent = statusText(state.status);
+    status.dataset.state = state.status;
     const wordIndex = (state.text.slice(0, wordStart).match(/\S+/gu) || []).length;
     highlightSourceWord(currentText.hidden ? -1 : wordIndex);
     updatePauseButton();
@@ -351,11 +389,14 @@
     state.sessionId = "";
     state.chunkOffset = 0;
     state.chunkLength = 0;
-    state.status = "playing";
-    state.speed = Math.max(0.75, Math.min(2, Number(message.speed || 1)));
+    // Preparing until the engine reports real audio — do not fake "playing".
+    state.status = "preparing";
+    state.heardAudio = false;
+    state.downloadProgress = null;
+    state.preparingSince = Date.now();
+    state.speed = snapSpeed(message.speed || 1);
     state.estimatedAt = performance.now();
     speed.value = String(state.speed);
-    speedValue.textContent = `${state.speed.toFixed(2)}×`;
     readerSection.hidden = false;
     reveal();
     captureSourceWordRanges(state.text);
@@ -370,7 +411,11 @@
     state.chunkIndex = Math.max(0, Number(message.chunkIndex || 0));
     state.chunkCount = Math.max(0, Number(message.chunkCount || 0));
     state.position = state.chunkOffset;
-    state.status = "playing";
+    // Chunk message arrives before synthesis finishes; keep highlight parked.
+    state.status = "preparing";
+    state.heardAudio = false;
+    state.downloadProgress = null;
+    state.preparingSince = Date.now();
     state.lastExactAt = Date.now();
     state.estimatedAt = performance.now();
     renderText();
@@ -378,7 +423,31 @@
 
   function applyPlaybackEvent(message) {
     if (!state.sessionId || String(message.sessionId || "") !== state.sessionId) return;
-    state.status = String(message.status || "playing");
+    const incoming = String(message.status || "playing");
+    const terminal = ["ended", "cancelled", "error", "stopped"].includes(incoming);
+    const hasProgress = Number.isFinite(Number(message.charIndex))
+      || (Number.isFinite(Number(message.progress)) && Number(message.progress) > 0)
+      || (Number.isFinite(Number(message.currentTime)) && Number(message.currentTime) > 0);
+    if (Number.isFinite(Number(message.downloadProgress))) {
+      state.downloadProgress = Number(message.downloadProgress);
+      state.preparingSince = Date.now();
+    }
+    // Terminal statuses always win — never promote error/cancel to "playing"
+    // just because the payload still carries a progress snapshot.
+    if (terminal) {
+      state.status = incoming === "stopped" ? "cancelled" : incoming;
+      if (incoming === "error" && message.error) status.title = String(message.error);
+      state.sessionId = "";
+      state.downloadProgress = null;
+    } else if (incoming === "paused" || incoming === "preparing") {
+      state.status = incoming;
+    } else if (incoming === "playing" || incoming === "progress" || hasProgress) {
+      state.heardAudio = true;
+      state.status = "playing";
+      state.downloadProgress = null;
+    } else {
+      state.status = incoming;
+    }
     if (Number.isFinite(Number(message.charIndex))) {
       state.position = state.chunkOffset + Math.max(0, Math.min(state.chunkLength, Number(message.charIndex)));
       state.lastExactAt = Date.now();
@@ -389,13 +458,14 @@
     if (state.status === "ended") state.position = state.chunkOffset + state.chunkLength;
     state.estimatedAt = performance.now();
     renderText();
+    if (terminal && state.status !== "ended") highlightSourceWord(-1);
   }
 
   function completeReader(message) {
     state.status = String(message.status || "ended");
     if (state.status === "ended") state.position = state.text.length;
     if (state.status === "error" && message.error) status.title = String(message.error);
-    if (["cancelled", "ended", "error"].includes(state.status)) state.sessionId = "";
+    if (["cancelled", "ended", "error", "stopped"].includes(state.status)) state.sessionId = "";
     renderText();
     if (state.status !== "playing" && state.status !== "paused") highlightSourceWord(-1);
   }
@@ -504,14 +574,14 @@
     });
   });
   stopButton.addEventListener("click", () => {
-    if (!state.sessionId) return;
     const sessionId = state.sessionId;
-    send({ type: "AI_NTTS_PLAYBACK_CONTROL", action: "stop", sessionId }).then(() => {
-      state.status = "cancelled";
-      state.sessionId = "";
-      highlightSourceWord(-1);
-      renderText();
-    });
+    state.status = "cancelled";
+    state.sessionId = "";
+    highlightSourceWord(-1);
+    renderText();
+    if (sessionId) {
+      send({ type: "AI_NTTS_PLAYBACK_CONTROL", action: "stop", sessionId }).catch(() => undefined);
+    }
   });
 
   header.addEventListener("pointerdown", (event) => {
@@ -545,9 +615,9 @@
     const top = Number.parseFloat(root.style.top);
     if (Number.isFinite(left) && Number.isFinite(top)) applyPanelPosition(left, top);
   });
-  speed.addEventListener("input", () => {
-    state.speed = Number(speed.value);
-    speedValue.textContent = `${state.speed.toFixed(2)}×`;
+  speed.addEventListener("change", () => {
+    state.speed = snapSpeed(speed.value);
+    speed.value = String(state.speed);
     send({ type: "AI_NTTS_SELECTION_SET_SPEED", sessionId: state.sessionId, value: state.speed });
   });
   refreshButton.addEventListener("click", () => {
@@ -589,13 +659,41 @@
   };
   runtimeEvent()?.addListener(messageListener);
 
+  // If the service worker dies mid-download, COMPLETE never arrives — recover locally.
+  const PREPARING_WATCHDOG_MS = 150000;
   const estimateTimer = setInterval(() => {
-    if (state.status !== "playing" || !state.text || Date.now() - state.lastExactAt < 800) {
+    if (
+      state.status === "preparing"
+      && state.preparingSince
+      && Date.now() - state.preparingSince > PREPARING_WATCHDOG_MS
+    ) {
+      state.status = "error";
+      state.sessionId = "";
+      state.downloadProgress = null;
+      status.title = strings.prepareTimeout;
+      highlightSourceWord(-1);
+      renderText();
+      return;
+    }
+    // Soft fill-in only AFTER real audio progress events. Never advance during
+    // Local Neural prepare — that looked like silent "reading" with late sound.
+    if (
+      state.status !== "playing"
+      || !state.heardAudio
+      || !state.text
+      || !state.chunkLength
+      || Date.now() - state.lastExactAt < 800
+    ) {
+      state.estimatedAt = performance.now();
+      return;
+    }
+    // Only bridge tiny gaps between timeupdate events (max ~0.5s of estimate).
+    if (Date.now() - state.lastExactAt > 2000) {
       state.estimatedAt = performance.now();
       return;
     }
     const now = performance.now();
-    const elapsed = Math.max(0, (now - state.estimatedAt) / 1000);
+    const elapsed = Math.max(0, Math.min(0.5, (now - state.estimatedAt) / 1000));
     state.estimatedAt = now;
     const chunkEnd = state.chunkOffset + state.chunkLength;
     state.position = Math.min(chunkEnd, state.position + elapsed * 14 * state.speed);

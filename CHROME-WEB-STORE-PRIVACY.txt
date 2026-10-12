@@ -31,14 +31,14 @@ CWS field limit: 1000 characters. Use COMPACT block below if the three paragraph
 --- HOST PERMISSIONS JUSTIFICATION (COMPACT — paste this in CWS, 682 chars) ---
 
 Supported AI chats (ChatGPT, Gemini, Claude, DeepSeek, Grok/X, Qwen, Perplexity, Poe, Mistral, Groq): inject playback UI and access assistant-response text only after play or Auto Read. No URLs, titles, or unrelated content collected. Selected-text and Page Update Monitor on other sites use activeTab after a context-menu command.
-http://127.0.0.1:8765/* — Legacy Helper for Advanced mode (opt-in + pairing token): local health, voices, synthesis, stats. Not used in Zero Setup.
+http://127.0.0.1:8765/* — Legacy Helper for Advanced mode (opt-in + 6-character Helper token): local health, voices, synthesis, stats. Not used in Zero Setup.
 https://huggingface.co/* and https://cdn-lfs*.huggingface.co/* — Download SHA-256-verified Piper ONNX models for unbundled High-Quality voices; cache in IndexedDB. No text, history, or identifiers sent.
 
 --- HOST PERMISSIONS JUSTIFICATION (FULL — reference only, 1082 chars) ---
 
 Supported AI chat pages (ChatGPT, Gemini, Claude, DeepSeek, Grok/X, Qwen, Perplexity, Poe, Mistral, and Groq) — Permanently declared host access is limited to these sites and is used to inject chat playback controls and access assistant-response text after the user presses play or enables Auto Read. Page URLs, titles, chat names, and unrelated page content are not collected or sent to the developer. Selected-text playback and Page Update Monitor on other sites use temporary activeTab access only after the user invokes the matching context-menu command.
 
-http://127.0.0.1:8765/* — Optional Legacy Helper for Advanced mode (requires explicit user opt-in and a pairing token in Chrome). Used for local health checks, voice listing, synthesis, and stats. Bypassed in default Zero Setup mode.
+http://127.0.0.1:8765/* — Optional Legacy Helper for Advanced mode (requires explicit user opt-in and a 6-character Helper token in Chrome). Used for local health checks, voice listing, synthesis, and stats. Bypassed in default Zero Setup mode.
 
 https://huggingface.co/* and https://cdn-lfs*.huggingface.co/* — Downloads SHA-256-verified Piper ONNX voice models for local synthesis when unbundled High-Quality voices are selected. Models are cached in IndexedDB. No text, browsing history, or user identifiers are sent to Hugging Face.
 
@@ -52,7 +52,7 @@ Cache downloaded High Quality Piper voice model binaries in IndexedDB after the 
 
 --- storage ---
 
-Store speech preferences, optional Legacy Helper pairing token, optional Premium license key, voice download metadata, four local reliability counters, and session-only page-monitor mode/interval by numeric tab ID. No monitored URL or page text is stored. No analytics; counters are not transmitted.
+Store speech preferences, optional Legacy Helper 6-character pairing code, optional 6-character Premium code, voice download metadata, four local reliability counters, and session-only page-monitor mode/interval by numeric tab ID. No monitored URL or page text is stored. No analytics; counters are not transmitted.
 
 --- contextMenus ---
 

@@ -3,16 +3,16 @@
 ## Package — Legacy line (1.1.4)
 
 - ZIP: `AI-Neural-Reader-1.1.4-Chrome-Web-Store.zip`
-- SHA-256: `44a8655b5a4038b02669c98ccb434ee106500b52d64687f7404f7d34c77a1536`
+- SHA-256: `6ce5402e8c80010e4d687bdfce7418424ce7c5c98bce369a1f1fe118924bad53`
 - Manifest name: localized through `_locales/*/messages.json`
 - Version: `1.1.4`
 - Default locale: `en`
 
 ## Package — Zero Setup line (2.0.0)
 
-- ZIP: `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (**build locally** — ~65 MB class with RU ♀ bootstrap only; not tracked in git)
-- SHA-256: `1554954f0e5b43668ad356926ee6cea5bfebabfa1f9e2cd3bd7b57122c975898` (rebuild with `sh tools/build-release.sh` then check `CHECKSUMS.txt`)
-- Source: `extension-2.0.0/` (manifest `2.0.0`; bundled Local Neural **RU ♀ only**; **14 HQ packages** via `voice-packages/*/voice-package.json` + `voice-catalog.js` + download manager)
+- ZIP: `AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip` (**build locally** — not tracked in git; includes bundled RU ♀ + UK ♀ HQ)
+- SHA-256: `aa4d1c625d8693cdaf0159c86f7a5f06b1c05e6df5a9e0a3c776ec5aeebca3c4` (rebuild with `sh tools/build-release.sh` then check `CHECKSUMS.txt`)
+- Source: `extension-2.0.0/` (manifest `2.0.0`; bundled Local Neural **RU ♀ + UK ♀**; remaining HQ via `voice-packages/*/voice-package.json` + download manager)
 - **CWS upload rule:** Store ZIP must contain **exactly one** `manifest.json` (root MV3 only). Voice descriptors use `voice-package.json` — see [CWS-PRIVACY-FORM.md](CWS-PRIVACY-FORM.md).
 - Product gate: `node tools/voice-product-gate.mjs` (required for 14-voice release)
 - Architecture: [ARCHITECTURE-2.0.0.md](ARCHITECTURE-2.0.0.md)
@@ -34,7 +34,7 @@
 ## Optional Legacy Helper (Linux / Windows / macOS)
 
 - Archive: `AI-Neural-Reader-Helper-1.1.0.tar.gz`
-- SHA-256: `6126ebceedff606eceba6d64739da97c8b6a33c715829ce5753d31dd9a2f9397`
+- SHA-256: `aa09021e25a3f7cee759305ce1e6d9a3c1346c0988a52afd977259b9e2ddf057`
 - Public installer/support: `https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d`
 - **Linux:** `install-helper.sh` → user systemd unit
 - **Windows:** `install-helper.ps1` → Scheduled Task (Python 3.10+)
@@ -42,7 +42,7 @@
 - **ChromeOS:** experimental Linux (Crostini) route; localhost forwarding depends on the device configuration
 - Sync Gist from repo: `sh tools/sync-gist.sh`
 
-У 2.0.0 Helper не потрібен для Zero Setup. Команда показується лише в Advanced-секції; користувач сам встановлює службу й під'єднує pairing token.
+У 2.0.0 Helper не потрібен для Zero Setup. Команда показується лише в Advanced-секції; користувач сам встановлює службу й під'єднує **шестизначний Helper token** (літери та цифри). Premium — окремий шестизначний код (`tools/issue-premium-key.py` → `premiumAllowlistCodes`).
 
 ## Store listing — global assets
 

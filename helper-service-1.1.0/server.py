@@ -187,13 +187,31 @@ def expand_helper_path(value: str) -> Path:
     return Path(text).expanduser()
 
 
+SHORT_CODE_LENGTH = 6
+# Unambiguous A–Z / 2–9 (no 0/O/1/I).
+SHORT_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def normalize_short_code(value: str) -> str:
+    return "".join(ch for ch in str(value or "").upper() if ch.isalnum())
+
+
+def generate_short_code() -> str:
+    return "".join(secrets.choice(SHORT_CODE_ALPHABET) for _ in range(SHORT_CODE_LENGTH))
+
+
 def ensure_pairing_token(token_path: Path) -> str:
+    """Create or migrate the Helper token file to a 6-character code."""
     token_path.parent.mkdir(parents=True, exist_ok=True)
     if token_path.is_file():
-        token = token_path.read_text(encoding="utf-8").strip()
-        if len(token) >= 32:
-            return token
-    token = secrets.token_hex(32)
+        existing = normalize_short_code(token_path.read_text(encoding="utf-8"))
+        if len(existing) == SHORT_CODE_LENGTH:
+            # Normalize casing/whitespace on disk.
+            if token_path.read_text(encoding="utf-8").strip() != existing:
+                token_path.write_text(f"{existing}\n", encoding="utf-8")
+                token_path.chmod(0o600)
+            return existing
+    token = generate_short_code()
     token_path.write_text(f"{token}\n", encoding="utf-8")
     token_path.chmod(0o600)
     return token
@@ -219,7 +237,8 @@ def load_config(path: Path) -> dict[str, Any]:
         config["premium_token_file"] = str(premium_path)
         if premium_path.is_file():
             premium = premium_path.read_text(encoding="utf-8").strip()
-    config["premium_token"] = premium if len(premium) >= 32 else ""
+    premium_code = normalize_short_code(premium)
+    config["premium_token"] = premium_code if len(premium_code) == SHORT_CODE_LENGTH else ""
     origins = config.get("allowed_extension_origins") or []
     if not isinstance(origins, list):
         origins = []
@@ -267,9 +286,13 @@ def json_error(message: str, status: int) -> web.Response:
 
 
 def require_token(request: web.Request) -> web.Response | None:
-    supplied = str(request.headers.get("X-AI-TTS-Token", "")).encode("utf-8")
-    expected = str(request.app["config"]["token"]).encode("utf-8")
-    if len(supplied) != len(expected) or not hmac.compare_digest(supplied, expected):
+    supplied = normalize_short_code(request.headers.get("X-AI-TTS-Token", ""))
+    expected = normalize_short_code(request.app["config"].get("token", ""))
+    if (
+        len(supplied) != SHORT_CODE_LENGTH
+        or len(expected) != SHORT_CODE_LENGTH
+        or not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
+    ):
         return json_error("unauthorized", 401)
     return None
 
@@ -278,34 +301,49 @@ def _sha256_hex(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def _allowlist_hashes(config: dict[str, Any]) -> set[str]:
-    hashes: set[str] = set()
+def _allowlist_codes(config: dict[str, Any]) -> set[str]:
+    """Accepted Premium entries: 6-char codes; optionally 64-char digests still listed in allowlist files."""
+    codes: set[str] = set()
     allowlist_path = str(config.get("premium_allowlist_file") or "").strip()
     if allowlist_path:
         path = Path(allowlist_path)
         if path.is_file():
             for line in path.read_text(encoding="utf-8").splitlines():
-                digest = line.split("#", 1)[0].strip().lower()
+                entry = line.split("#", 1)[0].strip()
+                if not entry:
+                    continue
+                code = normalize_short_code(entry)
+                if len(code) == SHORT_CODE_LENGTH:
+                    codes.add(code)
+                    continue
+                digest = entry.lower()
                 if len(digest) == 64 and all(character in "0123456789abcdef" for character in digest):
-                    hashes.add(digest)
+                    codes.add(digest)
     expected = str(config.get("premium_token") or "")
-    if len(expected) >= 32:
-        hashes.add(_sha256_hex(expected))
-    return hashes
+    expected_code = normalize_short_code(expected)
+    if len(expected_code) == SHORT_CODE_LENGTH:
+        codes.add(expected_code)
+    elif len(expected) >= 32:
+        codes.add(_sha256_hex(expected))
+    return codes
 
 
 def has_premium(request: web.Request) -> bool:
-    supplied = str(request.headers.get("X-AI-TTS-Premium", "")).strip()
-    if len(supplied) < 32:
+    supplied_raw = str(request.headers.get("X-AI-TTS-Premium", "")).strip()
+    supplied = normalize_short_code(supplied_raw)
+    allowlist = _allowlist_codes(request.app["config"])
+    if len(supplied) == SHORT_CODE_LENGTH:
+        return supplied in allowlist
+    if len(supplied_raw) < 32:
         return False
     expected = str(request.app["config"].get("premium_token") or "")
     if (
         len(expected) >= 32
-        and len(supplied.encode("utf-8")) == len(expected.encode("utf-8"))
-        and hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
+        and len(supplied_raw.encode("utf-8")) == len(expected.encode("utf-8"))
+        and hmac.compare_digest(supplied_raw.encode("utf-8"), expected.encode("utf-8"))
     ):
         return True
-    return _sha256_hex(supplied) in _allowlist_hashes(request.app["config"])
+    return _sha256_hex(supplied_raw) in allowlist
 
 
 def normalize_request(payload: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
@@ -333,8 +371,8 @@ def normalize_request(payload: dict[str, Any], config: dict[str, Any]) -> dict[s
     speed = float(payload.get("speed", 1.0))
     volume = float(payload.get("volume", 1.0))
     pitch = int(payload.get("pitch", 0))
-    if not 0.75 <= speed <= 2.0:
-        raise ValueError("speed must be between 0.75 and 2.0")
+    if not 0.5 <= speed <= 2.0:
+        raise ValueError("speed must be between 0.5 and 2.0")
     if not 0.0 <= volume <= 1.0:
         raise ValueError("volume must be between 0.0 and 1.0")
     if not -50 <= pitch <= 50:
@@ -542,7 +580,7 @@ async def health_details(request: web.Request) -> web.Response:
             "edge_voices": VOICE_CATALOG,
             "free_languages": list(FREE_LANGUAGES),
             "premium_languages": [language for language in VOICE_CATALOG if language not in FREE_LANGUAGES],
-            "premium_configured": bool(_allowlist_hashes(config) or config.get("premium_token")),
+            "premium_configured": bool(_allowlist_codes(config) or config.get("premium_token")),
             "piper_fallback": {
                 language: Path(path).is_file()
                 for language, path in (config.get("piper") or {}).get("models", {}).items()

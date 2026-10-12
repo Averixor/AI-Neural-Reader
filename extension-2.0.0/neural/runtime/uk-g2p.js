@@ -42,7 +42,9 @@
         continue;
       }
       if (/[a-z]/i.test(character)) {
-        out += character.toLowerCase();
+        // Piper phoneme maps use IPA ɡ, not ASCII g.
+        const lower = character.toLowerCase();
+        out += lower === "g" ? "ɡ" : lower;
       }
     }
     return addPrimaryStress(out);

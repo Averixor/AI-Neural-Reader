@@ -104,7 +104,7 @@
     const guide = platformGuide || {};
     if (state === "unpaired") {
       return {
-        title: `Потрібен pairing token (${guide.osName || "ваша ОС"})`,
+        title: `Потрібен Helper token (${guide.osName || "ваша ОС"})`,
         steps: Array.isArray(guide.unpairedSteps) ? guide.unpairedSteps : []
       };
     }
@@ -244,14 +244,14 @@
       return "Локальна служба не встановлена або не запущена. Відкрили інструкцію — виконайте команду в терміналі Linux, потім під’єднайте token у Settings.";
     }
     if (state === "unpaired") {
-      return "Служба працює, але token ще не під’єднано. Вставте pairing token у Settings і натисніть «Під’єднати».";
+      return "Служба працює, але Helper token ще не під’єднано. Вставте шестизначний код у Settings і натисніть «Під’єднати».";
     }
     if (state === "unauthorized") {
-      return "Збережений token відхилено. Скопіюйте актуальний token з ~/.config/ai-tts-helper/token і під’єднайте знову.";
+      return "Збережений Helper token відхилено. Скопіюйте актуальний шестизначний код з ~/.config/ai-tts-helper/token і під’єднайте знову.";
     }
     const message = String(error?.message || error);
-    if (/premium required/i.test(message)) {
-      return "Ця мова входить у Premium. Відкрийте Settings і активуйте ліцензію.";
+    if (/premium required|Premium code required/i.test(message)) {
+      return "Ця мова входить у Premium. Відкрийте Settings і активуйте шестизначний Premium-код.";
     }
     if (/Enable online Neural Voices/i.test(message)) {
       return "Увімкніть «Використовувати онлайн Neural Voices» у Settings або встановіть локальну Piper-модель для цієї мови.";

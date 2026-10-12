@@ -5,10 +5,91 @@
   let current = null;
   let keepAliveWorker = null;
   let keepAliveIdleTimer = null;
-  /** Hold WORKERS reason between chunks so Chrome does not evict during synth. */
-  const KEEP_ALIVE_IDLE_MS = 120000;
+  let swKeepAlivePort = null;
+  let silentKeepAudio = null;
+  let silentKeepUrl = "";
+  /** Keep the warm ORT session alive — cold reload of HQ voices is 15–40s. */
+  const KEEP_ALIVE_IDLE_MS = 60 * 60 * 1000;
+
+  function buildSilentWavDataUrl() {
+    // 1s mono 8kHz near-silence. Chrome treats this as AUDIO_PLAYBACK activity so
+    // the offscreen document (and warm ORT session) is not killed after speech.
+    const sampleRate = 8000;
+    const samples = sampleRate;
+    const dataSize = samples * 2;
+    const buffer = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(buffer);
+    const write = (offset, text) => {
+      for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i));
+    };
+    write(0, "RIFF");
+    view.setUint32(4, 36 + dataSize, true);
+    write(8, "WAVE");
+    write(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    write(36, "data");
+    view.setUint32(40, dataSize, true);
+    for (let i = 0; i < samples; i += 1) {
+      // Tiny non-zero so Chrome does not treat the stream as fully muted/idle.
+      view.setInt16(44 + i * 2, (i % 64) === 0 ? 1 : 0, true);
+    }
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+    return `data:audio/wav;base64,${btoa(binary)}`;
+  }
+
+  function ensureSilentAudioKeepAlive() {
+    // Never run the keeper while real speech is playing — two <audio> elements
+    // on Linux Chrome often garble then drop the speech stream.
+    if (current?.audio && !current.audio.paused && !current.pauseRequested) return;
+    if (silentKeepAudio) {
+      if (silentKeepAudio.paused) {
+        silentKeepAudio.play().catch(() => undefined);
+      }
+      return;
+    }
+    silentKeepUrl = buildSilentWavDataUrl();
+    silentKeepAudio = new Audio(silentKeepUrl);
+    silentKeepAudio.loop = true;
+    silentKeepAudio.preload = "auto";
+    silentKeepAudio.volume = 0.001;
+    silentKeepAudio.setAttribute("data-ai-ntts-keepalive", "1");
+    document.body.appendChild(silentKeepAudio);
+    silentKeepAudio.play().catch(() => undefined);
+  }
+
+  function pauseSilentAudioKeepAlive() {
+    if (!silentKeepAudio) return;
+    try { silentKeepAudio.pause(); } catch (_error) { /* ignore */ }
+  }
+
+  function resumeSilentAudioKeepAlive() {
+    if (current?.audio && !current.audio.paused && !current.pauseRequested) return;
+    ensureSilentAudioKeepAlive();
+  }
+
+  function releaseSilentAudioKeepAlive() {
+    if (!silentKeepAudio) return;
+    try {
+      silentKeepAudio.pause();
+      silentKeepAudio.removeAttribute("src");
+      silentKeepAudio.load();
+      silentKeepAudio.remove();
+    } catch (_error) { /* ignore */ }
+    silentKeepAudio = null;
+    silentKeepUrl = "";
+  }
   /** @type {Map<string, { promise?: Promise<any>, result?: any, error?: string }>} */
   const prefetchCache = new Map();
+  /** Dual-buffer queue: next ready blob plays the instant current ends. */
+  const playQueue = [];
 
   // Chrome closes an offscreen document created with AUDIO_PLAYBACK after 30 s
   // without audible audio. A long pause therefore destroys the <audio> element
@@ -20,13 +101,44 @@
   const PAUSE_STORE = "snapshot";
   const PAUSE_KEY = "current";
 
+  function ensureSwKeepAlivePort() {
+    if (swKeepAlivePort) return;
+    try {
+      swKeepAlivePort = chrome.runtime.connect({ name: "ai-ntts-sw-keepalive" });
+      swKeepAlivePort.onDisconnect.addListener(() => {
+        swKeepAlivePort = null;
+        // Reconnect while work is still in flight so waitForPlayback is not frozen.
+        if (current || prefetchCache.size || keepAliveWorker) {
+          setTimeout(ensureSwKeepAlivePort, 50);
+        }
+      });
+    } catch (_error) {
+      swKeepAlivePort = null;
+    }
+  }
+
+  function releaseSwKeepAlivePort() {
+    if (!swKeepAlivePort) return;
+    try { swKeepAlivePort.disconnect(); } catch (_error) { /* ignore */ }
+    swKeepAlivePort = null;
+  }
+
   function ensureKeepAliveWorker() {
-    if (keepAliveWorker) return;
+    // Worker only while speech may be active — silent <audio> beside speech
+    // on Linux cuts playback after a few words.
+    if (current?.audio && !current.audio.paused && !current.pauseRequested) {
+      pauseSilentAudioKeepAlive();
+    }
+    if (keepAliveWorker) {
+      ensureSwKeepAlivePort();
+      return;
+    }
     try {
       keepAliveWorker = new Worker(chrome.runtime.getURL("neural/keepalive-worker.js"));
     } catch (_error) {
       keepAliveWorker = null;
     }
+    ensureSwKeepAlivePort();
   }
 
   function releaseKeepAliveWorker() {
@@ -34,27 +146,37 @@
       clearTimeout(keepAliveIdleTimer);
       keepAliveIdleTimer = null;
     }
-    if (!keepAliveWorker) return;
-    try { keepAliveWorker.terminate(); } catch (_error) { /* ignore */ }
-    keepAliveWorker = null;
+    // Keep silent audio + worker by default so the next Speak is warm.
+    // Only tear down when explicitly asked (releaseKeepAliveWorker.force).
+  }
+
+  function releaseKeepAliveWorkerForce() {
+    if (keepAliveIdleTimer) {
+      clearTimeout(keepAliveIdleTimer);
+      keepAliveIdleTimer = null;
+    }
+    if (keepAliveWorker) {
+      try { keepAliveWorker.terminate(); } catch (_error) { /* ignore */ }
+      keepAliveWorker = null;
+    }
+    releaseSilentAudioKeepAlive();
+    releaseSwKeepAlivePort();
   }
 
   function syncKeepAlive() {
-    if (current || prefetchCache.size) {
-      if (keepAliveIdleTimer) {
-        clearTimeout(keepAliveIdleTimer);
-        keepAliveIdleTimer = null;
-      }
-      ensureKeepAliveWorker();
-      return;
+    if (keepAliveIdleTimer) {
+      clearTimeout(keepAliveIdleTimer);
+      keepAliveIdleTimer = null;
     }
-    // After a chunk ends, keep the worker briefly so the next synthesize
-    // (often >30s on first load / weak CPUs) is not killed mid-flight.
     ensureKeepAliveWorker();
-    if (keepAliveIdleTimer) clearTimeout(keepAliveIdleTimer);
+    ensureSwKeepAlivePort();
+    // Refresh the idle timer but do not unload ORT — every cold reload is ~30s.
     keepAliveIdleTimer = setTimeout(() => {
       keepAliveIdleTimer = null;
-      if (!current && !prefetchCache.size) releaseKeepAliveWorker();
+      // Still keep silent audio/worker; only drop the SW port if fully idle.
+      if (!current && !prefetchCache.size) {
+        releaseSwKeepAlivePort();
+      }
     }, KEEP_ALIVE_IDLE_MS);
   }
 
@@ -143,6 +265,51 @@
     }
   }
 
+  function clearPlayQueue(reason = "cancelled") {
+    while (playQueue.length) {
+      const item = playQueue.shift();
+      item.entry.cancelled = true;
+      item.entry.controller?.abort();
+      if (item.notify !== false) notify(item.entry, "cancelled", reason);
+    }
+  }
+
+  async function pumpPlayQueue() {
+    if (current || !playQueue.length) return;
+    const item = playQueue.shift();
+    const entry = item.entry;
+    if (entry.cancelled) {
+      void pumpPlayQueue();
+      return;
+    }
+    current = entry;
+    ensureKeepAliveWorker();
+    pauseSilentAudioKeepAlive();
+    try {
+      const result = item.blob
+        ? { blob: item.blob, cache: item.cache || "prefetch" }
+        : item.blobPromise
+          ? await item.blobPromise
+          : null;
+      if (!result?.blob || entry.cancelled || current !== entry) {
+        if (current === entry) finish(entry, "cancelled", "cancelled");
+        else void pumpPlayQueue();
+        return;
+      }
+      const status = await attachAndPlay(entry, result.blob, 1);
+      if (status === "playing" || status === "paused") {
+        notify(entry, status, "", audioPosition(entry));
+      }
+    } catch (error) {
+      const messageText = errorText(error);
+      if (entry.cancelled || messageText === "cancelled") {
+        if (current === entry) finish(entry, "cancelled", "cancelled");
+      } else if (current === entry) {
+        finish(entry, "error", messageText);
+      }
+    }
+  }
+
   function finish(entry, status, error = "") {
     if (current !== entry) return;
     const detail = audioPosition(entry, status === "ended");
@@ -151,12 +318,20 @@
     releaseAudio(entry);
     void clearPausedSnapshot();
     syncKeepAlive();
+    if (status === "ended") {
+      void pumpPlayQueue();
+    } else {
+      setTimeout(() => {
+        if (!current && !playQueue.length) resumeSilentAudioKeepAlive();
+      }, 750);
+    }
   }
 
   function stopCurrent(shouldNotify = true, reason = "cancelled", options = {}) {
     if (typeof AI_NTTS_PIPER?.cancelSynthesis === "function") {
       AI_NTTS_PIPER.cancelSynthesis();
     }
+    clearPlayQueue(reason);
     if (!current) return false;
     const entry = current;
     current = null;
@@ -165,6 +340,9 @@
     releaseAudio(entry);
     if (!options.keepPausedSnapshot) void clearPausedSnapshot();
     syncKeepAlive();
+    setTimeout(() => {
+      if (!current && !playQueue.length) resumeSilentAudioKeepAlive();
+    }, 750);
     if (shouldNotify) notify(entry, "cancelled", reason);
     return true;
   }
@@ -232,22 +410,27 @@
     }
   }
 
-  async function readLegacySettings() {
-    const tokenKey = AI_NTTS_CONFIG.tokenStorageKey || "helperToken";
-    const premiumKey = AI_NTTS_CONFIG.premiumStorageKey || "premiumLicense";
-    const stored = await chrome.storage.local.get({
-      legacyHelperEnabled: false,
-      helperDisabled: false,
-      onlineConsent: false,
-      [tokenKey]: "",
-      [premiumKey]: ""
-    });
-    const embeddedToken = String(AI_NTTS_CONFIG.token || "").trim();
+  /** chrome.storage is not available in offscreen — SW must pass helperAuth. */
+  function resolveHelperAuth(opts = {}) {
+    const auth = opts.helperAuth && typeof opts.helperAuth === "object" ? opts.helperAuth : null;
+    if (!auth) {
+      throw new Error("Legacy Helper auth missing (offscreen has no chrome.storage)");
+    }
+    const embeddedToken = typeof AI_NTTS_SHARED?.normalizeShortCode === "function"
+      ? AI_NTTS_SHARED.normalizeShortCode(AI_NTTS_CONFIG.token || "")
+      : String(AI_NTTS_CONFIG.token || "").trim().toUpperCase();
+    const token = typeof AI_NTTS_SHARED?.normalizeShortCode === "function"
+      ? AI_NTTS_SHARED.normalizeShortCode(auth.token || embeddedToken)
+      : String(auth.token || embeddedToken).trim().toUpperCase();
+    const premiumLicense = typeof AI_NTTS_SHARED?.normalizeShortCode === "function"
+      ? AI_NTTS_SHARED.normalizeShortCode(auth.premiumLicense || "")
+      : String(auth.premiumLicense || "").trim().toUpperCase();
     return {
-      enabled: Boolean(stored.legacyHelperEnabled),
-      token: stored.helperDisabled ? "" : String(stored[tokenKey] || embeddedToken).trim(),
-      premiumLicense: String(stored[premiumKey] || "").trim(),
-      onlineConsent: Boolean(stored.onlineConsent)
+      enabled: Boolean(auth.enabled),
+      token,
+      premiumLicense,
+      onlineConsent: Boolean(auth.onlineConsent),
+      premiumValidated: Boolean(auth.premiumValidated)
     };
   }
 
@@ -263,14 +446,11 @@
   }
 
   async function synthesizeLegacy(entry, text, opts) {
-    const settings = await readLegacySettings();
+    const settings = resolveHelperAuth(opts);
     if (!settings.enabled) throw new Error("Legacy Helper is disabled");
-    if (settings.token.length < 32) throw new Error("Legacy Helper is not paired");
+    if (settings.token.length !== 6) throw new Error("Legacy Helper is not paired");
     const language = String(opts.language || "");
-    let premiumValidated = false;
-    if (typeof AI_NTTS_PREMIUM?.validateLicense === "function" && settings.premiumLicense) {
-      premiumValidated = await AI_NTTS_PREMIUM.validateLicense(settings.premiumLicense);
-    }
+    const premiumValidated = settings.premiumValidated;
     if (language && !AI_NTTS_SHARED.isFreeLanguage(language) && !premiumValidated) {
       throw new Error(AI_NTTS_SHARED.premiumRequiredMessage(language));
     }
@@ -338,18 +518,31 @@
     throw new Error(`Unsupported buffer backend: ${entry.backend}`);
   }
 
-  function waitForAudioReady(audio) {
+  function waitForAudioReady(audio, timeoutMs = 12000) {
     if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return Promise.resolve();
     return new Promise((resolve, reject) => {
+      let settled = false;
       const onReady = () => {
+        if (settled) return;
+        settled = true;
         cleanup();
         resolve();
       };
       const onError = () => {
+        if (settled) return;
+        settled = true;
         cleanup();
         reject(new Error("audio decode failed"));
       };
+      const onTimeout = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error("audio ready timeout"));
+      };
+      const timer = setTimeout(onTimeout, timeoutMs);
       const cleanup = () => {
+        clearTimeout(timer);
         audio.removeEventListener("canplay", onReady);
         audio.removeEventListener("loadeddata", onReady);
         audio.removeEventListener("error", onError);
@@ -365,6 +558,8 @@
     if (!(blob instanceof Blob) || blob.size < 64) {
       throw new Error("Local Neural produced empty audio");
     }
+    // Exclusive audio output for speech — keeper resumes in finish/stopCurrent.
+    pauseSilentAudioKeepAlive();
     const objectUrl = URL.createObjectURL(blob);
     const audio = new Audio();
     audio.preload = "auto";
@@ -377,7 +572,7 @@
     audio.muted = false;
     audio.playbackRate = Math.max(
       0.5,
-      Math.min(2, Number(entry.desiredSpeed || entry.baseSpeed || 1) / Math.max(0.75, entry.baseSpeed || 1))
+      Math.min(2, Number(entry.desiredSpeed || entry.baseSpeed || 1) / Math.max(0.5, entry.baseSpeed || 1))
     );
     entry.objectUrl = objectUrl;
     entry.audio = audio;
@@ -418,9 +613,8 @@
     return "playing";
   }
 
-  async function speakBuffer(message) {
-    stopCurrent(false);
-    const entry = {
+  function makePlaybackEntry(message) {
+    return {
       playbackId: String(message.playbackId || crypto.randomUUID()),
       backend: String(message.backend || ""),
       audio: null,
@@ -429,17 +623,32 @@
       cancelled: false,
       pauseRequested: false,
       lastProgressAt: 0,
-      baseSpeed: Math.max(0.75, Math.min(2, Number(message.opts?.speed ?? 1))),
-      desiredSpeed: Math.max(0.75, Math.min(2, Number(message.opts?.speed ?? 1))),
+      baseSpeed: Math.max(0.5, Math.min(2, Number(message.opts?.speed ?? 1))),
+      desiredSpeed: Math.max(0.5, Math.min(2, Number(message.opts?.speed ?? 1))),
       volume: 1
     };
+  }
+
+  async function resolveSpeakBlob(entry, message) {
+    const prefetched = await takePrefetch(prefetchKeyOf(message) || entry.playbackId);
+    if (prefetched?.blob) return { ...prefetched, cache: "prefetch" };
+    const result = await synthesize(entry, String(message.text || "").trim(), message.opts || {});
+    return { ...result, cache: result.cache || "miss" };
+  }
+
+  async function speakBuffer(message) {
+    // Seamless dual-buffer: if something is already playing, queue as buffer B
+    // instead of stopping A — pumpPlayQueue starts B the instant A ends.
+    if (current && !current.cancelled && message.queue !== false) {
+      return enqueueBuffer(message);
+    }
+    stopCurrent(false);
+    const entry = makePlaybackEntry(message);
     current = entry;
     ensureKeepAliveWorker();
+    pauseSilentAudioKeepAlive();
     try {
-      const prefetched = await takePrefetch(prefetchKeyOf(message) || entry.playbackId);
-      const result = prefetched?.blob
-        ? prefetched
-        : await synthesize(entry, String(message.text || "").trim(), message.opts || {});
+      const result = await resolveSpeakBlob(entry, message);
       if (entry.cancelled || current !== entry) return { ok: false, error: "cancelled", cancelled: true };
       const status = await attachAndPlay(entry, result.blob, 1);
       return {
@@ -447,7 +656,7 @@
         playbackId: entry.playbackId,
         backend: entry.backend,
         status,
-        cache: prefetched?.blob ? "prefetch" : (result.cache || "miss"),
+        cache: result.cache || "miss",
         helperBackend: result.helperBackend || "",
         voiceId: result.voiceId || "",
         sampleRate: result.sampleRate || 0,
@@ -463,6 +672,28 @@
     }
   }
 
+  async function enqueueBuffer(message) {
+    const entry = makePlaybackEntry(message);
+    ensureKeepAliveWorker();
+    const blobPromise = resolveSpeakBlob(entry, message).catch((error) => {
+      entry.cancelled = true;
+      notify(entry, "error", errorText(error));
+      throw error;
+    });
+    playQueue.push({ entry, blobPromise, notify: true });
+    syncKeepAlive();
+    // If A already finished between check and push, start B immediately.
+    if (!current) void pumpPlayQueue();
+    return {
+      ok: true,
+      playbackId: entry.playbackId,
+      backend: entry.backend,
+      status: "queued",
+      queued: true,
+      cache: "pending"
+    };
+  }
+
   function pause(playbackId) {
     if (!current || current.playbackId !== String(playbackId || "")) {
       return { ok: false, error: "no active audio" };
@@ -470,6 +701,7 @@
     current.pauseRequested = true;
     if (current.audio) current.audio.pause();
     ensureKeepAliveWorker();
+    resumeSilentAudioKeepAlive();
     void savePausedSnapshot(current);
     notify(current, "paused", "", audioPosition(current));
     return { ok: true, currentTime: Number(current.audio?.currentTime || 0), status: "paused" };
@@ -514,6 +746,7 @@
     }
     current.pauseRequested = false;
     if (current.audio) {
+      pauseSilentAudioKeepAlive();
       current.audio.muted = false;
       current.audio.volume = Number.isFinite(current.volume) ? current.volume : 1;
       await current.audio.play();
@@ -537,9 +770,9 @@
     if (!current || current.playbackId !== String(playbackId || "")) {
       return { ok: false, error: "no active audio" };
     }
-    const speed = Math.max(0.75, Math.min(2, Number(value ?? 1)));
+    const speed = Math.max(0.5, Math.min(2, Number(value ?? 1)));
     current.desiredSpeed = speed;
-    const playbackRate = Math.max(0.5, Math.min(2, speed / Math.max(0.75, current.baseSpeed || 1)));
+    const playbackRate = Math.max(0.5, Math.min(2, speed / Math.max(0.5, current.baseSpeed || 1)));
     if (current.audio) current.audio.playbackRate = playbackRate;
     return { ok: true, value: speed };
   }
@@ -613,11 +846,8 @@
       if (message.clearPrefetch) prefetchCache.clear();
       const matches = !message.playbackId || current?.playbackId === String(message.playbackId);
       const wasActive = matches ? stopCurrent(message.notify !== false, String(message.reason || "cancelled")) : false;
-      if (message.clearPrefetch || message.reason === "cancelled") {
-        releaseKeepAliveWorker();
-      } else {
-        syncKeepAlive();
-      }
+      // Never unload the warm model on stop — that made every next line take ~30s.
+      syncKeepAlive();
       sendResponse({ ok: true, wasActive });
       return false;
     }

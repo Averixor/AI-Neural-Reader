@@ -21,7 +21,7 @@ These aggregates measure reliability of the disclosed speech feature. They conta
 
 The optional `GET /stats` endpoint is token-protected and available only through the loopback helper at `127.0.0.1:8765`. It returns the same four in-memory aggregate totals for the current helper process: requests, successes, failures and cache hits.
 
-The endpoint stores no timestamps, text, URLs, site categories, character counts, languages, voices, backends or identifiers. Its counters and bounded audio cache are cleared when the helper restarts. A request without the pairing token returns HTTP 401.
+The endpoint stores no timestamps, text, URLs, site categories, character counts, languages, voices, backends or identifiers. Its counters and bounded audio cache are cleared when the helper restarts. A request without the 6-character Helper token returns HTTP 401.
 
 ## Chrome Web Store Dashboard
 

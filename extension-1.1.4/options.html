@@ -32,12 +32,12 @@
         <div class="token-row">
           <label>
             Helper token
-            <input id="helperToken" type="password" autocomplete="new-password" spellcheck="false" placeholder="Вставте токен із локального інсталятора">
+            <input id="helperToken" type="password" autocomplete="new-password" spellcheck="false" maxlength="6" placeholder="напр. WLVPCN">
           </label>
           <button id="save-token" type="button">Під’єднати</button>
           <button id="clear-token" type="button" class="secondary">Від’єднати</button>
         </div>
-        <p class="hint">Token-файл: <code id="token-path-label">~/.config/ai-tts-helper/token</code> · прочитати: <code id="token-read-command">cat ~/.config/ai-tts-helper/token</code></p>
+        <p class="hint">Helper token — <strong>шестизначна комбінація з літер та цифр</strong>. Файл: <code id="token-path-label">~/.config/ai-tts-helper/token</code> · показати: <code id="token-read-command">cat ~/.config/ai-tts-helper/token</code></p>
         <label class="consent-row">
           <input id="onlineConsent" type="checkbox">
           <span><strong>Використовувати онлайн Neural Voices</strong><small>Я розумію, що озвучуваний текст і потрібні параметри синтезу буде передано Microsoft. Без цієї згоди Helper використовує лише встановлені локальні Piper-моделі; стандартний інсталятор окремо завантажує моделі для української та російської. Налаштування можна вимкнути будь-коли.</small></span>
@@ -47,12 +47,12 @@
 
       <section class="pairing-card">
         <h2>Premium</h2>
-        <p class="disclosure">Безкоштовно: українська та російська. Premium відкриває англійську, іспанську, німецьку, французьку й польську. Оплата — поза розширенням; у Settings вставляється лише ліцензійний ключ.</p>
-        <p class="hint"><a id="premium-contact" href="mailto:averixor@outlook.com?subject=AI%20Neural%20Reader%20Premium">Написати для Premium-ліцензії</a></p>
+        <p class="disclosure">Безкоштовно: українська та російська. Premium відкриває англійську, іспанську, німецьку, французьку й польську. Оплата — поза розширенням; у Settings вставляється шестизначний Premium-код.</p>
+        <p class="hint"><a id="premium-contact" href="mailto:averixor@outlook.com?subject=AI%20Neural%20Reader%20Premium">Написати для Premium-коду</a></p>
         <div class="token-row">
           <label>
-            Premium license
-            <input id="premiumLicense" type="password" autocomplete="new-password" spellcheck="false" placeholder="Вставте Premium-ключ">
+            Premium code
+            <input id="premiumLicense" type="password" autocomplete="new-password" spellcheck="false" maxlength="6" placeholder="напр. RFQDXF">
           </label>
           <button id="save-premium" type="button">Активувати</button>
           <button id="clear-premium" type="button" class="secondary">Вимкнути</button>
@@ -74,8 +74,8 @@
         <p class="disclosure">Розширення не може само встановити helper. Якщо на сторінці чату з’явилась помилка — виконайте кроки нижче або натисніть 🔊 ще раз: з’явиться інструкція для вашої ОС.</p>
         <ol class="setup-steps">
           <li><strong>Службу не знайдено</strong> — виконайте команду встановлення вище у вашому терміналі (<span id="platform-badge-troubleshoot">ваша ОС</span>).</li>
-          <li><strong>Потрібен token</strong> — скопіюйте рядок з інсталятора або з token-файлу (див. вище).</li>
-          <li><strong>Token не підходить</strong> — перечитайте token-файл і натисніть «Під’єднати» знову.</li>
+          <li><strong>Потрібен Helper token</strong> — скопіюйте шестизначний код з інсталятора або: <code>cat ~/.config/ai-tts-helper/token</code>.</li>
+          <li><strong>Helper token не підходить</strong> — перечитайте token-файл і натисніть «Під’єднати» знову.</li>
           <li><strong>Служба встановлена, але мовчить</strong> — перезапустіть службу (команда нижче).</li>
         </ol>
         <p class="install-label"><strong id="restart-label">Перезапуск служби:</strong></p>

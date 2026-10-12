@@ -10,19 +10,21 @@
       [tokenKey]: "",
       [premiumKey]: ""
     });
-    const embeddedToken = String(AI_NTTS_CONFIG.token || "").trim();
-    const token = stored.helperDisabled ? "" : String(stored[tokenKey] || embeddedToken).trim();
+    const embeddedToken = AI_NTTS_SHARED.normalizeShortCode(AI_NTTS_CONFIG.token || "");
+    const token = stored.helperDisabled
+      ? ""
+      : AI_NTTS_SHARED.normalizeShortCode(stored[tokenKey] || embeddedToken);
     return {
       enabled: Boolean(stored.legacyHelperEnabled),
-      paired: token.length >= 32,
+      paired: AI_NTTS_SHARED.isShortCode(token),
       token,
-      premiumLicense: String(stored[premiumKey] || "").trim()
+      premiumLicense: AI_NTTS_SHARED.normalizeShortCode(stored[premiumKey] || "")
     };
   }
 
   function helperHeaders(settings, extra = {}) {
     const headers = { "X-AI-TTS-Token": settings.token, ...extra };
-    if (settings.premiumLicense.length >= 32) {
+    if (settings.premiumLicense.length === 6) {
       headers["X-AI-TTS-Premium"] = settings.premiumLicense;
     }
     return headers;
@@ -47,10 +49,20 @@
     }
   }
 
+  let availableCache = { at: 0, value: false };
+  const AVAILABLE_CACHE_MS = 8000;
+
   async function isAvailable() {
     const settings = await readLegacySettings();
-    if (!settings.enabled || !settings.paired) return false;
-    return (await connectionState()) === "connected";
+    if (!settings.enabled || !settings.paired) {
+      availableCache = { at: 0, value: false };
+      return false;
+    }
+    const now = Date.now();
+    if (now - availableCache.at < AVAILABLE_CACHE_MS) return availableCache.value;
+    const value = (await connectionState()) === "connected";
+    availableCache = { at: now, value };
+    return value;
   }
 
   globalThis.AI_NTTS_LEGACY_HELPER = Object.freeze({
@@ -59,3 +71,4 @@
     isAvailable
   });
 })();
+

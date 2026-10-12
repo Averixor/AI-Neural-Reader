@@ -16,7 +16,7 @@ let playbackWriteQueue = Promise.resolve();
 async function initialize() {
   const current = await chrome.storage.local.get(Object.keys(AI_NTTS_SHARED.DEFAULT_SETTINGS));
   const normalized = AI_NTTS_SHARED.normalizeSettings(current);
-  if (!Object.hasOwn(current, "onlineConsent") && String(AI_NTTS_CONFIG.token || "").length >= 32) {
+  if (!Object.hasOwn(current, "onlineConsent") && AI_NTTS_SHARED.isShortCode(AI_NTTS_CONFIG.token || "")) {
     normalized.onlineConsent = true;
   }
   await chrome.storage.local.set(normalized);
@@ -123,8 +123,8 @@ function helperHeaders(privateSettings, extra = {}) {
     "X-AI-TTS-Token": privateSettings.token,
     ...extra
   };
-  if (privateSettings.premiumLicense.length >= 32) {
-    headers["X-AI-TTS-Premium"] = privateSettings.premiumLicense;
+  if (AI_NTTS_SHARED.isShortCode(privateSettings.premiumLicense)) {
+    headers["X-AI-TTS-Premium"] = AI_NTTS_SHARED.normalizeShortCode(privateSettings.premiumLicense);
   }
   return headers;
 }
@@ -151,12 +151,12 @@ async function synthesize(message) {
   await recordReliability("request").catch(() => undefined);
   try {
     const privateSettings = await readPrivateSettings();
-    if (privateSettings.token.length < 32) {
+    if (!AI_NTTS_SHARED.isShortCode(privateSettings.token)) {
       throw new Error("unpaired");
     }
     const payload = { ...(message.payload || {}) };
     const language = String(payload.language || "");
-    if (language && !AI_NTTS_SHARED.isFreeLanguage(language) && privateSettings.premiumLicense.length < 32) {
+    if (language && !AI_NTTS_SHARED.isFreeLanguage(language) && !AI_NTTS_SHARED.isShortCode(privateSettings.premiumLicense)) {
       throw new Error(AI_NTTS_SHARED.premiumRequiredMessage(language));
     }
     if (!privateSettings.onlineConsent && payload.backend !== "piper") {
@@ -271,7 +271,7 @@ async function connectionStatus() {
   }
   const version = healthResult.version || "1.1";
   const privateSettings = await readPrivateSettings();
-  if (privateSettings.token.length < 32) {
+  if (!AI_NTTS_SHARED.isShortCode(privateSettings.token)) {
     return { state: "unpaired", version, errorCode: "unpaired" };
   }
   try {
@@ -297,7 +297,7 @@ async function connectionStatus() {
 
 async function helperStats() {
   const privateSettings = await readPrivateSettings();
-  if (privateSettings.token.length < 32) return { ok: false, error: "helper is not paired" };
+  if (!AI_NTTS_SHARED.isShortCode(privateSettings.token)) return { ok: false, error: "helper is not paired" };
   try {
     const response = await fetch(`${AI_NTTS_CONFIG.serviceBaseUrl}/stats`, {
       headers: helperHeaders(privateSettings),

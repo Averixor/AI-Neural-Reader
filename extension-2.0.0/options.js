@@ -417,13 +417,13 @@
     if (state === "unpaired") {
       dot.className = "dot warning";
       title.textContent = "Служба працює · потрібен токен";
-      detail.textContent = `Служба ${version} запущена на ${guide.osName || "вашому ПК"}. Вставте pairing token (${guide.tokenPath || "token-файл"}) і натисніть «Під’єднати».`;
+      detail.textContent = `Служба ${version} запущена на ${guide.osName || "вашому ПК"}. Вставте шестизначний Helper token з ${guide.tokenPath || "token-файлу"} і натисніть «Під’єднати».`;
       return;
     }
     if (state === "unauthorized") {
       dot.className = "dot warning";
       title.textContent = "Токен не підходить";
-      detail.textContent = `Служба ${version} відповідає, але збережений token відхилено. Перечитайте ${guide.tokenPath || "token-файл"} або повторіть інсталятор.`;
+      detail.textContent = `Служба ${version} відповідає, але збережений код відхилено. Перечитайте шестизначний token з ${guide.tokenPath || "token-файлу"} і натисніть «Під’єднати».`;
       return;
     }
     dot.className = "dot error";
@@ -581,13 +581,13 @@
       return "Локальна служба ще не підключена. Відкрийте налаштування AI Neural Reader — там покрокова інструкція для вашої ОС.";
     }
     if (/premium|Premium/i.test(message)) {
-      return "Ця мова входить у Premium. Вставте ліцензійний ключ нижче.";
+      return "Ця мова входить у Premium. Вставте шестизначний Premium-код нижче.";
     }
     if (/message channel closed|asynchronous response/i.test(message)) {
       return "З’єднання з фоновою службою перервано. Оновіть розширення на chrome://extensions і спробуйте ще раз.";
     }
     if (/unauthorized/i.test(message)) {
-      return "Pairing token не підходить. Перевставте токен у Settings.";
+      return "Helper token не підходить. Вставте актуальний шестизначний код у Settings.";
     }
     return message;
   }
@@ -620,15 +620,30 @@
     await copyText(button, command);
   }
 
+  function wireSecretToggles() {
+    for (const button of document.querySelectorAll(".secret-toggle")) {
+      button.addEventListener("click", () => {
+        const input = document.getElementById(String(button.dataset.target || ""));
+        if (!input) return;
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        button.setAttribute("aria-pressed", show ? "true" : "false");
+        button.textContent = show ? "Сховати" : "Показати";
+        button.title = show ? "Сховати" : "Показати";
+      });
+    }
+  }
+
   async function saveToken() {
     const input = document.getElementById("helperToken");
     const result = document.getElementById("pairing-result");
-    const token = input.value.trim();
-    if (token.length < 32) {
+    const token = shared.normalizeShortCode(input.value);
+    if (!shared.isShortCode(token)) {
       result.className = "hint error";
-      result.textContent = "Токен має містити щонайменше 32 символи.";
+      result.textContent = "Helper token має містити шестизначну комбінацію з літер та цифр.";
       return;
     }
+    input.value = token;
     const previous = await chrome.storage.local.get([tokenStorageKey]);
     const previousToken = previous[tokenStorageKey];
     await chrome.storage.local.set({
@@ -637,7 +652,7 @@
     });
     const status = await chrome.runtime.sendMessage({ type: "AI_NTTS_CONNECTION_STATUS" });
     if (status?.state !== "connected") {
-      if (typeof previousToken === "string" && previousToken.length >= 32) {
+      if (typeof previousToken === "string" && shared.isShortCode(previousToken)) {
         await chrome.storage.local.set({ [tokenStorageKey]: previousToken });
       } else {
         await chrome.storage.local.remove(tokenStorageKey);
@@ -645,11 +660,11 @@
       result.className = "hint error";
       const tokenHint = activePlatformGuide.tokenPath || "~/.config/ai-tts-helper/token";
       if (status?.errorCode === "unauthorized" || status?.state === "unauthorized") {
-        result.textContent = `Токен не підходить. Скопіюйте актуальний рядок з ${tokenHint} або з виводу інсталятора.`;
+        result.textContent = `Код не підходить. Скопіюйте актуальний шестизначний код з ${tokenHint} або з виводу інсталятора.`;
       } else if (status?.errorCode === "unreachable" || status?.state === "unreachable") {
         result.textContent = "Службу не знайдено на 127.0.0.1:8765. Спочатку встановіть або запустіть helper (кроки вище).";
       } else {
-        result.textContent = "Не вдалося підтвердити токен. Перевірте, що служба запущена, і вставте правильний pairing token.";
+        result.textContent = "Не вдалося підтвердити код. Перевірте, що служба запущена, і вставте правильний шестизначний Helper token.";
       }
       return;
     }
@@ -666,28 +681,50 @@
     await checkService();
   }
 
+  function premiumCodeAllowed(code) {
+    const normalized = shared.normalizeShortCode(code);
+    if (!shared.isShortCode(normalized)) return false;
+    const fromApi = typeof AI_NTTS_PREMIUM?.validateLicense === "function"
+      && AI_NTTS_PREMIUM.validateLicense(normalized);
+    if (fromApi) return true;
+    const list = AI_NTTS_CONFIG.premiumAllowlistCodes || [];
+    return list.map((entry) => shared.normalizeShortCode(entry)).includes(normalized);
+  }
+
   async function savePremium() {
     const input = document.getElementById("premiumLicense");
     const result = document.getElementById("premium-result");
-    const license = input.value.trim();
-    if (license.length < 32) {
+    const normalized = shared.normalizeShortCode(input.value);
+    if (!shared.isShortCode(normalized)) {
       result.className = "hint error";
-      result.textContent = "Premium-ключ має містити щонайменше 32 символи.";
+      result.textContent = "Premium-код має містити шестизначну комбінацію з літер та цифр.";
       return;
     }
-    await chrome.storage.local.set({ [premiumStorageKey]: license });
-    const status = await chrome.runtime.sendMessage({ type: "AI_NTTS_PREMIUM_STATUS" });
-    const premium = status?.premium || {};
-    if (!premium.active) {
+    input.value = normalized;
+    await chrome.storage.local.set({ [premiumStorageKey]: normalized });
+
+    if (!premiumCodeAllowed(normalized)) {
+      const known = (AI_NTTS_CONFIG.premiumAllowlistCodes || []).join(", ") || "(порожньо)";
       result.className = "hint error";
-      result.textContent = premium.configured
-        ? "Ключ не в allowlist розширення. Додайте SHA-256 у config.js (premiumAllowlistHashes) перед релізом."
-        : "Allowlist порожній — додайте SHA-256 ключа в config.js (tools/issue-premium-key.py).";
+      result.textContent = `Код «${normalized}» не в allowlist цієї збірки (${known}). Додайте в config.js → Reload розширення.`;
       return;
     }
+
+    const status = await chrome.runtime.sendMessage({ type: "AI_NTTS_PREMIUM_STATUS" }).catch(() => null);
+    const swActive = Boolean(status?.premium?.active);
+    if (swActive) {
+      result.className = "hint ok";
+      result.textContent = "Premium активовано: EN, ES, DE, FR і PL — Local Neural HQ.";
+      await refreshReadyStatus({ quiet: true });
+      return;
+    }
+
+    // Code is valid in this page's config.js, but the background SW is still on an old load.
     result.className = "hint ok";
-    result.textContent = "Premium активовано: EN, ES, DE, FR і PL — Local Neural HQ.";
-    await refreshReadyStatus({ quiet: true });
+    result.textContent = "Код прийнято. Перезавантажую розширення, щоб увімкнути Premium…";
+    setTimeout(() => {
+      try { chrome.runtime.reload(); } catch (_error) { /* ignore */ }
+    }, 500);
   }
 
   async function clearPremium() {
@@ -875,8 +912,9 @@
     const normalizedSettings = shared.normalizeSettings(stored);
     render(normalizedSettings);
     const privateSettings = await chrome.storage.local.get({ [tokenStorageKey]: "", [premiumStorageKey]: "" });
-    document.getElementById("helperToken").value = String(privateSettings[tokenStorageKey] || "");
-    document.getElementById("premiumLicense").value = String(privateSettings[premiumStorageKey] || "");
+    document.getElementById("helperToken").value = shared.normalizeShortCode(privateSettings[tokenStorageKey] || "");
+    document.getElementById("premiumLicense").value = shared.normalizeShortCode(privateSettings[premiumStorageKey] || "");
+    wireSecretToggles();
     const premiumLink = document.getElementById("premium-contact");
     if (premiumLink && AI_NTTS_CONFIG.premiumContactUrl) premiumLink.href = AI_NTTS_CONFIG.premiumContactUrl;
     const setupLink = document.getElementById("helper-setup-link");

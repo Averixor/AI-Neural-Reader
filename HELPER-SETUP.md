@@ -6,9 +6,9 @@ AI Neural Reader **2.0.0 не потребує Helper** для звичайно�
 
 Фактичні можливості Helper:
 
-- Microsoft Neural через `edge-tts`: UK/RU без Premium, EN/ES/DE/FR/PL лише з Premium-ліцензією Helper;
+- Microsoft Neural через `edge-tts`: UK/RU без Premium, EN/ES/DE/FR/PL лише з **шестизначним Premium-кодом** (літери та цифри) у Helper allowlist;
 - необов'язковий Piper fallback для UK/RU: стандартний інсталятор **завантажує** моделі з Hugging Face і перевіряє SHA-256; моделей немає ані в Gist, ані в helper-архіві;
-- лише loopback-з'єднання та pairing token; текст не зберігається.
+- лише loopback-з'єднання та **шестизначний Helper token**; текст не зберігається.
 
 ## Linux
 
@@ -24,9 +24,9 @@ ver=$(curl -sf https://api.github.com/gists/e5b5ce0cd67d6480cd79d481f0f6de4d/com
 Інсталятор:
 
 - ставить user systemd unit `ai-tts-helper.service` без root;
-- генерує або **зберігає** існуючий pairing token (повторний запуск безпечний);
+- генерує або **зберігає** існуючий шестизначний Helper token (повторний запуск безпечний; старі довгі hex мігрують у 6 символів);
 - за замовчуванням завантажує українську та російську Piper-моделі з Hugging Face і перевіряє SHA-256 (`--without-piper` вимикає це);
-- друкує токен і шлях `~/.config/ai-tts-helper/token`.
+- друкує рядок `Helper token (6 letters/digits): XXXXXX` і шлях `~/.config/ai-tts-helper/token`.
 
 Перезапуск:
 
@@ -95,16 +95,17 @@ launchctl kickstart -k gui/$UID/com.ainr.tts-helper
 
 ## Після встановлення
 
-1. Скопіюйте pairing token з виводу інсталятора або з token-файлу.
-2. AI Neural Reader → Settings → Helper token → **«Під’єднати»**.
-3. Оновіть сторінку AI-чату.
+1. Скопіюйте **шестизначний** Helper token з виводу інсталятора або: `cat ~/.config/ai-tts-helper/token`.
+2. AI Neural Reader → Settings → Helper token → вставте код → **«Під’єднати»**.
+3. (Опційно) Premium: `python3 tools/issue-premium-key.py` → додайте код у `config.js` (`premiumAllowlistCodes`) і `~/.config/ai-tts-helper/premium-allowlist.txt` → Settings → Premium → **Активувати**.
+4. Оновіть сторінку AI-чату.
 
 ## Стани в Settings
 
 1. **Службу не знайдено** — helper не встановлений або зупинений.
-2. **Служба працює · потрібен токен** — `/health` ok, токена ще немає.
-3. **Токен не підходить** — helper відхилив token (401).
-4. **Підключено** — pairing підтверджено.
+2. **Служба працює · потрібен токен** — `/health` ok, шестизначного коду ще немає в Chrome.
+3. **Токен не підходить** — helper відхилив код (401); перечитайте token-файл.
+4. **Підключено** — шестизначний Helper token підтверджено.
 
 ## Публічний Gist
 

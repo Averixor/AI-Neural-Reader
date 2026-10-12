@@ -33,13 +33,15 @@ const SUPPORTED_PAGE_PATTERNS = [
 const RELIABILITY_KEY = "localReliabilityCounters";
 const LEGACY_USAGE_KEYS = ["localUsageCounters", "analytics"];
 const ACTIVE_PLAYBACK_KEY = "activePlayback";
+const PENDING_PLAYBACK_KEY = "pendingPlayback";
 const PLAYBACK_TERMINALS_KEY = "playbackTerminals";
 const UPDATE_NOTICE_KEY = "extensionUpdateNotice";
 const DISMISSED_UPDATE_VERSION_KEY = "dismissedUpdateVersion";
 const PAGE_MONITOR_KEY = "pageMonitorTabs";
 const MAX_PLAYBACK_TERMINALS = 12;
 const PLAYBACK_PREPARING_TIMEOUT_MS = 5 * 60 * 1000;
-const PLAYBACK_PLAYING_TIMEOUT_MS = 60000;
+/** Stall watchdog only — legitimate chunk audio often exceeds 60s. */
+const PLAYBACK_PLAYING_STALL_MS = 90 * 1000;
 const SUPPORTED_PAGE_REGEXES = SUPPORTED_PAGE_PATTERNS.map((pattern) => new RegExp(
   `^${pattern.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`
 ));
@@ -48,7 +50,15 @@ let offscreenCreating = null;
 let initializePromise = null;
 let reliabilityWriteQueue = Promise.resolve();
 let playbackWriteQueue = Promise.resolve();
+/** Ports from offscreen keep the MV3 service worker awake during long synth. */
+const keepAlivePorts = new Set();
 const cancelledSessions = new Map();
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "ai-ntts-sw-keepalive") return;
+  keepAlivePorts.add(port);
+  port.onDisconnect.addListener(() => keepAlivePorts.delete(port));
+});
 
 function markSessionCancelled(sessionId) {
   const now = Date.now();
@@ -66,7 +76,30 @@ function logError(label, error) {
   const detail = error && typeof error === "object" && "message" in error
     ? String(error.message || "")
     : String(error || "");
-  console.error(label, detail || "unknown error");
+  // Logger only — never throw. A DevTools breakpoint here freezes all TTS.
+  try {
+    console.error(`[AI Neural Reader] ${label}:`, detail || "unknown error");
+  } catch (_ignore) { /* ignore */ }
+}
+
+async function warmDefaultVoices() {
+  try {
+    const stored = await chrome.storage.local.get(AI_NTTS_SHARED.DEFAULT_SETTINGS);
+    const settings = AI_NTTS_SHARED.normalizeSettings(stored);
+    await ensureOffscreenDocument();
+    // Warm ONLY the primary language. Serial RU→UK prep made first UA Listen
+    // wait ~60–90s behind a useless Russian ORT load.
+    const primary = settings.languageMode === "auto"
+      ? (settings.defaultLanguage || "uk")
+      : settings.languageMode;
+    const language = ["uk", "ru"].includes(primary) ? primary : "uk";
+    const voiceId = AI_NTTS_SHARED.voiceForLanguage(settings, language);
+    await AI_NTTS_MODEL_MANAGER.startBackgroundPrep(language, voiceId).catch((error) => {
+      logError(`Warm-up failed for ${language}`, error);
+    });
+  } catch (error) {
+    logError("Local Neural warm-up failed", error);
+  }
 }
 
 async function initialize() {
@@ -75,6 +108,8 @@ async function initialize() {
   normalized.volume = 1;
   await chrome.storage.local.set(normalized);
   await chrome.storage.local.remove(LEGACY_USAGE_KEYS);
+  // Do not await — keep SW startup fast; model loads in offscreen in parallel.
+  void warmDefaultVoices();
 }
 
 function scheduleInitialize() {
@@ -119,6 +154,7 @@ chrome.runtime.onInstalled.addListener((details) => {
     });
   }
 });
+
 chrome.runtime.onStartup.addListener(() => {
   scheduleInitialize().catch((error) => logError("Initialize on startup failed", error));
 });
@@ -302,10 +338,13 @@ async function readPrivateSettings() {
     legacyHelperEnabled: false,
     onlineConsent: false
   });
-  const embeddedToken = String(AI_NTTS_CONFIG.token || "").trim();
+  const embeddedToken = AI_NTTS_SHARED.normalizeShortCode(AI_NTTS_CONFIG.token || "");
+  const token = stored.helperDisabled
+    ? ""
+    : AI_NTTS_SHARED.normalizeShortCode(stored[tokenKey] || embeddedToken);
   return {
-    token: stored.helperDisabled ? "" : String(stored[tokenKey] || embeddedToken).trim(),
-    premiumLicense: String(stored[premiumKey] || "").trim(),
+    token,
+    premiumLicense: AI_NTTS_SHARED.normalizeShortCode(stored[premiumKey] || ""),
     legacyHelperEnabled: Boolean(stored.legacyHelperEnabled),
     onlineConsent: Boolean(stored.onlineConsent)
   };
@@ -313,7 +352,11 @@ async function readPrivateSettings() {
 
 function helperHeaders(privateSettings) {
   const headers = { "X-AI-TTS-Token": privateSettings.token };
-  if (privateSettings.premiumLicense.length >= 32) {
+  if (
+    typeof AI_NTTS_PREMIUM?.isLicenseFormatValid === "function"
+      ? AI_NTTS_PREMIUM.isLicenseFormatValid(privateSettings.premiumLicense)
+      : privateSettings.premiumLicense.length === 6
+  ) {
     headers["X-AI-TTS-Premium"] = privateSettings.premiumLicense;
   }
   return headers;
@@ -331,7 +374,7 @@ async function health() {
 
 async function registerHelperOrigin() {
   const privateSettings = await readPrivateSettings();
-  if (privateSettings.token.length < 32) {
+  if (!AI_NTTS_SHARED.isShortCode(privateSettings.token)) {
     return { ok: false, error: "helper is not paired" };
   }
   const origin = `chrome-extension://${chrome.runtime.id}`;
@@ -361,7 +404,7 @@ async function connectionStatus() {
   }
   const version = healthResult.version || "1.1";
   const privateSettings = await readPrivateSettings();
-  if (privateSettings.token.length < 32) {
+  if (!AI_NTTS_SHARED.isShortCode(privateSettings.token)) {
     return { state: "unpaired", version, errorCode: "unpaired" };
   }
   try {
@@ -406,7 +449,7 @@ async function pairingStatus() {
 async function helperStats() {
   const privateSettings = await readPrivateSettings();
   if (!privateSettings.legacyHelperEnabled) return { ok: false, error: "Legacy Helper is disabled" };
-  if (privateSettings.token.length < 32) return { ok: false, error: "helper is not paired" };
+  if (!AI_NTTS_SHARED.isShortCode(privateSettings.token)) return { ok: false, error: "helper is not paired" };
   try {
     const response = await fetch(`${AI_NTTS_CONFIG.serviceBaseUrl}/stats`, {
       headers: helperHeaders(privateSettings),
@@ -523,10 +566,26 @@ function stopActiveBuffer(reason = "cancelled") {
   });
 }
 
+async function readPendingPlayback() {
+  const stored = await chrome.storage.session.get({ [PENDING_PLAYBACK_KEY]: null });
+  return stored[PENDING_PLAYBACK_KEY];
+}
+
 async function finalizeBufferStart(playbackId, backend, result) {
   return withPlaybackLock(async () => {
     const active = await readActivePlayback();
+    const pending = await readPendingPlayback();
     if (active?.playbackId !== playbackId) {
+      if (pending?.playbackId === playbackId) {
+        if (!result?.ok) {
+          const status = result?.cancelled ? "cancelled" : "error";
+          const error = String(result?.error || (status === "cancelled" ? "cancelled" : "audio playback failed"));
+          await appendPlaybackTerminal(playbackId, status, backend, error);
+          await chrome.storage.session.remove(PENDING_PLAYBACK_KEY);
+          notifyBufferTab(pending, status, error);
+        }
+        return;
+      }
       if (!result?.ok) {
         const status = result?.cancelled ? "cancelled" : "error";
         const error = String(result?.error || (status === "cancelled" ? "cancelled" : "audio playback failed"));
@@ -542,42 +601,98 @@ async function finalizeBufferStart(playbackId, backend, result) {
       notifyBufferTab(active, status, error);
       return;
     }
-    active.status = result.status === "paused" ? "paused" : "playing";
+    active.status = result.status === "queued"
+      ? "preparing"
+      : (result.status === "paused" ? "paused" : "playing");
     await chrome.storage.session.set({ [ACTIVE_PLAYBACK_KEY]: active });
     notifyBufferTab(active, active.status);
   });
 }
 
+/** Offscreen docs do not expose chrome.storage — pass Helper auth from the SW. */
+async function buildHelperAuthForOffscreen() {
+  const privateSettings = await readPrivateSettings();
+  let premiumValidated = false;
+  if (
+    privateSettings.premiumLicense
+    && typeof AI_NTTS_PREMIUM?.validateLicense === "function"
+  ) {
+    premiumValidated = await AI_NTTS_PREMIUM.validateLicense(privateSettings.premiumLicense);
+  }
+  return {
+    enabled: Boolean(privateSettings.legacyHelperEnabled),
+    token: privateSettings.token,
+    premiumLicense: privateSettings.premiumLicense,
+    onlineConsent: Boolean(privateSettings.onlineConsent),
+    premiumValidated
+  };
+}
+
+async function bufferOptsForOffscreen(backend, opts = {}) {
+  const payload = {
+    language: opts.language,
+    voice: opts.voice,
+    speed: opts.speed,
+    pitch: opts.pitch,
+    volume: 1,
+    backend: opts.backend
+  };
+  if (backend === "legacy") {
+    payload.helperAuth = await buildHelperAuthForOffscreen();
+  }
+  return payload;
+}
+
 async function startBuffer({ backend, text, opts = {}, tabId = null }) {
   const playbackId = String(opts.sessionId || crypto.randomUUID());
   const normalizedText = String(text || "").trim();
+  const queue = Boolean(opts.queue);
   if (!normalizedText) return { ok: false, error: "empty text" };
   if (sessionWasCancelled(playbackId)) {
     return { ok: false, error: "cancelled", cancelled: true };
   }
 
   await AI_NTTS_PLAYBACK.interruptActiveSystemSession("interrupted");
+  let queuedBehind = false;
   await withPlaybackLock(async () => {
     const previous = await readActivePlayback();
     if (previous?.playbackId && previous.playbackId !== playbackId) {
-      await sendToOffscreen("stop", {
-        playbackId: previous.playbackId,
-        notify: false,
-        reason: "interrupted"
-      }).catch(() => undefined);
-      await appendPlaybackTerminal(previous.playbackId, "cancelled", previous.backend, "interrupted");
-      notifyBufferTab(previous, "cancelled", "interrupted");
+      if (queue) {
+        // Keep buffer A playing; register B as pending for seamless handoff.
+        queuedBehind = true;
+        const pending = {
+          playbackId,
+          backend,
+          tabId: Number.isInteger(tabId) ? tabId : previous.tabId,
+          status: "preparing",
+          language: String(opts.language || ""),
+          error: ""
+        };
+        await chrome.storage.session.set({ [PENDING_PLAYBACK_KEY]: pending });
+        notifyBufferTab(pending, "preparing");
+      } else {
+        await sendToOffscreen("stop", {
+          playbackId: previous.playbackId,
+          notify: false,
+          reason: "interrupted"
+        }).catch(() => undefined);
+        await appendPlaybackTerminal(previous.playbackId, "cancelled", previous.backend, "interrupted");
+        notifyBufferTab(previous, "cancelled", "interrupted");
+        await chrome.storage.session.remove(PENDING_PLAYBACK_KEY);
+      }
     }
-    await chrome.storage.session.set({
-      [ACTIVE_PLAYBACK_KEY]: {
+    if (!queuedBehind) {
+      const active = {
         playbackId,
         backend,
         tabId: Number.isInteger(tabId) ? tabId : null,
         status: "preparing",
         language: String(opts.language || ""),
         error: ""
-      }
-    });
+      };
+      await chrome.storage.session.set({ [ACTIVE_PLAYBACK_KEY]: active });
+      notifyBufferTab(active, "preparing");
+    }
   });
 
   const speakPayload = {
@@ -585,14 +700,8 @@ async function startBuffer({ backend, text, opts = {}, tabId = null }) {
     prefetchKey: playbackId,
     backend,
     text: normalizedText,
-    opts: {
-      language: opts.language,
-      voice: opts.voice,
-      speed: opts.speed,
-      pitch: opts.pitch,
-      volume: 1,
-      backend: opts.backend
-    }
+    queue: queuedBehind,
+    opts: await bufferOptsForOffscreen(backend, opts)
   };
 
   void sendToOffscreen("speak-buffer", speakPayload)
@@ -607,7 +716,8 @@ async function startBuffer({ backend, text, opts = {}, tabId = null }) {
     sessionId: playbackId,
     backend,
     cache: "miss",
-    status: "preparing"
+    status: queuedBehind ? "queued" : "preparing",
+    queued: queuedBehind
   };
 }
 
@@ -620,14 +730,7 @@ async function prefetchBuffer({ backend, text, opts = {} }) {
       prefetchKey,
       backend,
       text: normalizedText,
-      opts: {
-        language: opts.language,
-        voice: opts.voice,
-        speed: opts.speed,
-        pitch: opts.pitch,
-        volume: 1,
-        backend: opts.backend
-      }
+      opts: await bufferOptsForOffscreen(backend, opts)
     });
     return { ok: Boolean(result?.ok), prefetchKey, ...(result || {}) };
   } catch (error) {
@@ -646,6 +749,16 @@ async function playbackStatus(requestedPlaybackId) {
       status: active.status,
       backend: active.backend,
       error: active.error || ""
+    };
+  }
+  const pending = await readPendingPlayback();
+  if (pending?.playbackId === playbackId) {
+    return {
+      ok: true,
+      known: true,
+      status: "preparing",
+      backend: pending.backend || "buffer",
+      error: pending.error || ""
     };
   }
   const terminal = await terminalFor(playbackId);
@@ -689,10 +802,33 @@ async function handleOffscreenEvent(message) {
   return withPlaybackLock(async () => {
     const playbackId = String(message.playbackId || "");
     if (!playbackId) return;
-    const active = await readActivePlayback();
-    if (active?.playbackId !== playbackId) return;
+    let active = await readActivePlayback();
+    if (active?.playbackId !== playbackId) {
+      const pending = await readPendingPlayback();
+      // Seamless dual-buffer handoff: A ended, B auto-started in offscreen.
+      if (
+        pending?.playbackId === playbackId
+        && ["playing", "progress", "paused", "ended", "error", "cancelled"].includes(message.status)
+      ) {
+        active = {
+          ...pending,
+          status: message.status === "progress" ? "playing" : message.status
+        };
+        await chrome.storage.session.set({ [ACTIVE_PLAYBACK_KEY]: active });
+        await chrome.storage.session.remove(PENDING_PLAYBACK_KEY);
+      } else {
+        return;
+      }
+    }
     if (message.status === "progress") {
-      notifyBufferTab(active, active.status || "playing", "", {
+      // First audible frames often arrive while session is still "preparing".
+      if (active.status === "preparing") {
+        active.status = "playing";
+      }
+      active.lastProgressAt = Date.now();
+      await chrome.storage.session.set({ [ACTIVE_PLAYBACK_KEY]: active });
+      const uiStatus = active.status === "paused" ? "paused" : "playing";
+      notifyBufferTab(active, uiStatus, "", {
         currentTime: Number(message.currentTime || 0),
         duration: Number(message.duration || 0),
         progress: Math.max(0, Math.min(1, Number(message.progress || 0)))
@@ -704,6 +840,7 @@ async function handleOffscreenEvent(message) {
       : "error";
     if (status === "playing" || status === "paused") {
       active.status = status;
+      active.lastProgressAt = Date.now();
       await chrome.storage.session.set({ [ACTIVE_PLAYBACK_KEY]: active });
       notifyBufferTab(active, status, "", {
         currentTime: Number(message.currentTime || 0),
@@ -761,7 +898,8 @@ async function speakChunk(message, sender) {
     voice: payload.voice,
     speed: payload.speed,
     pitch: payload.pitch,
-    volume: 1
+    volume: 1,
+    queue: Boolean(message.queue || payload.queue)
   };
   if (sessionWasCancelled(opts.sessionId)) {
     return { ok: false, error: "cancelled", cancelled: true };
@@ -787,7 +925,7 @@ async function speakChunk(message, sender) {
 
 async function waitForPlayback(sessionId) {
   const preparingDeadline = Date.now() + PLAYBACK_PREPARING_TIMEOUT_MS;
-  let playDeadline = null;
+  let playingSince = null;
   while (true) {
     const status = await unifiedPlaybackStatus(sessionId);
     if (!["playing", "paused", "preparing"].includes(status.status)) {
@@ -796,17 +934,20 @@ async function waitForPlayback(sessionId) {
         : { ok: false, error: status.error || status.status };
     }
     if (status.status === "preparing") {
+      playingSince = null;
       if (Date.now() >= preparingDeadline) {
         await unifiedPlaybackControl("stop", sessionId).catch(() => undefined);
         return { ok: false, error: "playback_timeout", errorCode: "playback_timeout" };
       }
     } else if (status.status === "paused") {
-      // Freeze the play clock while paused so resume is not killed by the 60s budget.
-      playDeadline = null;
+      playingSince = null;
     } else {
-      // 60s play clock runs only while actively playing (not paused/preparing).
-      if (playDeadline === null) playDeadline = Date.now() + PLAYBACK_PLAYING_TIMEOUT_MS;
-      if (Date.now() >= playDeadline) {
+      // Kill only on progress stall — not on absolute play length (chunks can be >60s).
+      const active = await readActivePlayback();
+      const lastProgressAt = Number(active?.lastProgressAt || 0);
+      if (playingSince === null) playingSince = Date.now();
+      const stallFrom = lastProgressAt || playingSince;
+      if (Date.now() - stallFrom >= PLAYBACK_PLAYING_STALL_MS) {
         await unifiedPlaybackControl("stop", sessionId).catch(() => undefined);
         return { ok: false, error: "playback_timeout", errorCode: "playback_timeout" };
       }
@@ -818,6 +959,21 @@ async function waitForPlayback(sessionId) {
 function sendTabMessage(tabId, message) {
   if (!Number.isInteger(tabId)) return Promise.resolve();
   return chrome.tabs.sendMessage(tabId, message).catch(() => undefined);
+}
+
+function selectionChunkOpts(settings, chunk, live) {
+  const speed = AI_NTTS_SHARED.snapSpeed(live.speed ?? settings.speed);
+  const pitch = Number(live.pitch ?? settings.pitch);
+  const language = settings.languageMode === "auto"
+    ? AI_NTTS_SHARED.detectLanguage(chunk, settings.defaultLanguage)
+    : settings.languageMode;
+  return {
+    language,
+    voice: AI_NTTS_SHARED.voiceForLanguage(settings, language),
+    speed,
+    pitch,
+    volume: 1
+  };
 }
 
 async function playSelection(text, tabId = null, overlayReady = false) {
@@ -837,18 +993,27 @@ async function playSelection(text, tabId = null, overlayReady = false) {
       updateNotice
     });
   }
+
+  // Dual-buffer stream: A plays, B synthesizes/queues, B starts the instant A ends.
+  const sessionIds = chunks.map(() => crypto.randomUUID());
+  const offsets = [];
   let searchFrom = 0;
-  for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex += 1) {
-    const chunk = chunks[chunkIndex];
+  for (const chunk of chunks) {
     const foundAt = clean.indexOf(chunk, searchFrom);
     const chunkOffset = foundAt >= 0 ? foundAt : searchFrom;
+    offsets.push(chunkOffset);
     searchFrom = chunkOffset + chunk.length;
-    const sessionId = crypto.randomUUID();
+  }
+  const tabSender = Number.isInteger(tabId) ? { tab: { id: tabId } } : null;
+
+  for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex += 1) {
+    const chunk = chunks[chunkIndex];
+    const sessionId = sessionIds[chunkIndex];
     if (overlayReady) {
       await sendTabMessage(tabId, {
         type: "AI_NTTS_SELECTION_READER_CHUNK",
         sessionId,
-        chunkOffset,
+        chunkOffset: offsets[chunkIndex],
         chunkLength: chunk.length,
         chunkIndex,
         chunkCount: chunks.length
@@ -858,38 +1023,43 @@ async function playSelection(text, tabId = null, overlayReady = false) {
       speed: settings.speed,
       pitch: settings.pitch
     });
-    const speed = Math.max(0.75, Math.min(2, Number(live.speed ?? settings.speed)));
-    const pitch = Number(live.pitch ?? settings.pitch);
-    const language = settings.languageMode === "auto"
-      ? AI_NTTS_SHARED.detectLanguage(chunk, settings.defaultLanguage)
-      : settings.languageMode;
-    const result = await speakChunk({
-      requestId: sessionId,
-      text: chunk,
-      payload: {
-        language,
-        voice: AI_NTTS_SHARED.voiceForLanguage(settings, language),
-        speed,
-        pitch,
-        volume: 1
+    const payload = selectionChunkOpts(settings, chunk, live);
+
+    // Chunk 0 starts immediately; later chunks were already queued as buffer B.
+    if (chunkIndex === 0) {
+      const result = await speakChunk({
+        requestId: sessionId,
+        text: chunk,
+        payload
+      }, tabSender);
+      if (!result?.ok) {
+        if (result?.cancelled || result?.error === "cancelled") {
+          await sendTabMessage(tabId, { type: "AI_NTTS_SELECTION_READER_COMPLETE", status: "cancelled" });
+          return;
+        }
+        await sendTabMessage(tabId, {
+          type: "AI_NTTS_SELECTION_READER_COMPLETE",
+          status: "error",
+          error: String(result?.error || "TTS error")
+        });
+        throw new Error(result?.error || "TTS error");
       }
-    }, Number.isInteger(tabId) ? { tab: { id: tabId } } : null);
-    if (!result?.ok) {
-      if (result?.cancelled || result?.error === "cancelled") {
-        await sendTabMessage(tabId, { type: "AI_NTTS_SELECTION_READER_COMPLETE", status: "cancelled" });
-        return;
-      }
-      await sendTabMessage(tabId, {
-        type: "AI_NTTS_SELECTION_READER_COMPLETE",
-        status: "error",
-        error: String(result?.error || "TTS error")
-      });
-      throw new Error(result?.error || "TTS error");
     }
-    // Do NOT synthesize the next chunk while audio plays: ONNX/WASM on the
-    // offscreen thread starves the media pipeline → stutter, then dropout/error.
-    // Keepalive worker covers the short synth gap between chunks instead.
-    const completion = await waitForPlayback(result.sessionId || sessionId);
+
+    // While A speaks, synthesize + queue B so handoff is gapless.
+    const nextIndex = chunkIndex + 1;
+    if (nextIndex < chunks.length) {
+      const nextChunk = chunks[nextIndex];
+      const nextPayload = selectionChunkOpts(settings, nextChunk, live);
+      void speakChunk({
+        requestId: sessionIds[nextIndex],
+        text: nextChunk,
+        queue: true,
+        payload: { ...nextPayload, queue: true }
+      }, tabSender).catch((error) => logError("Buffer-B queue failed", error));
+    }
+
+    const completion = await waitForPlayback(sessionId);
     if (!completion.ok) {
       if (completion.error === "cancelled") {
         await sendTabMessage(tabId, { type: "AI_NTTS_SELECTION_READER_COMPLETE", status: "cancelled" });
@@ -1097,7 +1267,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "AI_NTTS_SELECTION_SET_SPEED") {
-    const speed = Math.max(0.75, Math.min(2, Number(message.value ?? 1)));
+    const speed = AI_NTTS_SHARED.snapSpeed(message.value ?? 1);
     chrome.storage.local.set({ speed }).then(async () => {
       const active = await readActivePlayback();
       if (active?.playbackId) {

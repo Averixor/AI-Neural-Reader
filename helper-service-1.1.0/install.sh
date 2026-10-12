@@ -177,14 +177,14 @@ if [ "$with_piper" -eq 1 ]; then
 fi
 
 token_created=0
-if [ ! -s "$token_file" ]; then
-  "$python_command" -c 'import secrets; print(secrets.token_hex(32))' >"$token_file"
+if [ ! -s "$token_file" ] || ! "$python_command" -c 'import sys; t="".join(c for c in open(sys.argv[1]).read().upper() if c.isalnum()); sys.exit(0 if len(t)==6 else 1)' "$token_file"; then
+  "$python_command" -c 'import secrets; a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; print("".join(secrets.choice(a) for _ in range(6)))' >"$token_file"
   token_created=1
 fi
 chmod 600 "$token_file"
 allowlist_file="$config_dir/premium-allowlist.txt"
 if [ ! -f "$allowlist_file" ]; then
-  printf '%s\n' "# SHA-256 of Premium licenses, one per line" >"$allowlist_file"
+  printf '%s\n' "# Premium codes (6 letters/digits), one per line" >"$allowlist_file"
   chmod 600 "$allowlist_file"
 fi
 
@@ -319,14 +319,16 @@ if [ "$start_service" -eq 1 ]; then
   fi
 fi
 
+token_value="$("$python_command" -c 'import sys; print("".join(c for c in open(sys.argv[1]).read().upper() if c.isalnum())[:6])' "$token_file" 2>/dev/null || true)"
 if [ "$token_created" -eq 1 ]; then
-  printf '%s\n' "Created a new pairing token."
+  printf '%s\n' "Created a new 6-character Helper token."
 else
-  printf '%s\n' "Existing pairing token preserved (re-run safe)."
+  printf '%s\n' "Existing Helper token preserved (re-run safe)."
 fi
 printf '%s\n' \
   "AI Neural Reader helper 1.1.0 is installed." \
+  "Helper token (6 letters/digits): ${token_value:-see file}" \
   "Token file: $token_file" \
-  "Read token (keep it private): cat $token_file" \
+  "Show token again: cat $token_file" \
   "Uninstall command: $app_dir/uninstall.sh" \
-  "Paste the token into extension Settings → pair → Legacy Helper enables automatically."
+  "Paste the 6-character code into Settings → Helper token → Під’єднати."

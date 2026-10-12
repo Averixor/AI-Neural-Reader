@@ -49,7 +49,7 @@
         <summary>Advanced — Legacy Helper (необов’язково)</summary>
         <label class="consent-row advanced-toggle">
           <input id="legacyHelperEnabled" type="checkbox">
-          <span><strong>Використовувати Legacy Helper (Advanced)</strong><small>Лише якщо ви самі встановили localhost helper і під’єднали token. За замовчуванням Zero Setup працює без helper.</small></span>
+          <span><strong>Використовувати Legacy Helper (Advanced)</strong><small>Лише якщо ви самі встановили localhost helper і під’єднали шестизначний Helper token. За замовчуванням Zero Setup працює без helper.</small></span>
         </label>
 
       <section class="pairing-card" id="helper-setup">
@@ -66,15 +66,18 @@
         </div>
         <p class="hint setup-links"><a id="helper-setup-link" href="https://gist.github.com/Averixor/e5b5ce0cd67d6480cd79d481f0f6de4d" target="_blank" rel="noopener">Повна інструкція та перевірка файлів (Gist)</a></p>
         <div class="token-row">
-          <label>
-            Helper token
-            <input id="helperToken" type="password" autocomplete="new-password" spellcheck="false" placeholder="Вставте токен із локального інсталятора">
-          </label>
+          <div class="token-field">
+            <label for="helperToken">Helper token</label>
+            <span class="secret-field">
+              <input id="helperToken" type="password" autocomplete="new-password" spellcheck="false" maxlength="6" placeholder="напр. 1GPWAA" class="code-input">
+              <button type="button" class="secret-toggle" data-target="helperToken" aria-pressed="false" title="Показати">Показати</button>
+            </span>
+          </div>
           <button id="save-token" type="button">Під’єднати</button>
           <button id="clear-token" type="button" class="secondary">Від’єднати</button>
         </div>
-        <p class="hint">Token-файл: <code id="token-path-label">~/.config/ai-tts-helper/token</code> · прочитати: <code id="token-read-command">cat ~/.config/ai-tts-helper/token</code></p>
-        <p class="hint">Якщо інсталер пише «No Python 3.10+…»: <code>sudo apt install python3.12-venv</code>, потім знову запустіть команду встановлення. Токен з’являється лише після успішного інсталу.</p>
+        <p class="hint">Helper token — <strong>шестизначна комбінація з літер та цифр</strong>. Файл: <code id="token-path-label">~/.config/ai-tts-helper/token</code> · показати: <code id="token-read-command">cat ~/.config/ai-tts-helper/token</code></p>
+        <p class="hint">Після інсталу код з’являється в кінці виводу термінала. Якщо інсталер пише «No Python 3.10+…»: <code>sudo apt install python3.12-venv</code>, потім знову команду встановлення.</p>
         <label class="consent-row">
           <input id="onlineConsent" type="checkbox">
           <span><strong>Використовувати онлайн Neural Voices</strong><small>Стосується лише ввімкненого Legacy Helper: озвучуваний текст і параметри синтезу буде передано Microsoft. Без цієї згоди Helper може використовувати лише окремо завантажені локальні Piper-моделі UK/RU. Zero Setup System TTS і Local Neural від цього перемикача не залежать.</small></span>
@@ -84,13 +87,16 @@
 
       <section class="pairing-card">
         <h2>Premium</h2>
-        <p class="disclosure">UA/RU — Local Neural безкоштовно. EN, ES, DE, FR, PL — HQ Local Neural лише з Premium; без ключа використовується System TTS Chrome.</p>
-        <p class="hint"><a id="premium-contact" href="mailto:averixor@outlook.com?subject=AI%20Neural%20Reader%20Premium">Написати для Premium-ліцензії</a></p>
+        <p class="disclosure">UA/RU — Local Neural безкоштовно. EN, ES, DE, FR, PL — HQ Local Neural лише з Premium (шестизначний код з літер та цифр); без коду використовується System TTS Chrome.</p>
+        <p class="hint"><a id="premium-contact" href="mailto:averixor@outlook.com?subject=AI%20Neural%20Reader%20Premium">Написати для Premium-коду</a></p>
         <div class="token-row">
-          <label>
-            Premium license
-            <input id="premiumLicense" type="password" autocomplete="new-password" spellcheck="false" placeholder="Вставте Premium-ключ">
-          </label>
+          <div class="token-field">
+            <label for="premiumLicense">Premium code</label>
+            <span class="secret-field">
+              <input id="premiumLicense" type="password" autocomplete="new-password" spellcheck="false" maxlength="6" placeholder="напр. RFQDXF" class="code-input">
+              <button type="button" class="secret-toggle" data-target="premiumLicense" aria-pressed="false" title="Показати">Показати</button>
+            </span>
+          </div>
           <button id="save-premium" type="button">Активувати</button>
           <button id="clear-premium" type="button" class="secondary">Вимкнути</button>
         </div>
@@ -111,8 +117,8 @@
         <p class="disclosure">Розширення не може само встановити helper. Якщо на сторінці чату з’явилась помилка — виконайте кроки нижче або натисніть 🔊 ще раз: з’явиться інструкція для вашої ОС.</p>
         <ol class="setup-steps">
           <li><strong>Службу не знайдено</strong> — виконайте команду встановлення вище у вашому терміналі (<span id="platform-badge-troubleshoot">ваша ОС</span>).</li>
-          <li><strong>Потрібен token</strong> — скопіюйте рядок з інсталятора або з token-файлу (див. вище).</li>
-          <li><strong>Token не підходить</strong> — перечитайте token-файл і натисніть «Під’єднати» знову.</li>
+          <li><strong>Потрібен Helper token</strong> — скопіюйте шестизначний код з інсталятора або: <code>cat ~/.config/ai-tts-helper/token</code>.</li>
+          <li><strong>Token не підходить</strong> — перечитайте token-файл і вставте актуальний шестизначний код → «Під’єднати».</li>
           <li><strong>Служба встановлена, але мовчить</strong> — перезапустіть службу (команда нижче).</li>
         </ol>
         <p class="install-label"><strong id="restart-label">Перезапуск служби:</strong></p>
@@ -237,10 +243,9 @@
           <label>
             Швидкість
             <select id="speed">
+              <option value="0.5">0.50×</option>
               <option value="0.75">0.75×</option>
               <option value="1">1.00×</option>
-              <option value="1.05">1.05×</option>
-              <option value="1.1">1.10×</option>
               <option value="1.25">1.25×</option>
               <option value="1.5">1.50×</option>
               <option value="1.75">1.75×</option>
@@ -286,6 +291,7 @@
     <script src="platform.js"></script>
     <script src="voice-catalog.js"></script>
     <script src="shared.js"></script>
+    <script src="tts/premium.js"></script>
     <script src="options.js"></script>
   </body>
 </html>

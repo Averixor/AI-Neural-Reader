@@ -35,22 +35,22 @@ globalThis.AI_NTTS_PLATFORM_GUIDES = Object.freeze({
     logHint: "journalctl --user -u ai-tts-helper.service -n 30",
     prerequisites: "python3, curl, systemctl --user",
     whyNoAutoInstall:
-      "Chrome не дозволяє розширенню самому встановлювати програми — це правило безпеки на Linux, Windows і macOS. Розширення автоматично визначило Linux і показує команди саме для цієї ОС. Виконайте їх один раз у терміналі; далі лишається вставити pairing token.",
+      "Chrome не дозволяє розширенню самому встановлювати програми — це правило безпеки на Linux, Windows і macOS. Розширення автоматично визначило Linux і показує команди саме для цієї ОС. Виконайте їх один раз у терміналі; далі вставте шестизначний Helper token (літери та цифри).",
     setupSteps: Object.freeze([
       "Відкрийте термінал Linux.",
       "Скопіюйте й виконайте команду встановлення.",
-      "Скопіюйте pairing token з кінця виводу (або з ~/.config/ai-tts-helper/token).",
-      "У Settings AI Neural Reader вставте token → «Під’єднати» → оновіть сторінку чату."
+      "Скопіюйте шестизначний Helper token з кінця виводу (або з ~/.config/ai-tts-helper/token).",
+      "Settings → Helper token → вставте код → «Під’єднати» → оновіть сторінку чату."
     ]),
     unpairedSteps: Object.freeze([
-      "Служба вже працює — потрібен лише token.",
-      "Скопіюйте token: cat ~/.config/ai-tts-helper/token",
+      "Служба вже працює — потрібен лише шестизначний Helper token.",
+      "Скопіюйте код: cat ~/.config/ai-tts-helper/token",
       "Settings → Helper token → «Під’єднати»."
     ]),
     unauthorizedSteps: Object.freeze([
-      "Token у Chrome не збігається з локальним файлом.",
+      "Helper token у Chrome не збігається з локальним файлом.",
       "Перечитайте: cat ~/.config/ai-tts-helper/token",
-      "Вставте актуальний token і натисніть «Під’єднати».",
+      "Вставте актуальний шестизначний код і натисніть «Під’єднати».",
       "Якщо не допомогло — перезапустіть: systemctl --user restart ai-tts-helper.service"
     ])
   }),
@@ -74,18 +74,18 @@ globalThis.AI_NTTS_PLATFORM_GUIDES = Object.freeze({
     setupSteps: Object.freeze([
       "Відкрийте PowerShell (не обов’язково адміністратор).",
       "Скопіюйте й виконайте команду встановлення.",
-      "Скопіюйте pairing token з виводу (або Get-Content token-файлу).",
-      "Settings → Helper token → «Під’єднати» → оновіть сторінку чату."
+      "Скопіюйте шестизначний Helper token з виводу (або Get-Content token-файлу).",
+      "Settings → Helper token → вставте код → «Під’єднати» → оновіть сторінку чату."
     ]),
     unpairedSteps: Object.freeze([
-      "Helper уже запущено — потрібен token.",
+      "Helper уже запущено — потрібен шестизначний Helper token.",
       "Get-Content \"$env:USERPROFILE\\.config\\ai-tts-helper\\token\"",
-      "Settings → «Під’єднати»."
+      "Settings → Helper token → «Під’єднати»."
     ]),
     unauthorizedSteps: Object.freeze([
-      "Token у Chrome не підходить.",
+      "Helper token у Chrome не підходить.",
       "Перечитайте token-файл через PowerShell (див. вище).",
-      "Вставте в Settings → «Під’єднати».",
+      "Вставте актуальний шестизначний код у Settings → «Під’єднати».",
       "Перезапуск: Stop-ScheduledTask / Start-ScheduledTask для AI-Neural-Reader-Helper"
     ])
   }),
@@ -105,22 +105,22 @@ globalThis.AI_NTTS_PLATFORM_GUIDES = Object.freeze({
     logHint: "log show --predicate 'process == \"Python\"' --last 5m (або Console.app)",
     prerequisites: "python3 (Xcode CLT або python.org), curl",
     whyNoAutoInstall:
-      "Chrome не може сам створити LaunchAgent на macOS. Розширення визначило macOS і показує команду для Terminal. Виконайте її один раз; token залишиться локально на Mac.",
+      "Chrome не може сам створити LaunchAgent на macOS. Розширення визначило macOS і показує команду для Terminal. Виконайте її один раз; шестизначний Helper token залишиться локально на Mac.",
     setupSteps: Object.freeze([
       "Відкрийте Terminal.",
       "Скопіюйте й виконайте команду встановлення.",
-      "Скопіюйте pairing token з кінця виводу.",
-      "Settings → «Під’єднати» → оновіть сторінку чату."
+      "Скопіюйте шестизначний Helper token з кінця виводу.",
+      "Settings → Helper token → вставте код → «Під’єднати» → оновіть сторінку чату."
     ]),
     unpairedSteps: Object.freeze([
-      "LaunchAgent працює — потрібен token.",
+      "LaunchAgent працює — потрібен шестизначний Helper token.",
       "cat ~/.config/ai-tts-helper/token",
-      "Settings → «Під’єднати»."
+      "Settings → Helper token → «Під’єднати»."
     ]),
     unauthorizedSteps: Object.freeze([
-      "Token не підходить — перечитайте файл token.",
-      "Повторно запустіть installer (token збережеться) або launchctl restart (див. restart).",
-      "Settings → «Під’єднати»."
+      "Helper token не підходить — перечитайте файл token.",
+      "Повторно запустіть installer (код збережеться) або launchctl restart (див. restart).",
+      "Settings → Helper token → «Під’єднати»."
     ])
   }),
   chromeos: Object.freeze({
@@ -145,14 +145,14 @@ globalThis.AI_NTTS_PLATFORM_GUIDES = Object.freeze({
       "Chrome OS Settings → Developers → Linux → Увімкнути.",
       "Відкрийте «Terminal» (Linux apps).",
       "Виконайте команду встановлення нижче.",
-      "Token → Settings розширення → «Під’єднати»."
+      "Шестизначний Helper token → Settings → «Під’єднати»."
     ]),
     unpairedSteps: Object.freeze([
-      "Helper у Crostini працює — вставте token у Settings.",
+      "Helper у Crostini працює — вставте шестизначний Helper token у Settings.",
       "cat ~/.config/ai-tts-helper/token у Linux-терміналі."
     ]),
     unauthorizedSteps: Object.freeze([
-      "Оновіть token з Linux-контейнера.",
+      "Оновіть шестизначний Helper token з Linux-контейнера.",
       "systemctl --user restart ai-tts-helper.service"
     ])
   }),

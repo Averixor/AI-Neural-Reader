@@ -18,6 +18,9 @@ AI-Neural-Reader.zip
 AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip
 AI-Neural-Reader-2.0.0-Chrome-Web-Store/
 
+# Bundled UK HQ ONNX (~109 MB) exceeds GitHub 100 MB file limit; kept locally for Store ZIP builds
+extension-2.0.0/neural/models/uk/*.onnx
+
 # Dev-only voice quality spike (downloaded Piper models + WAV output)
 tools/voice-quality-spike/.venv/
 tools/voice-quality-spike/models/

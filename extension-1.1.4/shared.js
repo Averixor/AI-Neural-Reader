@@ -147,9 +147,20 @@
     return FREE_LANGUAGES.includes(language);
   }
 
+  /** Helper pairing + Premium: short typed codes (not long hex). */
+  const SHORT_CODE_LENGTH = 6;
+
+  function normalizeShortCode(value) {
+    return String(value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  function isShortCode(value) {
+    return normalizeShortCode(value).length === SHORT_CODE_LENGTH;
+  }
+
   function premiumRequiredMessage(language) {
     const languageName = LANGUAGE_NAMES[language] || language;
-    return `Premium license required for ${languageName}. Open Settings and activate Premium.`;
+    return `Premium code required for ${languageName}. Open Settings and activate Premium.`;
   }
 
   function voiceForLanguage(settings, language) {
@@ -306,6 +317,9 @@
     VOICE_SETTING_KEYS,
     VOICES,
     DEFAULT_SETTINGS,
+    SHORT_CODE_LENGTH,
+    normalizeShortCode,
+    isShortCode,
     hasOfflineVoice,
     isFreeLanguage,
     premiumRequiredMessage,

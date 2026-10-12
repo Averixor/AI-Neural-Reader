@@ -22,12 +22,12 @@
   }
 
   function neuralStateFullyReady(neuralStatus) {
-    return neuralStatus?.state === "ready";
+    return neuralStatus?.state === "ready" || neuralStatus?.state === "packaged";
   }
 
   function neuralCanPrepare(neuralStatus) {
     const state = neuralStatus?.state;
-    return state === "packaged" || state === "preparing" || state === "download";
+    return state === "packaged" || state === "preparing" || state === "download" || state === "downloading";
   }
 
   async function hasPremiumAccess() {
@@ -35,6 +35,12 @@
       return AI_NTTS_PREMIUM.isActive();
     }
     return false;
+  }
+
+  function kickPackageDownload(voiceId) {
+    const manager = globalThis.AI_NTTS_VOICE_PACKAGE_MANAGER;
+    if (!voiceId || typeof manager?.ensureReady !== "function") return;
+    manager.ensureReady(voiceId).catch(() => undefined);
   }
 
   async function selectBackend(language, voiceId = null) {
@@ -49,23 +55,27 @@
       neuralStatus = await AI_NTTS_MODEL_MANAGER.status(normalized, resolvedVoice);
     }
 
-    // Local Neural is product priority whenever the voice is ready, packaged
-    // (bundled RU), or can be prepared/downloaded. Do not prefer Chrome system
-    // TTS first — on Linux those voices are often listed but produce no audio.
     const neuralAllowed = neuralSupported && (freeNeural || premiumActive);
-    const neuralUsable = neuralAllowed
-      && neuralStatus?.state !== "error"
-      && (neuralStateFullyReady(neuralStatus) || neuralCanPrepare(neuralStatus));
-    if (neuralUsable) {
+
+    // Explicit Advanced path: when Legacy Helper is enabled + paired + healthy,
+    // prefer it over in-browser WASM Local Neural (edge-tts / Helper Piper is
+    // the continuous HQ stream the user opted into).
+    if (await AI_NTTS_LEGACY_HELPER.isAvailable()) {
+      return { backend: "legacy", neuralStatus, premiumActive, freeNeural, voiceId: resolvedVoice };
+    }
+
+    // Zero Setup default: packaged/ready Local Neural.
+    if (neuralAllowed && neuralStateFullyReady(neuralStatus)) {
+      return { backend: "local-neural", neuralStatus, premiumActive, freeNeural, voiceId: resolvedVoice };
+    }
+
+    if (neuralAllowed && neuralCanPrepare(neuralStatus)) {
+      kickPackageDownload(resolvedVoice);
       return { backend: "local-neural", neuralStatus, premiumActive, freeNeural, voiceId: resolvedVoice };
     }
 
     if (await AI_NTTS_SYSTEM_TTS.hasVoiceForLanguage(normalized)) {
       return { backend: "system", neuralStatus, premiumActive, freeNeural, voiceId: resolvedVoice };
-    }
-
-    if (await AI_NTTS_LEGACY_HELPER.isAvailable()) {
-      return { backend: "legacy", neuralStatus, premiumActive, freeNeural, voiceId: resolvedVoice };
     }
 
     return { backend: "none", neuralStatus, premiumActive, freeNeural, voiceId: resolvedVoice };
@@ -76,13 +86,7 @@
     const voiceId = resolveVoiceId(normalizeLanguage(language), opts.voice);
     const selection = await selectBackend(language, voiceId);
     const speakOpts = { ...opts, voice: selection.voiceId || voiceId || opts.voice };
-    if (selection.backend === "local-neural") {
-      return AI_NTTS_LOCAL_NEURAL.speak(text, speakOpts, tabId);
-    }
-    if (selection.backend === "system") {
-      await globalThis.AI_NTTS_OFFSCREEN_BRIDGE.stopActiveBuffer("interrupted");
-      return AI_NTTS_PLAYBACK.speakSystem(text, speakOpts, tabId);
-    }
+
     if (selection.backend === "legacy") {
       return globalThis.AI_NTTS_OFFSCREEN_BRIDGE.startBuffer({
         backend: "legacy",
@@ -91,6 +95,31 @@
         tabId
       });
     }
+
+    if (selection.backend === "local-neural") {
+      const result = await AI_NTTS_LOCAL_NEURAL.speak(text, speakOpts, tabId);
+      if (result?.ok) return result;
+      if (await AI_NTTS_LEGACY_HELPER.isAvailable()) {
+        return globalThis.AI_NTTS_OFFSCREEN_BRIDGE.startBuffer({
+          backend: "legacy",
+          text,
+          opts: speakOpts,
+          tabId
+        });
+      }
+      if (await AI_NTTS_SYSTEM_TTS.hasVoiceForLanguage(normalizeLanguage(language))) {
+        await globalThis.AI_NTTS_OFFSCREEN_BRIDGE.stopActiveBuffer("interrupted").catch(() => undefined);
+        const fallback = await AI_NTTS_PLAYBACK.speakSystem(text, speakOpts, tabId);
+        if (fallback?.ok) return { ...fallback, fallbackFrom: "local-neural" };
+      }
+      return result;
+    }
+
+    if (selection.backend === "system") {
+      await globalThis.AI_NTTS_OFFSCREEN_BRIDGE.stopActiveBuffer("interrupted").catch(() => undefined);
+      return AI_NTTS_PLAYBACK.speakSystem(text, speakOpts, tabId);
+    }
+
     const neuralError = selection.neuralStatus?.error;
     if (!selection.freeNeural && !selection.premiumActive && AI_NTTS_SHARED?.premiumRequiredMessage) {
       return {

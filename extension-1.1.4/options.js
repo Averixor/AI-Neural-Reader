@@ -57,7 +57,7 @@
     if (state === "unpaired") {
       dot.className = "dot warning";
       title.textContent = "Служба працює · потрібен токен";
-      detail.textContent = `Служба ${version} запущена на ${guide.osName || "вашому ПК"}. Вставте pairing token (${guide.tokenPath || "token-файл"}) і натисніть «Під’єднати».`;
+      detail.textContent = `Служба ${version} запущена на ${guide.osName || "вашому ПК"}. Вставте шестизначний Helper token з ${guide.tokenPath || "token-файлу"} і натисніть «Під’єднати».`;
       return;
     }
     if (state === "unauthorized") {
@@ -216,11 +216,11 @@
     if (/Failed to fetch|NetworkError|ERR_CONNECTION_REFUSED|unreachable/i.test(message)) {
       return "Локальна служба ще не підключена. Відкрийте налаштування AI Neural Reader — там покрокова інструкція для вашої ОС.";
     }
-    if (/premium required/i.test(message)) {
-      return "Ця мова входить у Premium. Вставте ліцензійний ключ нижче.";
+    if (/premium required|Premium code required/i.test(message)) {
+      return "Ця мова входить у Premium. Вставте шестизначний Premium-код нижче.";
     }
     if (/unauthorized/i.test(message)) {
-      return "Pairing token не підходить. Перевставте токен у Settings.";
+      return "Helper token не підходить. Вставте актуальний шестизначний код у Settings.";
     }
     return message;
   }
@@ -256,10 +256,11 @@
   async function saveToken() {
     const input = document.getElementById("helperToken");
     const result = document.getElementById("pairing-result");
-    const token = input.value.trim();
-    if (token.length < 32) {
+    const token = AI_NTTS_SHARED.normalizeShortCode(input.value);
+    input.value = token;
+    if (!AI_NTTS_SHARED.isShortCode(token)) {
       result.className = "hint error";
-      result.textContent = "Токен має містити щонайменше 32 символи.";
+      result.textContent = "Helper token має містити шестизначну комбінацію з літер та цифр.";
       return;
     }
     const previous = await chrome.storage.local.get([tokenStorageKey]);
@@ -267,7 +268,7 @@
     await chrome.storage.local.set({ [tokenStorageKey]: token, helperDisabled: false });
     const status = await chrome.runtime.sendMessage({ type: "AI_NTTS_CONNECTION_STATUS" });
     if (status?.state !== "connected") {
-      if (typeof previousToken === "string" && previousToken.length >= 32) {
+      if (typeof previousToken === "string" && AI_NTTS_SHARED.isShortCode(previousToken)) {
         await chrome.storage.local.set({ [tokenStorageKey]: previousToken });
       } else {
         await chrome.storage.local.remove(tokenStorageKey);
@@ -275,26 +276,27 @@
       result.className = "hint error";
       const tokenHint = activePlatformGuide.tokenPath || "~/.config/ai-tts-helper/token";
       if (status?.errorCode === "unauthorized" || status?.state === "unauthorized") {
-        result.textContent = `Токен не підходить. Скопіюйте актуальний рядок з ${tokenHint} або з виводу інсталятора.`;
+        result.textContent = `Код не підходить. Скопіюйте актуальний шестизначний Helper token з ${tokenHint} або з виводу інсталятора.`;
       } else if (status?.errorCode === "unreachable" || status?.state === "unreachable") {
         result.textContent = "Службу не знайдено на 127.0.0.1:8765. Спочатку встановіть або запустіть helper (кроки вище).";
       } else {
-        result.textContent = "Не вдалося підтвердити токен. Перевірте, що служба запущена, і вставте правильний pairing token.";
+        result.textContent = "Не вдалося підтвердити код. Перевірте, що служба запущена, і вставте правильний шестизначний Helper token.";
       }
       return;
     }
     result.className = "hint ok";
-    result.textContent = "Локальну службу під’єднано. Токен зберігається лише у цьому профілі Chrome.";
+    result.textContent = "Локальну службу під’єднано. Helper token зберігається лише у цьому профілі Chrome.";
     await checkService();
   }
 
   async function savePremium() {
     const input = document.getElementById("premiumLicense");
     const result = document.getElementById("premium-result");
-    const license = input.value.trim();
-    if (license.length < 32) {
+    const license = AI_NTTS_SHARED.normalizeShortCode(input.value);
+    input.value = license;
+    if (!AI_NTTS_SHARED.isShortCode(license)) {
       result.className = "hint error";
-      result.textContent = "Premium-ключ має містити щонайменше 32 символи.";
+      result.textContent = "Premium-код має містити шестизначну комбінацію з літер та цифр.";
       return;
     }
     await chrome.storage.local.set({ [premiumStorageKey]: license });
@@ -302,13 +304,13 @@
     if (status?.state !== "connected") {
       result.className = "hint error";
       result.textContent = status?.state === "unauthorized"
-        ? "Спочатку виправте pairing token."
+        ? "Спочатку виправте Helper token."
         : "Спочатку під’єднайте локальну службу.";
       return;
     }
     if (!status.premium) {
       result.className = "hint error";
-      result.textContent = "Ключ не в allowlist helper. Додайте SHA-256 ключа в premium-allowlist.txt або premium-token.";
+      result.textContent = "Код не в allowlist helper. Додайте його в ~/.config/ai-tts-helper/premium-allowlist.txt.";
       return;
     }
     result.className = "hint ok";

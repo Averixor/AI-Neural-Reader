@@ -15,7 +15,7 @@
 ## Дві різні проблеми — не плутати
 
 | Проблема | Симптом | Як прибрати |
-|----------|---------|-------------|
+| --- | --- | --- |
 | **A. Декілька manifest.json у ZIP** | «У пакеті знайдено декілька файлів маніфесту» — завантаження **не вдається** | **Код/ZIP**, не форма конфіденційності. У ZIP має бути **один** `manifest.json` (кореневий MV3). Дескриптори голосів — `voice-packages/*/voice-package.json`. Перезібрати: `sh tools/build-release.sh`. |
 | **B. Попередження host/site access** | Жовте/інформаційне попередження про доступ до AI-чатів, Hugging Face або loopback | **Тексти обґрунтування** нижче. Повністю «прибрати» попередження без зміни функцій і `manifest.json` **неможливо**. Це **не блокер** подачі, якщо justification точно описує кожну групу хостів. |
 
@@ -32,7 +32,7 @@ unzip -Z1 AI-Neural-Reader-2.0.0-Chrome-Web-Store.zip | grep manifest.json
 
 **Replace the entire field** with this paragraph only (do not mix with Website content or other Privacy texts):
 
-```
+```text
 Help users follow changing web text: notify or refresh a user-selected active page when its visible content changes, and read user-selected or user-triggered assistant text aloud with on-device voices or an optional local helper.
 ```
 
@@ -46,7 +46,7 @@ Source of truth for all Privacy copy-paste blocks: **`CHROME-WEB-STORE-PRIVACY.t
 
 **Justification (English, paste as-is):**
 
-```
+```text
 All code executed by the Chrome extension ships inside the extension package. The service worker, content scripts, options page, and offscreen document load only extension-local JavaScript (importScripts and <script src> from chrome-extension://). ONNX Runtime Web and Piper inference run from bundled files; CSP allows wasm-unsafe-eval only for that packaged WebAssembly. The optional Legacy Helper is a separately installed localhost companion; Chrome never loads or evaluates its code as extension code.
 
 Network access to huggingface.co and cdn-lfs*.huggingface.co downloads fixed Piper voice model binaries (.onnx and .json) after the user chooses a High Quality voice. Each file is SHA-256 verified against a packaged voice-package.json descriptor and stored locally in IndexedDB for on-device inference. These downloads are static model data, not JavaScript or other remotely executed code. The extension does not use eval(), new Function(), or remote <script> tags.
@@ -61,7 +61,7 @@ Network access to huggingface.co and cdn-lfs*.huggingface.co downloads fixed Pip
 **Do NOT check:** PII, Authentication information, Personal communications (separate), Web history, User activity, Location, Health, Financial.
 
 | Field | Value |
-|-------|-------|
+| --- | --- |
 | Required for core functionality | **Yes** |
 | Ephemeral / not retained by developer | **Yes** (speech text is processed for playback only) |
 | Sold to third parties | **No** |
@@ -80,9 +80,9 @@ Network access to huggingface.co and cdn-lfs*.huggingface.co downloads fixed Pip
 
 **Paste as-is:**
 
-```
+```text
 Supported AI chat pages (ChatGPT, Gemini, Claude, DeepSeek, Grok/X, Qwen, Perplexity, Poe, Mistral, Groq): inject playback UI and access assistant-response text only after play or Auto Read. No URLs, titles, or unrelated content collected. Selected-text and Page Update Monitor on other sites use activeTab after a context-menu command.
-http://127.0.0.1:8765/* — Legacy Helper for Advanced mode (opt-in + pairing token): local health, voices, synthesis, stats. Not used in Zero Setup.
+http://127.0.0.1:8765/* — Legacy Helper for Advanced mode (opt-in + 6-character Helper token): local health, voices, synthesis, stats. Not used in Zero Setup.
 https://huggingface.co/* and https://cdn-lfs*.huggingface.co/* — Download SHA-256-verified Piper ONNX models for unbundled High-Quality voices; cache in IndexedDB. No text, history, or identifiers sent.
 ```
 
@@ -92,43 +92,43 @@ https://huggingface.co/* and https://cdn-lfs*.huggingface.co/* — Download SHA-
 
 ### `tts`
 
-```
+```text
 Use Chrome built-in system text-to-speech voices when the operating system provides a matching voice for the user's selected language. Speech is synthesized locally; the developer does not receive the text.
 ```
 
 ### `unlimitedStorage`
 
-```
+```text
 Cache downloaded High Quality Piper voice model binaries in IndexedDB after the user explicitly chooses to download a voice package. Only verified model files are stored on-device for offline neural speech synthesis.
 ```
 
 ### `storage`
 
-```
-Store speech preferences, optional Legacy Helper pairing token, optional Premium license key, voice download metadata, four local reliability counters, and session-only page-monitor mode/interval by numeric tab ID. No monitored URL or page text is stored. No analytics; counters are not transmitted.
+```text
+Store speech preferences, optional Legacy Helper 6-character pairing code, optional 6-character Premium code, voice download metadata, four local reliability counters, and session-only page-monitor mode/interval by numeric tab ID. No monitored URL or page text is stored. No analytics; counters are not transmitted.
 ```
 
 ### `contextMenus`
 
-```
+```text
 Add two explicit user commands on regular webpages: «Read selected text» for highlighted text and «Monitor page updates» for the current tab. Neither command runs until the user chooses it.
 ```
 
 ### `activeTab`
 
-```
+```text
 Grant temporary access only to the tab where the user explicitly chooses «Read selected text» or «Monitor page updates». This avoids persistent access to all websites. Access is used to show the reader/monitor panel and to process the selected or visible text locally; page content and URLs are not sent to the developer.
 ```
 
 ### `scripting`
 
-```
+```text
 Inject the packaged reader/monitor JavaScript and CSS into the active tab only after the user invokes a context-menu command. The injected panel provides playback controls, word progress, and opt-in page-change notifications or refresh. No remote code is injected.
 ```
 
 ### `offscreen`
 
-```
+```text
 Run bundled ONNX Runtime Web (WebAssembly) and play generated audio in a Manifest V3 offscreen document for Local Neural speech synthesis.
 ```
 

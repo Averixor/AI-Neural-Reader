@@ -119,7 +119,7 @@
     const guide = platformGuide || {};
     if (state === "unpaired") {
       return {
-        title: `Потрібен pairing token (${guide.osName || "ваша ОС"})`,
+        title: `Потрібен Helper token (${guide.osName || "ваша ОС"})`,
         steps: Array.isArray(guide.unpairedSteps) ? guide.unpairedSteps : []
       };
     }
@@ -268,7 +268,7 @@
       return `Локальна служба не встановлена або не запущена (${osName}). Відкрийте інструкцію в панелі — виконайте команду в ${terminalName}, потім під’єднайте token у Settings.`;
     }
     if (state === "unpaired") {
-      return "Служба працює, але token ще не під’єднано. Вставте pairing token у Settings і натисніть «Під’єднати».";
+      return "Служба працює, але Helper token ще не під’єднано. Вставте шестизначний код у Settings і натисніть «Під’єднати».";
     }
     if (state === "unauthorized") {
       return `Збережений token відхилено. Скопіюйте актуальний token з ${tokenPath} і під’єднайте знову.`;

@@ -190,13 +190,18 @@ for (const language of languages) {
 
 const serverSource = readFileSync(join(root, "helper-service-1.1.0", "server.py"), "utf8");
 assert(serverSource.includes("/home/USER"), "server.py must expand /home/USER placeholders");
-assert(serverSource.includes("ensure_pairing_token"), "server.py must create a pairing token when the file is missing");
+assert(serverSource.includes("ensure_pairing_token"), "server.py must create a 6-character Helper token when the file is missing");
 assert(serverSource.includes(".expanduser()"), "server.py must expand ~ in helper paths");
 
 const helperReadme = readFileSync(join(root, "helper-service-1.1.0", "README.md"), "utf8");
 assert(helperReadme.includes("2.0.0 does not require this Helper"), "helper README must identify Helper as optional in Zero Setup 2.0");
 assert(helperReadme.includes("The models are not bundled in this Gist or in the Helper archive"), "helper README must not claim downloaded Piper models are bundled");
-assert(helperReadme.includes("English, Spanish, German, French and Polish require a Premium license"), "helper README must disclose the Helper Premium language gate");
+assert(
+  /English, Spanish, German, French and Polish require a \*\*6-character Premium code\*\*/.test(helperReadme),
+  "helper README must disclose the Helper Premium language gate"
+);
+assert(helperReadme.includes("6-character pairing code") || helperReadme.includes("6 letters/digits"), "helper README must document 6-character Helper token");
+assert(serverSource.includes("SHORT_CODE_LENGTH = 6"), "server.py must use 6-character Helper tokens");
 assert(!helperReadme.includes("Piper (UK/RU у комплекті)"), "helper README still contains the obsolete bundled-model claim");
 
 const exampleConfig = readFileSync(join(root, "helper-service-1.1.0", "config.example.json"), "utf8");
@@ -206,7 +211,13 @@ assert(!exampleConfig.includes("/home/USER"), "config.example.json must not use 
 const backgroundSource = readFileSync(join(extensionDir, "background.js"), "utf8");
 const optionsSource = readFileSync(join(extensionDir, "options.js"), "utf8");
 const manifestSource = readFileSync(join(extensionDir, "manifest.json"), "utf8");
-assert(backgroundSource.includes('importScripts("config.js", "platform.js", "shared.js")'), "background must load platform.js");
+assert(
+  backgroundSource.includes("config.js")
+    && backgroundSource.includes("platform.js")
+    && backgroundSource.includes("shared.js")
+    && backgroundSource.includes("tts/premium.js"),
+  "background must load platform.js, shared.js and premium.js"
+);
 assert(manifestSource.includes('"platform.js"'), "manifest must load platform.js in content scripts");
 assert(readFileSync(join(extensionDir, "platform.js"), "utf8").includes("getPlatformInfo"), "platform.js must detect host OS");
 assert(!backgroundSource.includes("AI_NTTS_VALIDATE_TOKEN"), "background must not accept raw-token VALIDATE_TOKEN messages");

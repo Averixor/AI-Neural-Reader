@@ -198,8 +198,8 @@ async function testBackendSelection() {
   state.helper = true;
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend,
-    "local-neural",
-    "paired Legacy Helper must not override ready Local Neural"
+    "legacy",
+    "enabled+connected Legacy Helper must win over Local Neural (Advanced path)"
   );
   state.helper = false;
 
@@ -230,7 +230,15 @@ async function testBackendSelection() {
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
     "local-neural",
-    "preparing UA/RU must keep Local Neural priority (not silent System TTS)"
+    "preparing UA/RU must keep HQ Local Neural priority (not System TTS)"
+  );
+
+  state.localState = "download";
+  state.systemVoice = true;
+  assert.equal(
+    (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("uk")).backend,
+    "local-neural",
+    "downloadable UK HQ stays on Local Neural (System TTS is not the quality path)"
   );
 
   state.localState = "download";
@@ -238,15 +246,15 @@ async function testBackendSelection() {
   state.helper = true;
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
-    "local-neural",
-    "downloadable Local Neural still beats Legacy Helper for free languages"
+    "legacy",
+    "connected Legacy Helper beats downloadable Local Neural"
   );
 
   state.helper = false;
   assert.equal(
     (await context.AI_NTTS_BACKEND_MANAGER.selectBackend("ru")).backend,
     "local-neural",
-    "download/preparing uses Local Neural prep path"
+    "without Helper, download/preparing uses Local Neural prep path"
   );
 
   state.localState = "error";
@@ -572,12 +580,12 @@ function testSessionCacheContracts() {
 
   assert(background.includes("playback_timeout"), "waitForPlayback must expose playback_timeout");
   assert(
-    background.includes("PLAYBACK_PLAYING_TIMEOUT_MS") || background.includes("60000"),
-    "waitForPlayback must keep a 60s play deadline"
+    background.includes("PLAYBACK_PLAYING_STALL_MS") || background.includes("lastProgressAt"),
+    "waitForPlayback must use a progress-stall watchdog (not a hard 60s play cut)"
   );
   assert(
-    background.includes("playDeadline") && background.includes("preparingDeadline"),
-    "waitForPlayback must start the 60s play clock only after leaving preparing"
+    background.includes("preparingDeadline") && background.includes("playingSince"),
+    "waitForPlayback must separate preparing budget from playing stall tracking"
   );
   assert(
     background.includes("PLAYBACK_PREPARING_TIMEOUT_MS") || /5\s*\*\s*60\s*\*\s*1000/.test(background),
@@ -647,16 +655,57 @@ function testSessionCacheContracts() {
   assert(offscreen.includes("keepalive-worker"), "offscreen must host a keepalive worker");
   assert(offscreen.includes("KEEP_ALIVE_IDLE_MS"), "keepalive must cover inter-chunk synth gaps");
   assert(
+    offscreen.includes("ai-ntts-sw-keepalive") && background.includes("ai-ntts-sw-keepalive"),
+    "offscreen must hold a runtime port so the service worker stays awake during synth"
+  );
+  assert(
     background.includes("Reason.WORKERS") && background.includes("Reason.AUDIO_PLAYBACK"),
     "offscreen document must use AUDIO_PLAYBACK + WORKERS reasons"
   );
+  const sharedSource = source("shared.js");
   assert(
-    piper.includes("wasm.proxy = true") || piper.includes("wasm.proxy=true"),
-    "ORT must prefer wasm proxy so inference does not stutter HTML audio"
+    /splitIntoChunks\([\s\S]*?maxLength\s*=\s*220\)/.test(sharedSource)
+      || sharedSource.includes("maxLength = 220"),
+    "TTS chunks must stay moderate (~220) for faster first audio"
   );
   assert(
-    !background.includes("AI_NTTS_BACKEND_MANAGER.prefetch(upcoming"),
-    "must not prefetch next chunk while current audio is playing (causes stutter)"
+    sharedSource.includes("splitSentences") && sharedSource.includes("digit"),
+    "chunk splitter must preserve decimals/versions like 2.0.0"
+  );
+  const selectionReader = source("selection-reader.js");
+  assert(selectionReader.includes("heardAudio"), "selection reader must wait for real audio before advancing");
+  assert(
+    selectionReader.includes('state.status = "preparing"'),
+    "selection reader must show preparing until playback events arrive"
+  );
+  assert(
+    piper.includes("ort.env.wasm.proxy = true") && piper.includes("ortProxyEnabled"),
+    "ORT wasm proxy must be attempted so buffer-B synth can run while buffer A plays"
+  );
+  assert(
+    piper.includes('graphOptimizationLevel: "basic"') || piper.includes("graphOptimizationLevel:\"basic\""),
+    "ORT session create must use basic graph opts for faster first audio"
+  );
+  assert(
+    background.includes("warmDefaultVoices"),
+    "background must warm UK/RU voices so the first line is not a cold 30s load"
+  );
+  const resolveDescHot = piper.slice(
+    piper.indexOf("async function resolveDescriptor"),
+    piper.indexOf("async function resolveDescriptor") + 2200
+  );
+  assert(
+    !resolveDescHot.includes("await verifyCachedPackage"),
+    "speak/load path must not SHA-256 ONNX on every offscreen recreate"
+  );
+  assert(
+    offscreen.includes("ensureSilentAudioKeepAlive") && offscreen.includes("data-ai-ntts-keepalive"),
+    "offscreen must keep near-silent audio so Chrome does not kill the warm ORT session"
+  );
+  assert(
+    background.includes("AI_NTTS_BACKEND_MANAGER.prefetch(nextChunk")
+      || background.includes("Dual-buffer"),
+    "playSelection must prefetch next chunk (buffer B) while current audio plays"
   );
 
   assert(
@@ -684,9 +733,13 @@ function testRussianG2P() {
     const phonemes = context.AI_NTTS_RU_G2P.phonemize(sample).replace(/\u0361/gu, "");
     assert(phonemes.length > 3, `empty phonemes for: ${sample}`);
     assert(!/[А-Яа-яЁёІіЇїЄєҐґ]/u.test(phonemes), `Cyrillic leaked into phonemes: ${phonemes}`);
-    const unsupported = [...new Set([...phonemes].filter((character) => (
-      !config.phoneme_id_map[character] && !/[\p{P}\p{S}\s]/u.test(character)
-    )))];
+    const unsupported = [...new Set([...phonemes].filter((character) => {
+      if (/[\p{P}\p{S}\s]/u.test(character)) return false;
+      if (config.phoneme_id_map[character]) return false;
+      // Same alias as piper-engine.js — ASCII g → IPA ɡ.
+      if (character === "g" && config.phoneme_id_map["ɡ"]) return false;
+      return true;
+    }))];
     assert.deepEqual(unsupported, [], `unsupported Russian phonemes: ${unsupported.join(" ")}`);
   }
 }
@@ -704,13 +757,16 @@ function testUkrainianG2P() {
     "п'ять",
     "Українська мова належить до слав'янської групи.",
     // OOV selection text must not throw lexicon miss (letter fallback).
-    "Чудовий вечір для перевірки читання довільного тексту."
+    "Чудовий вечір для перевірки читання довільного тексту.",
+    // Latin loanwords must emit IPA ɡ, not ASCII g (breaks Piper maps).
+    "Legacy Helper google"
   ];
   for (const sample of samples) {
     const phonemes = context.AI_NTTS_UK_G2P.phonemize(sample).replace(/\u0361/gu, "");
     assert(phonemes.length > 3, `empty phonemes for: ${sample}`);
     assert(!/[А-Яа-яІіЇїЄєҐґ]/u.test(phonemes), `Cyrillic leaked into phonemes: ${phonemes}`);
     assert(phonemes.includes("ˈ"), `missing stress for: ${sample}`);
+    assert(!/[gG]/.test(phonemes), `ASCII g leaked into UK phonemes: ${phonemes}`);
   }
 }
 
@@ -907,23 +963,28 @@ function testHelperSecurityContracts() {
   ]) {
     assert(
       /Token file:/i.test(script),
-      `${name} must print Token file path without echoing token contents`
+      `${name} must print Token file path`
     );
     assert(
-      /Read token \(keep it private\):/i.test(script),
+      /Helper token \(6 letters\/digits\):/i.test(script)
+        || /6-character Helper token/i.test(script),
+      `${name} must describe the 6-character Helper token`
+    );
+    assert(
+      /Show token again:/i.test(script)
+        || /Get-Content/i.test(script),
       `${name} must print a read-command for the token file`
-    );
-    assert(
-      !/\becho\s+[\"']?\$\(cat\s+\$token_file\)/.test(script)
-        && !/\bcat\s+\$token_file\s*$/m.test(script.split("\n").filter((line) => !/Read token/i.test(line)).join("\n"))
-        && !/Write-Host\s+\(?\s*\(Get-Content/.test(script)
-        && !/Write-Output\s+\(?\s*\(Get-Content/.test(script),
-      `${name} must not print token file contents`
     );
   }
   assert(installSh.includes("cat $token_file") || installSh.includes("cat \"$token_file\""), "install.sh read-command must use cat");
   assert(installMacos.includes("cat $token_file") || installMacos.includes("cat \"$token_file\""), "install-macos.sh read-command must use cat");
   assert(installPs1.includes("Get-Content"), "install.ps1 read-command must use Get-Content");
+  assert(
+    /Paste the 6-character code into Settings/i.test(installSh)
+      && /Paste the 6-character code into Settings/i.test(installMacos)
+      && /Paste the 6-character code into Settings/i.test(installPs1),
+    "installers must tell users to paste the 6-character code into Settings"
+  );
 
   assert(background.includes("function isOwnExtensionSender"), "background.js must define isOwnExtensionSender");
   assert(

@@ -32,7 +32,7 @@ Audio buffers are **not** sent through extension messaging in 2.0.0; only playba
 
 ### Local helper and online Neural Voices (1.1.4 and 2.0.0 Advanced)
 
-Speech requests are first sent to the AI Neural Reader helper running on the user's own computer at `127.0.0.1:8765`. Requests require a private pairing token stored in that Chrome profile.
+Speech requests are first sent to the AI Neural Reader helper running on the user's own computer at `127.0.0.1:8765`. Requests require a private **6-character pairing code** (Helper token) stored in that Chrome profile.
 
 If the user explicitly enables **Use online Neural Voices**, the local helper sends the text selected for speech and the speech-generation settings required for that request—voice, rate, volume and pitch—to Microsoft's online speech service to generate audio. Microsoft processes that data according to its own terms and privacy practices. AI Neural Reader does not control Microsoft's processing.
 
@@ -40,7 +40,7 @@ If online consent is disabled, the extension uses the local Piper backend when a
 
 ### Storage and retention
 
-Chrome local storage contains speech preferences, the local helper pairing token, an optional Premium license key and four numeric reliability totals: synthesis requests, successes, failures and cache hits. The Premium key is sent only to the loopback helper to authorize extra languages. It is not sent to Microsoft. The extension does not create a per-event log and does not record event timestamps, visited AI services, URLs, page titles, chat names, selected voices, backend, message text or user identifiers. These local counters are not transmitted.
+Chrome local storage contains speech preferences, the local helper **6-character pairing code**, an optional **6-character Premium code** and four numeric reliability totals: synthesis requests, successes, failures and cache hits. The Premium code is sent only to the loopback helper to authorize extra languages. It is not sent to Microsoft. The extension does not create a per-event log and does not record event timestamps, visited AI services, URLs, page titles, chat names, selected voices, backend, message text or user identifiers. These local counters are not transmitted.
 
 While audio is active or paused, `chrome.storage.session` temporarily holds playback identifiers and status so playback can resume if Chrome recreates its offscreen audio document. It also holds enabled page-monitor settings by numeric tab identifier (mode and interval only), plus a short-lived extension-update notice; it does not store monitored URLs, page text or fingerprints. In **2.0.0**, generated audio stays in the offscreen document; session storage does not hold audio payloads or message text. In **1.1.4**, session storage may temporarily hold a generated audio payload for buffer playback. When playback ends or is stopped, active audio data is removed. Up to 12 small terminal status records (playback identifier, status and an optional playback error, without audio or message text) may remain until the browser session ends or older records are replaced. All session storage is cleared when the browser session ends.
 
@@ -56,7 +56,7 @@ The use of information received from Google APIs will adhere to the Chrome Web S
 
 ### Permissions
 
-- `storage` stores settings, the pairing token, an optional Premium license and local-only counters.
+- `storage` stores settings, the 6-character Helper token, an optional 6-character Premium code and local-only counters.
 - `unlimitedStorage` (2.0.0) allows IndexedDB to cache downloaded High Quality Piper voice model binaries beyond the default extension storage quota. Only model files the user chose to download are stored.
 - `contextMenus` provides the explicit Read selected text and Monitor page updates commands.
 - `activeTab` (2.0.0) grants temporary access only after the user invokes one of those commands on the current tab; the extension does not request persistent access to every website.
@@ -105,7 +105,7 @@ AI Neural Reader додає кнопки озвучування на підтр�
 
 ### Локальна служба та онлайн Neural Voices (1.1.4 і Advanced 2.0.0)
 
-Запити спочатку надсилаються локальній службі AI Neural Reader на комп'ютері користувача за адресою `127.0.0.1:8765`. Для запитів потрібен приватний токен підключення, який зберігається у відповідному профілі Chrome.
+Запити спочатку надсилаються локальній службі AI Neural Reader на комп'ютері користувача за адресою `127.0.0.1:8765`. Для запитів потрібен приватний **шестизначний Helper token**, який зберігається у відповідному профілі Chrome.
 
 Якщо користувач явно вмикає **Використовувати онлайн Neural Voices**, локальна служба передає онлайн-службі мовлення Microsoft обраний для читання текст і потрібні для цього запиту параметри синтезу — голос, швидкість, гучність і висоту — для створення аудіо. Microsoft обробляє ці дані відповідно до власних умов і політик конфіденційності. AI Neural Reader не контролює таку обробку.
 
@@ -113,7 +113,7 @@ AI Neural Reader додає кнопки озвучування на підтр�
 
 ### Зберігання та строки
 
-Локальне сховище Chrome містить налаштування мовлення, токен локальної служби, необов’язковий Premium-ключ і чотири числові підсумки надійності: кількість запитів синтезу, успіхів, помилок і cache hits. Premium-ключ надсилається лише loopback-службі, щоб дозволити додаткові мови. Його не передають Microsoft. Розширення не створює журнал окремих подій і не записує час використання, відвідані AI-сервіси, URL, заголовки сторінок, назви чатів, вибрані голоси, backend, тексти повідомлень чи ідентифікатори. Ці локальні лічильники не передаються.
+Локальне сховище Chrome містить налаштування мовлення, **шестизначний Helper token**, необов’язковий **шестизначний Premium-код** і чотири числові підсумки надійності: кількість запитів синтезу, успіхів, помилок і cache hits. Premium-код надсилається лише loopback-службі, щоб дозволити додаткові мови. Його не передають Microsoft. Розширення не створює журнал окремих подій і не записує час використання, відвідані AI-сервіси, URL, заголовки сторінок, назви чатів, вибрані голоси, backend, тексти повідомлень чи ідентифікатори. Ці локальні лічильники не передаються.
 
 Поки аудіо відтворюється або стоїть на паузі, `chrome.storage.session` тимчасово зберігає ідентифікатори відтворення та статуси. Воно також зберігає налаштування ввімкненого монітора за числовим ідентифікатором вкладки (лише режим та інтервал) і короткочасне повідомлення про оновлення розширення; URL, текст і відбиток сторінки не зберігаються. У **2.0.0** створене аудіо залишається в offscreen-документі; session-сховище не містить аудіопакетів чи тексту повідомлень. У **1.1.4** session-сховище може тимчасово зберігати аудіопакет для buffer-відтворення. Після завершення або зупинки активні аудіодані видаляються. До 12 невеликих terminal-записів (ідентифікатор, статус і необов’язкова помилка відтворення, без аудіо чи тексту повідомлення) можуть залишатися до завершення браузерної сесії або витіснення старіших записів. Усе session-сховище очищується наприкінці браузерної сесії.
 
@@ -129,7 +129,7 @@ AI Neural Reader не містить реклами й не продає дан�
 
 ### Дозволи
 
-- `storage` зберігає налаштування, токен підключення, необов’язковий Premium-ключ і локальні лічильники.
+- `storage` зберігає налаштування, шестизначний Helper token, необов’язковий шестизначний Premium-код і локальні лічильники.
 - `unlimitedStorage` (2.0.0) дозволяє кешувати завантажені HQ-моделі Piper в IndexedDB понад стандартну квоту сховища розширення. Зберігаються лише файли моделей, які користувач сам обрав для завантаження.
 - `contextMenus` додає явні команди читання виділеного тексту та моніторингу оновлень сторінки.
 - `activeTab` (2.0.0) надає тимчасовий доступ лише після виклику однієї з цих команд на поточній вкладці; постійний доступ до всіх сайтів не запитується.

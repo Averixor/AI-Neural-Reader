@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
-"""Generate a Premium license and the SHA-256 hash for helper allowlists."""
+"""Generate a 6-character Premium code for AI Neural Reader."""
 
 from __future__ import annotations
 
-import hashlib
 import secrets
+
+# Unambiguous A–Z / 2–9 (no 0/O/1/I — easy to type and dictate).
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+CODE_LENGTH = 6
 
 
 def main() -> None:
-    license_key = secrets.token_hex(32)
-    digest = hashlib.sha256(license_key.encode("utf-8")).hexdigest()
-    print("Premium license (give this to the buyer):")
-    print(license_key)
+    code = "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
+    print("Premium code (6 letters/digits — give this to the buyer):")
+    print(code)
     print()
-    print("SHA-256 (append to ~/.config/ai-tts-helper/premium-allowlist.txt on the helper):")
-    print(digest)
+    print("Append the same code to ~/.config/ai-tts-helper/premium-allowlist.txt:")
+    print(code)
     print()
-    print("SHA-256 (append to extension-2.0.0/config.js premiumAllowlistHashes for Zero Setup):")
-    print(f'  "{digest}",')
+    print("Append to extension-2.0.0/config.js → premiumAllowlistCodes:")
+    print(f'  "{code}",')
 
 
 if __name__ == "__main__":

@@ -28,6 +28,36 @@
     LANGUAGES.map((language) => [language, Object.freeze(catalog.voicesForLanguage(language))])
   ));
 
+  /** Helper pairing + Premium: short typed codes (not long hex). */
+  const SHORT_CODE_LENGTH = 6;
+
+  function normalizeShortCode(value) {
+    return String(value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  function isShortCode(value) {
+    return normalizeShortCode(value).length === SHORT_CODE_LENGTH;
+  }
+
+  /** Fixed speed menu: 0.5× … 2× in 0.25 steps (no free slider). */
+  const SPEED_PRESETS = Object.freeze([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]);
+
+  function snapSpeed(value, fallback = 1) {
+    const n = Number(value);
+    const seed = Number.isFinite(n) ? n : Number(fallback) || 1;
+    let best = SPEED_PRESETS[0];
+    let bestDist = Math.abs(seed - best);
+    for (let i = 1; i < SPEED_PRESETS.length; i += 1) {
+      const preset = SPEED_PRESETS[i];
+      const dist = Math.abs(seed - preset);
+      if (dist < bestDist) {
+        best = preset;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
   const DEFAULT_SETTINGS = Object.freeze({
     autoRead: false,
     onlineConsent: false,
@@ -41,7 +71,7 @@
     voiceDe: catalog.DEFAULT_VOICE_BY_LANGUAGE.de,
     voiceFr: catalog.DEFAULT_VOICE_BY_LANGUAGE.fr,
     voicePl: catalog.DEFAULT_VOICE_BY_LANGUAGE.pl,
-    speed: 1.05,
+    speed: 1,
     pitch: 0,
     volume: 1,
     readCode: false,
@@ -190,7 +220,7 @@
     settings.readCode = Boolean(settings.readCode);
     settings.readLinks = Boolean(settings.readLinks);
     settings.stripMarkdown = Boolean(settings.stripMarkdown ?? DEFAULT_SETTINGS.stripMarkdown);
-    settings.speed = Math.min(2, Math.max(0.75, finiteNumber(settings.speed, DEFAULT_SETTINGS.speed)));
+    settings.speed = snapSpeed(finiteNumber(settings.speed, DEFAULT_SETTINGS.speed));
     settings.pitch = Math.min(50, Math.max(-50, finiteNumber(settings.pitch, DEFAULT_SETTINGS.pitch)));
     // Playback always uses full volume; OS/device mixer controls loudness.
     settings.volume = 1;
@@ -223,28 +253,61 @@
       .trim();
   }
 
-  function splitIntoChunks(text, maxLength = 420) {
-    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  // Split on real sentence ends only — never on decimals/versions like "2.0.0"
+  // (naive /[^.]+/ made every "2." a chunk → 15s WASM silence for 1–5 words).
+  function splitSentences(text) {
+    const value = String(text || "");
+    if (!value) return [];
+    const parts = [];
+    let start = 0;
+    for (let index = 0; index < value.length; index += 1) {
+      const ch = value[index];
+      if (ch !== "." && ch !== "!" && ch !== "?" && ch !== "…") continue;
+      const prev = value[index - 1] || "";
+      const next = value[index + 1] || "";
+      // Keep 2.0.0 / 24.5 / IP-like digit.digit sequences intact.
+      if (ch === "." && /\d/u.test(prev) && /\d/u.test(next)) continue;
+      // Keep abbreviations like т.д. / e.g. when letter.letter with no space.
+      if (ch === "." && /\p{L}/u.test(prev) && /\p{L}/u.test(next)) continue;
+      let end = index + 1;
+      while (end < value.length && /[”»"']/u.test(value[end])) end += 1;
+      // Sentence end must be followed by whitespace or EOS.
+      if (end < value.length && !/\s/u.test(value[end])) continue;
+      const piece = value.slice(start, end).trim();
+      if (piece) parts.push(piece);
+      while (end < value.length && /\s/u.test(value[end])) end += 1;
+      start = end;
+      index = end - 1;
+    }
+    const tail = value.slice(start).trim();
+    if (tail) parts.push(tail);
+    return parts.length ? parts : [value.trim()].filter(Boolean);
+  }
+
+  // Keep chunks moderate so Local Neural can start audible audio quickly; long
+  // 400+ char blobs spend many seconds in WASM with a frozen/silent UI.
+  function splitIntoChunks(text, maxLength = 220) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
     if (!clean) return [];
     const numericLimit = Number(maxLength);
-    const limit = Number.isFinite(numericLimit) ? Math.max(1, Math.floor(numericLimit)) : 420;
-    const sentences = clean.match(/[^.!?…]+(?:[.!?…]+[”»"']?|$)/gu) || [clean];
+    const limit = Number.isFinite(numericLimit) ? Math.max(1, Math.floor(numericLimit)) : 220;
+    const sentences = splitSentences(clean);
     const chunks = [];
-    let current = '';
+    let current = "";
     const pushToken = (token) => {
-      if ((current + ' ' + token).trim().length <= limit) {
-        current = (current + ' ' + token).trim();
+      if ((`${current} ${token}`).trim().length <= limit) {
+        current = (`${current} ${token}`).trim();
         return;
       }
       if (current) {
         chunks.push(current);
-        current = '';
+        current = "";
       }
       if (token.length <= limit) {
         current = token;
         return;
       }
-      let segment = '';
+      let segment = "";
       for (const character of token) {
         if (segment && (segment + character).length > limit) {
           chunks.push(segment);
@@ -258,18 +321,17 @@
     for (const sentence of sentences) {
       const value = sentence.trim();
       if (!value) continue;
-      if ((current + ' ' + value).trim().length <= limit) {
-        current = (current + ' ' + value).trim();
+      if ((`${current} ${value}`).trim().length <= limit) {
+        current = (`${current} ${value}`).trim();
         continue;
       }
       if (current) chunks.push(current);
-      current = '';
+      current = "";
       if (value.length <= limit) {
         current = value;
         continue;
       }
-      const words = value.split(/\s+/);
-      for (const word of words) pushToken(word);
+      for (const word of value.split(/\s+/)) pushToken(word);
     }
     if (current) chunks.push(current);
     return chunks;
@@ -291,6 +353,11 @@
     VOICES,
     VOICE_CATALOG: catalog,
     DEFAULT_SETTINGS,
+    SHORT_CODE_LENGTH,
+    normalizeShortCode,
+    isShortCode,
+    SPEED_PRESETS,
+    snapSpeed,
     hasOfflineVoice,
     isFreeLanguage,
     requiresPremiumForNeural,
